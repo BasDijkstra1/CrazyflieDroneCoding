@@ -122,6 +122,10 @@ en luisteradres, scriptmap, maximale scripttijd en automatisch openen van de bro
 - **Volledig scherm:** het icoon, de browser bij het inloggen en `start_interface.py` openen het paneel
   in volledig scherm (Chrome/Chromium: F11 om te stoppen; Firefox kioskmodus: Alt+F4 sluit het
   venster). Uitzetten kan op de admin-pagina. De knop ⛶ rechtsboven schakelt volledig scherm.
+- **Volledig scherm blijft aan:** zolang het paneel draait, zet een bewaker het venster binnen twee seconden
+  terug in volledig scherm (ook na F11 of een andere pagina), en opent de browser opnieuw als het venster
+  gesloten wordt. Het stopt zodra je het paneel afsluit via Admin. Nood: `sudo systemctl stop crazyflie-panel`
+  of `pkill -f open_panel.py`. Uitzetten: Admin, "Browser in volledig scherm" uit.
 - **Ollama:** `install_ubuntu.sh` installeert Ollama en het model `llama3.2:3b` (ongeveer 2 GB, internet
   nodig). Overslaan kan met `--no-ollama`. De assistent staat standaard aan.
 - **Kennis voor de dronehulp:** de bestanden in `knowledge/` (gewone tekst, per kopje `## `). Nu is dat onder

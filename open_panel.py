@@ -77,7 +77,7 @@ def main():
         fullscreen = bool(admin.get("fullscreen"))
     except Exception:
         fullscreen = True
-    launcher.open_browser(url, fullscreen)
+    launcher.run(url, fullscreen)
     return 0
 
 

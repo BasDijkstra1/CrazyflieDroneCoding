@@ -441,7 +441,10 @@ $('manual-open').addEventListener('click', async () => {
 });
 $('manual-home').addEventListener('click', () => { if (manualStart) $('manual-frame').src = manualStart; });
 $('manual-close').addEventListener('click', closeManual);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeManual(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeManual();
+  if (e.key === 'F11') e.preventDefault();   // volledig scherm blijft aan
+});
 $('fs-toggle').addEventListener('click', () => {
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen().catch(() => {});
