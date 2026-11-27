@@ -118,26 +118,6 @@ async def installed_models(cfg):
         return []
 
 
-async def warm_up():
-    """Laadt het model alvast in het geheugen, zodat de eerste vraag niet lang duurt."""
-    cfg = admin.public_settings()
-    if not cfg["assistant_enabled"]:
-        return
-    models = await installed_models(cfg)
-    wanted = (cfg["ollama_model"] or "").strip()
-    if not models:
-        return
-    model = wanted if (wanted in models or f"{wanted}:latest" in models) else models[0]
-    try:
-        timeout = aiohttp.ClientTimeout(total=180, connect=3)
-        async with aiohttp.ClientSession(timeout=timeout) as s:
-            async with s.post(base_url(cfg) + "/api/generate",
-                              json={"model": model, "keep_alive": "30m", "prompt": ""}) as r:
-                await r.read()
-    except (aiohttp.ClientError, asyncio.TimeoutError, OSError):
-        pass
-
-
 async def chat(messages):
     cfg = admin.public_settings()
     if not cfg["assistant_enabled"]:
@@ -153,8 +133,7 @@ async def chat(messages):
     msgs = clean_messages(messages)
     if not msgs or msgs[-1]["role"] != "user":
         return {"ok": False, "notice": "empty", "message": "Stel me een vraag over de drone."}
-    body = {"model": cfg["ollama_model"], "stream": False, "keep_alive": "30m",
-            "options": {"num_ctx": 3072, "num_predict": 350, "temperature": 0.3},
+    body = {"model": cfg["ollama_model"], "stream": False,
             "messages": [{"role": "system", "content": system_prompt(cfg, msgs[-1]["content"])}] + msgs}
     timeout = aiohttp.ClientTimeout(total=cfg["ollama_timeout"], connect=5)
     try:
