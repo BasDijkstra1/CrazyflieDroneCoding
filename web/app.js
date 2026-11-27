@@ -424,6 +424,18 @@ fetch('/api/public').then(r => r.json()).then(p => {
   document.addEventListener('pointerdown', go, true);
 }).catch(() => {});
 
+// ---------- admin in een laag over het paneel (de pagina zelf blijft staan, dus ook volledig scherm)
+$('admin-open').addEventListener('click', () => {
+  $('admin-frame').src = '/admin';
+  $('admin-overlay').classList.remove('hidden');
+});
+window.addEventListener('message', e => {
+  if (e.origin === location.origin && e.data === 'close-admin') {
+    $('admin-overlay').classList.add('hidden');
+    $('admin-frame').src = 'about:blank';
+  }
+});
+
 // ---------- handleiding in een zijpaneel (geen nieuw tabblad)
 let manualStart = '';
 function manualSrc(p) {

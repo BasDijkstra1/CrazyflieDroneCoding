@@ -56,6 +56,10 @@ $('auth-form').addEventListener('submit', async e => {
   load();
 });
 
+// In het paneel zit deze pagina in een laag: terug betekent die laag sluiten.
+if (window.parent !== window) {
+  $('back').addEventListener('click', e => { e.preventDefault(); window.parent.postMessage('close-admin', location.origin); });
+}
 $('logout').addEventListener('click', async () => { await post('/api/admin/logout'); location.reload(); });
 
 // ---------- instellingen

@@ -37,7 +37,7 @@
     <button id="fs-toggle" class="btn btn-ghost" title="Volledig scherm aan of uit (F11)">⛶</button>
     <button id="open-sessions" class="btn btn-ghost">Eerdere vluchten</button>
     <button id="open-settings" class="btn btn-ghost">Instellingen</button>
-    <a href="/admin" class="btn btn-ghost" title="Systeeminstellingen (wachtwoord nodig)">Admin</a>
+    <button id="admin-open" class="btn btn-ghost" title="Systeeminstellingen (wachtwoord nodig)">Admin</button>
     <button id="emergency" class="btn btn-stop" title="Missie stoppen en alle drones laten landen">Noodstop <kbd>Space</kbd></button>
   </header>
 
@@ -336,6 +336,9 @@
     </div>
   </div>
 
+  <div id="admin-overlay" class="admin-overlay hidden">
+    <iframe id="admin-frame" title="Admin"></iframe>
+  </div>
   <aside id="manual-panel" class="manual hidden" aria-label="Handleiding">
     <div class="manual-head">
       <strong>Handleiding</strong>
