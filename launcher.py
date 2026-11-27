@@ -34,6 +34,24 @@ def _default_browser():
         return ""
 
 
+def _fullscreen_with_wmctrl(title="Crazyflie", seconds=25):
+    """Wacht tot het venster er is en zet het in volledig scherm."""
+    end = time.time() + seconds
+    while time.time() < end:
+        try:
+            listing = subprocess.run(["wmctrl", "-l"], capture_output=True, text=True, timeout=3).stdout
+            if title.lower() in listing.lower():
+                time.sleep(0.5)
+                r = subprocess.run(["wmctrl", "-r", title, "-b", "add,fullscreen"], timeout=3)
+                _log(f"wmctrl volledig scherm: code {r.returncode}")
+                return
+        except Exception as e:
+            _log(f"wmctrl fout: {e}")
+            return
+        time.sleep(0.5)
+    _log("wmctrl: geen venster met 'Crazyflie' in de titel gevonden")
+
+
 def open_browser(url, fullscreen=True):
     if fullscreen:
         default = _default_browser()
@@ -53,13 +71,11 @@ def open_browser(url, fullscreen=True):
                 profile = os.path.expanduser("~/.config/crazyflie-panel-browser")
                 cmd = [binary, f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check",
                        f"--app={url}", "--start-fullscreen"]
+            elif shutil.which("wmctrl"):
+                # Gewoon venster; hierna zetten we het met wmctrl in volledig scherm (X11).
+                cmd = [binary, "--new-window", url]
             else:
-                # Firefox als snap mag alleen in niet-verborgen mappen onder ~/snap schrijven.
-                snap = os.path.expanduser("~/snap/firefox/common")
-                profile = os.path.join(snap if os.path.isdir(snap) else os.path.expanduser("~/.config"),
-                                       "crazyflie-panel-profile")
-                os.makedirs(profile, exist_ok=True)
-                cmd = [binary, "--no-remote", "--profile", profile, "--kiosk", url]
+                cmd = [binary, "--kiosk", url]
             _log("start: " + " ".join(cmd))
             try:
                 out = open(LOG, "a", encoding="utf-8")
@@ -74,6 +90,8 @@ def open_browser(url, fullscreen=True):
                 if code is not None:
                     break
             if code is None or code == 0:
+                if kind == "firefox" and "--kiosk" not in cmd:
+                    _fullscreen_with_wmctrl()
                 return
             _log(f"{kind} stopte direct met foutcode {code}")
     _log("terugval: standaardbrowser")

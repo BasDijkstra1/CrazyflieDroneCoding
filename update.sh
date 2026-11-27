@@ -56,6 +56,11 @@ else
     exit 1
 fi
 
+if ! command -v wmctrl >/dev/null 2>&1; then
+    echo "==> wmctrl installeren (voor volledig scherm)"
+    sudo apt-get install -y wmctrl || echo "wmctrl installeren mislukt; het paneel gaat dan in kioskmodus of op de eerste klik naar volledig scherm."
+fi
+
 if ! command -v ollama >/dev/null 2>&1; then
     echo "Let op: Ollama (voor de dronehulp) staat nog niet op deze laptop. Draai ./install_ubuntu.sh --service om dat te installeren."
 fi

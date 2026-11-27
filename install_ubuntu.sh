@@ -30,7 +30,7 @@ fi
 
 echo "==> 1/5 Systeempakketten"
 sudo apt-get update -qq
-sudo apt-get install -y python3 python3-venv python3-pip libusb-1.0-0 udev curl zstd git
+sudo apt-get install -y python3 python3-venv python3-pip libusb-1.0-0 udev curl zstd git wmctrl
 
 echo "==> 2/5 Python-omgeving in $APP/.venv"
 python3 -m venv "$APP/.venv"
