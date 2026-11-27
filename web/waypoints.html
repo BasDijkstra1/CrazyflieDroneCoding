@@ -115,13 +115,15 @@ textarea{width:100%;min-height:200px;margin-top:8px;resize:vertical;padding:10px
 </div>
 
 <script>
-document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-// Na het opstarten van de laptop begint de editor leeg (niets uit eerdere keren).
-try {
-  var x = new XMLHttpRequest(); x.open('GET', '/api/public', false); x.send();
-  var boot = JSON.parse(x.responseText).boot;
-  if (boot && localStorage.getItem('cf_boot') !== boot) { localStorage.clear(); localStorage.setItem('cf_boot', boot); }
-} catch (e) {}
+(function () {
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  // Na het opstarten van de laptop begint de editor leeg (niets uit eerdere keren).
+  try {
+    var req = new XMLHttpRequest(); req.open('GET', '/api/public', false); req.send();
+    var token = JSON.parse(req.responseText).boot;
+    if (token && localStorage.getItem('cf_boot') !== token) { localStorage.clear(); localStorage.setItem('cf_boot', token); }
+  } catch (err) {}
+})();
 </script>
 <script>
 "use strict";

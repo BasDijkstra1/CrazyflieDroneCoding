@@ -3,6 +3,9 @@
 ## Tabs
 Panel: besturing, kaart, sensoren, decks en de missie om een kamer in kaart te brengen. Scripts: een Python-editor met console. Waypoints: de editor om een route te maken. Handleiding opent de handleiding op GitHub. Admin is voor beheerders.
 
+## Waypoints
+In het tabblad Waypoints maak je een eigen route met een tabel: voeg punten toe, vul X (vooruit) en Y (links) in meters in en sla op. Kies daarna bij Missie het patroon Eigen route. De drone vliegt de punten achter elkaar en blijft op het laatste punt hangen.
+
 ## Missie
 Zet de drones op hun startplek, kies een zoekpatroon en druk op Start. Het paneel verbindt, controleert, vliegt, landt en maakt de kaart en een verslag. De resultaten staan onder Eerdere vluchten.
 

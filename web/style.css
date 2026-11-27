@@ -459,3 +459,25 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .admin-overlay { position: fixed; inset: 0; z-index: 80; background: var(--bg); }
 .admin-overlay.hidden { display: none; }
 .admin-overlay iframe { width: 100%; height: 100%; border: 0; }
+
+/* Menu Waypoints */
+.wp-menu { display: grid; grid-template-columns: minmax(320px, 440px) 1fr; gap: 16px; padding: 16px; height: calc(100vh - 48px); overflow: auto; }
+.wp-list h2 { margin: 0 0 6px; font-size: 15px; }
+.wp-table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+.wp-table th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 4px; }
+.wp-table td { padding: 3px 4px; }
+.wp-table input { width: 100%; }
+.wp-actions { white-space: nowrap; text-align: right; }
+.wp-actions button { padding: 2px 8px; }
+.wp-buttons { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+.wp-buttons .spacer { flex: 1; }
+.wp-studio { margin-top: 12px; }
+.wp-map { display: flex; flex-direction: column; min-height: 320px; }
+#wp-svg { flex: 1; width: 100%; max-height: 70vh; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; }
+#wp-svg .g { stroke: rgba(255,255,255,.08); stroke-width: 0.02; }
+#wp-svg .route { fill: none; stroke: #5e6ad2; stroke-width: 0.06; }
+#wp-svg .pt { fill: #5e6ad2; }
+#wp-svg .start { fill: #30a46c; }
+#wp-svg .lbl { fill: var(--text); font-size: 0.3px; }
+.waypoints iframe.hidden { display: none; }
+@media (max-width: 900px) { .wp-menu { grid-template-columns: 1fr; } }

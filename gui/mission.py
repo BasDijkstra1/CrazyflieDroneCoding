@@ -122,10 +122,11 @@ class Mission:
         hub.log("Positie resetten, drones niet bewegen...")
         for d in ready:
             try:
-                d.reset_estimator()
+                ok, why = d.settle_estimator()
+                if not ok:
+                    hub.log(f"{d.name}: {why}", "warn")
             except Exception as e:
                 hub.log(f"{d.name}: {explain(e)}", "warn")
-        time.sleep(2.0)
 
         # 4. Alles klaarzetten voor de vlucht.
         self.duration = float(duration or config.FLIGHT_TIME)

@@ -53,7 +53,7 @@ async def fake_ollama():
 
 async def main():
     tmp = tempfile.mkdtemp(prefix="cf_panel_")
-    env = dict(os.environ, CF_NO_DEFAULT_PASSWORD="1", CF_ADMIN_FILE=os.path.join(tmp, "admin.json"),
+    env = dict(os.environ, CF_NO_DEFAULT_PASSWORD="1", CF_DATA_DIR=os.path.join(tmp, "data"), CF_ADMIN_FILE=os.path.join(tmp, "admin.json"),
                CF_SETTINGS_FILE=os.path.join(tmp, "settings.json"))     # jouw eigen instellingen blijven ongemoeid
     proc = subprocess.Popen([sys.executable, "start_interface.py", "--sim", "--no-browser", "--port", str(PORT)],
                             cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -101,6 +101,20 @@ async def main():
             check("wachtwoord wijzigen vraagt het oude", not d["ok"])
             s, d = await j("POST", "/api/admin/password", {"old": "testwachtwoord", "new": "nieuwwachtwoord"})
             check("wachtwoord wijzigen", d["ok"])
+
+            print("Eigen route (waypoints)")
+            s_, d = await j("GET", "/api/route")
+            check("nog geen route", s_ == 200 and d["points"] == [])
+            s_, d = await j("POST", "/api/route", {"points": [{"x": 1, "y": 0}, {"x": 1.5, "y": -0.5}]})
+            check("route opslaan", d["ok"] and len(d["points"]) == 2)
+            s_, d = await j("GET", "/api/route")
+            check("route teruglezen", d["points"][1] == {"x": 1.5, "y": -0.5})
+            s_, d = await j("POST", "/api/route", {"points": [{"x": 99, "y": 0}]})
+            check("punt te ver weg geweigerd", not d["ok"])
+            s_, d = await j("POST", "/api/route", {"points": [{"x": "abc", "y": 0}]})
+            check("tekst als coordinaat geweigerd", not d["ok"])
+            s_, d = await j("GET", "/api/settings")
+            check("patroon Eigen route staat in de lijst", s_ == 200 and "route" in json.dumps(d))
 
             print("Dronehulp")
             await j("POST", "/api/admin/settings", {"assistant_enabled": False})

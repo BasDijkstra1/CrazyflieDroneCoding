@@ -25,6 +25,7 @@ from core.sensors import (RANGE_NAMES, decode_supervisor, mm_to_m, supervisor_pr
 from drivers import log_names, open_link, param_names, watch_log
 from gui.aideck import CameraStream
 
+GYRO_STILL = 4.0      # graden per seconde: daaronder staat de drone stil
 MAX_SPEED = 0.5       # m/s, hoogste snelheid bij handbesturing
 MAX_YAW_RATE = 90.0   # graden/s
 MAX_CLIMB = 0.5       # m/s
@@ -439,6 +440,11 @@ class DroneLink:
         if not ok:
             self.hub.log(f"{self.name}: opstijgen geweigerd, los eerst de punten hierboven op", "warn")
             return
+        if self.decks_present is None or any(d in deck_info.POSITION_DECKS for d in self.decks_present):
+            ok, why = self.settle_estimator()
+            if not ok:
+                self.hub.log(f"{self.name}: opstijgen geweigerd. {why}", "warn")
+                return
         self.guard.killed = False
         self._land_request.clear()
         self.target_z = self.cfg["height"]
@@ -610,6 +616,56 @@ class DroneLink:
         if self.scf is None:
             raise RuntimeError("niet verbonden")
         return self.scf.cf.param.get_value(name)
+
+    def settle_estimator(self, timeout=10.0):
+        """
+        Zorgt dat de drone weet waar hij staat voordat hij opstijgt.
+
+        1. Wacht tot hij stilstaat (gyroscoop en versnellingsmeter rustig). Een drone die tijdens het
+           resetten beweegt, begint met een verkeerde positie en drijft daarna weg.
+        2. Zet de Kalman-schatter aan: die combineert gyroscoop, versnellingsmeter, Flow deck en hoogtemeter.
+        3. Reset de positie en wacht tot de schatting rustig is (minder dan 1 cm spreiding in een seconde).
+        Geeft (ok, uitleg) terug.
+        """
+        end = time.time() + timeout
+        still_since = None
+        while time.time() < end:
+            t = self.snapshot()
+            gyro_ok = all(abs(g) < GYRO_STILL for g in t["gyro"])
+            acc = t["acc"]
+            g_total = math.sqrt(sum(a * a for a in acc)) if any(acc) else 1.0
+            acc_ok = abs(g_total - 1.0) < 0.08 or not any(acc)
+            if gyro_ok and acc_ok:
+                still_since = still_since or time.time()
+                if time.time() - still_since >= 1.0:
+                    break
+            else:
+                still_since = None
+            time.sleep(0.1)
+        else:
+            return False, ("De drone staat niet stil (gyroscoop beweegt). Zet hem plat en rustig neer, "
+                           "raak hem niet aan en probeer opnieuw")
+        try:
+            if str(self.param_get("stabilizer.estimator")).strip() not in ("2", "2.0"):
+                self.param_set("stabilizer.estimator", 2, quiet=True)
+                self.hub.log(f"{self.name}: Kalman-schatter aangezet")
+        except Exception:
+            pass   # oudere firmware of simulatie: dan staat hij al goed
+        self.reset_estimator()
+        samples = []
+        while time.time() < end:
+            t = self.snapshot()
+            if t["x"] is not None:
+                samples.append((time.time(), t["x"], t["y"], t["z"]))
+            samples = [s_ for s_ in samples if time.time() - s_[0] <= 1.0]
+            if len(samples) >= 5 and time.time() - samples[0][0] > 0.8:
+                spread = max(max(s_[i] for s_ in samples) - min(s_[i] for s_ in samples) for i in (1, 2, 3))
+                if spread < 0.01:
+                    self.hub.log(f"{self.name}: staat stil, positie vergrendeld", "ok")
+                    return True, ""
+            time.sleep(0.1)
+        return False, ("De positieschatting wordt niet rustig. Heeft de drone een Flow deck, ligt er een "
+                       "vloer met een patroon onder en is het licht genoeg?")
 
     def reset_estimator(self):
         self.param_set("kalman.resetEstimation", 1, quiet=True)

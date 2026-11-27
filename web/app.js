@@ -408,8 +408,6 @@ document.addEventListener('click', e => e.target.closest('button')?.blur());
 document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
   document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('active', x === b));
   document.querySelectorAll('main[id^="view-"]').forEach(m => m.classList.toggle('hidden', m.id !== 'view-' + b.dataset.view));
-  const frame = $('wp-frame');
-  if (b.dataset.view === 'waypoints' && !frame.src) frame.src = frame.dataset.src;   // pas laden als je de tab opent
 }));
 initScripts({ send });
 // Lukt volledig scherm niet vanzelf, dan gaat het paneel erin bij de eerste klik of toets.

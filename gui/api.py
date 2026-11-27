@@ -19,6 +19,7 @@ import aiohttp
 from aiohttp import web
 
 import config
+from core import route_file
 from core.errors import explain
 from gui import admin, assistant, cleanstart
 from gui import scripts as scripts_mod
@@ -98,7 +99,7 @@ MANUAL_SCRIPT = """<script>document.addEventListener('contextmenu',function(e){e
 if(!a||e.defaultPrevented)return;var u;try{u=new URL(a.href)}catch(x){return}
 if(u.protocol!=='https:'||(u.hostname!=='www.bitcraze.io'&&u.hostname!=='bitcraze.io'))return;
 if(u.hash&&u.href.split('#')[0]===document.baseURI.split('#')[0])return;
-e.preventDefault();location.href='/manual-proxy?url='+encodeURIComponent(u.href)},true)</script>"""
+e.preventDefault();location.href=new URL('/manual-proxy',location.href).href+'?url='+encodeURIComponent(u.href)},true)</script>"""
 
 
 def manual_allowed(url):
@@ -142,6 +143,20 @@ async def manual_proxy(request):
         text = text.replace("</body>", MANUAL_SCRIPT + "</body>", 1) if "</body>" in text else text + MANUAL_SCRIPT
         return web.Response(text=text, content_type="text/html", charset="utf-8", headers=headers)
     return web.Response(body=body, content_type=ctype.split(";")[0], headers=headers)
+
+
+# ------------------------------------------------------------ eigen route (waypoints)
+
+async def route_get(request):
+    return web.json_response({"points": route_file.load(), "max": route_file.MAX_POINTS})
+
+
+async def route_post(request):
+    data = await body(request)
+    error = route_file.save(data.get("points"))
+    if error:
+        return fail(error)
+    return web.json_response({"ok": True, "points": route_file.load()})
 
 
 # ------------------------------------------------------------ scripts
@@ -315,6 +330,8 @@ def setup_routes(app):
     r = app.router
     r.add_get("/api/public", public)
     r.add_get("/manual-proxy", manual_proxy)
+    r.add_get("/api/route", route_get)
+    r.add_post("/api/route", route_post)
     r.add_get("/api/scripts", scripts_list)
     r.add_get("/api/scripts/{name}", script_get)
     r.add_put("/api/scripts/{name}", script_put)

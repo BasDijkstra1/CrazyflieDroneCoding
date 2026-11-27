@@ -65,6 +65,7 @@ PATTERNS = {
     "wall": "Muur volgen",
     "grid": "Raster (heen en weer)",
     "bounce": "Willekeurig stuiteren",
+    "route": "Eigen route (menu Waypoints)",
 }
 
 # ---------------------------------------------------------------------------
@@ -99,7 +100,7 @@ CELL_SIZE = 0.05                  # m per kaartcel
 MAP_PADDING = 0.5                 # m, kaart is zoveel groter dan de kamer
 OTHER_DRONE_RADIUS = 0.25         # m, metingen die op een andere drone vallen tellen niet
 
-DATA_DIR = os.path.join(ROOT, "data")
+DATA_DIR = os.environ.get("CF_DATA_DIR") or os.path.join(ROOT, "data")
 CACHE_DIR = os.path.join(ROOT, "cache")
 
 # ---------------------------------------------------------------------------

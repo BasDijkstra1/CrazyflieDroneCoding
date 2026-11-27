@@ -4,6 +4,7 @@ Zoekpatronen: hoe een drone door zijn deel van de kamer vliegt.
   wall    muur volgen: vliegt naar een muur en houdt die rechts van zich
   grid    raster: vliegt heen en weer in banen, zoals een grasmaaier
   bounce  stuiteren: rechtdoor tot er iets voor zit, dan een willekeurige draai
+  route   eigen route: de waypoints uit het menu Waypoints
 
 Elk patroon geeft per stap (vx, vy, yaw_rate) terug, in het assenstelsel van de
 drone. vx = vooruit, vy = links, yaw_rate positief = tegen de klok in.
@@ -184,7 +185,48 @@ class Grid(_Base):
         return speed, self.side_push(me), rate
 
 
-PATTERNS = {"bounce": Bounce, "wall": WallFollow, "grid": Grid}
+class Route(_Base):
+    """Eigen route: vliegt de waypoints uit het menu Waypoints achter elkaar en blijft op het laatste punt hangen."""
+
+    def __init__(self, cfg):
+        super().__init__(cfg)
+        from core import route_file
+        self.points = [(p["x"], p["y"]) for p in route_file.load()]
+        self.index = 0
+        self.point_started = None
+
+    def step(self, me, action, direction, rect, now):
+        if not self.points or self.index >= len(self.points):
+            return 0.0, 0.0, 0.0
+        if self.point_started is None:
+            self.point_started = now
+        turn = self.continue_turn(me, now)
+        if turn:
+            return turn
+        if action == Action.TURN:
+            self.start_turn(me, now, direction)
+            return 0.0, 0.0, 0.0
+        x0, y0, x1, y1 = rect
+        tx = _clamp(self.points[self.index][0], x0 + 0.2, x1 - 0.2)
+        ty = _clamp(self.points[self.index][1], y0 + 0.2, y1 - 0.2)
+        dist = math.hypot(tx - me.x, ty - me.y)
+        if dist < 0.15 or now - self.point_started > config.WAYPOINT_TIMEOUT:
+            self.index += 1
+            self.point_started = now
+            return 0.0, 0.0, 0.0
+        error = wrap(math.degrees(math.atan2(ty - me.y, tx - me.x)) - me.yaw)
+        if abs(error) > 25.0:
+            return 0.0, 0.0, math.copysign(config.TURN_RATE, error)
+        if far(me.front) < config.FRONT_STOP:
+            self.index += 1          # iets in de weg: dit punt overslaan
+            self.point_started = now
+            return 0.0, 0.0, 0.0
+        speed = min(config.FORWARD_SPEED, 0.5 + dist)
+        rate = _clamp(2.0 * error, -config.TURN_RATE, config.TURN_RATE)
+        return speed, self.side_push(me), rate
+
+
+PATTERNS = {"bounce": Bounce, "wall": WallFollow, "grid": Grid, "route": Route}
 
 
 def make_explorer(pattern, cfg):

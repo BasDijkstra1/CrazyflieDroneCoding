@@ -119,6 +119,18 @@ en luisteradres, scriptmap, maximale scripttijd en automatisch openen van de bro
   Bitcraze-tutorials. Het webadres pas je aan op de admin-pagina. Pagina's van bitcraze.io gaan via
   het paneel zelf, in een afgeschermd venster; andere sites worden direct getoond en kunnen
   weigeren om ingesloten te worden. De laptop heeft internet nodig.
+- **Waypoints:** in het tabblad Waypoints pas je de route aan met een menu: punten toevoegen, X en Y typen,
+  omhoog/omlaag schuiven, verwijderen, opslaan. Rechts zie je de route. Kies daarna bij Missie het patroon
+  **Eigen route**. De drone vliegt de punten achter elkaar en blijft op het laatste punt hangen tot de missietijd
+  om is. Punten zijn in meters vanaf de startplek (X vooruit, Y links). De oude kaarteditor staat nog achter
+  de knop onderaan. De route staat in `data/route.json` en wordt bij schoon starten gewist.
+- **Positie en gyroscoop:** de drone bepaalt zijn positie met de Kalman-schatter in de firmware. Die
+  combineert de gyroscoop en versnellingsmeter met het Flow deck (beweging over de vloer) en de
+  hoogtemeter. Alleen met de gyroscoop kan een positie niet: die geeft draaisnelheid, en na een paar
+  seconden loopt een positie uit de versnelling zelf weg. Vóór opstijgen en vóór een missie wacht het paneel
+  nu tot de gyroscoop en versnellingsmeter stilstaan, zet de Kalman-schatter aan, reset de positie en wacht
+  tot de schatting rustig is. Drijft hij daarna toch weg: zorg voor een vloer met een patroon (geen
+  effen kleur of glanzend), genoeg licht, hoogte tussen 0,2 en 3 m en een schoon Flow deck.
 - **Volledig scherm:** het icoon, de browser bij het inloggen en `start_interface.py` openen het paneel
   in volledig scherm (Chrome/Chromium: F11 om te stoppen; Firefox kioskmodus: Alt+F4 sluit het
   venster). Uitzetten kan op de admin-pagina. De knop ⛶ rechtsboven schakelt volledig scherm.

@@ -178,7 +178,7 @@ def foutmeldingen_in_gewone_taal():
 @test
 def simulatie_elk_patroon_zonder_botsing():
     import simulate
-    for p in PATTERNS:
+    for p in [k for k in PATTERNS if k != "route"]:   # route heeft eigen punten nodig
         summary, min_dist, _ = simulate.run(None, p, quiet=True, duration=90)
         assert summary["coverage"] >= 0.85, (p, summary["coverage"])
         assert min_dist is None or min_dist >= config.DRONE_MIN_DIST, (p, min_dist)
@@ -207,7 +207,7 @@ def simulatie_met_drie_drones():
     s["drones"][1]["start"] = [0.5, 1.75]
     assert config.save(s) == []
     try:
-        for p in PATTERNS:
+        for p in [k for k in PATTERNS if k != "route"]:
             summary, min_dist, _ = simulate.run(None, p, quiet=True, duration=90)
             assert min_dist >= config.DRONE_MIN_DIST, (p, min_dist)
             assert summary["coverage"] >= 0.85, (p, summary["coverage"])
