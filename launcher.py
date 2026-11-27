@@ -9,7 +9,19 @@ opent het gewoon met de standaardbrowser.
 import os
 import shutil
 import subprocess
+import time
 import webbrowser
+
+LOG = os.path.expanduser("~/.cache/crazyflie-panel/launch.log")
+
+
+def _log(text):
+    try:
+        os.makedirs(os.path.dirname(LOG), exist_ok=True)
+        with open(LOG, "a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + text + "\n")
+    except OSError:
+        pass
 
 CHROMIUM = ("chromium-browser", "chromium", "google-chrome", "google-chrome-stable")
 
@@ -48,10 +60,21 @@ def open_browser(url, fullscreen=True):
                                        "crazyflie-panel-profile")
                 os.makedirs(profile, exist_ok=True)
                 cmd = [binary, "--no-remote", "--profile", profile, "--kiosk", url]
+            _log("start: " + " ".join(cmd))
             try:
-                subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                 start_new_session=True)
-                return
-            except OSError:
+                out = open(LOG, "a", encoding="utf-8")
+                proc = subprocess.Popen(cmd, stdout=out, stderr=out, start_new_session=True)
+            except OSError as e:
+                _log(f"starten mislukt: {e}")
                 continue
+            # Sluit het meteen weer af (foutcode), dan proberen we de volgende mogelijkheid.
+            for _ in range(20):
+                time.sleep(0.25)
+                code = proc.poll()
+                if code is not None:
+                    break
+            if code is None or code == 0:
+                return
+            _log(f"{kind} stopte direct met foutcode {code}")
+    _log("terugval: standaardbrowser")
     webbrowser.open(url)
