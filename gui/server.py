@@ -1,0 +1,262 @@
+"""
+Webserver voor de interface.
+
+  /                          de pagina (web/index.html)
+  /web/...                   css, javascript en Three.js
+  /data/...                  kaarten, exports en verslagen van eerdere vluchten
+  /api/settings              instellingen lezen (GET) en opslaan (POST)
+  /api/sessions              lijst met eerdere vluchten
+  /api/sessions/<naam>       metingen van een vlucht om af te spelen
+  /ws                        websocket: commando's van de browser, telemetrie terug
+"""
+
+import asyncio
+import json
+import os
+
+from aiohttp import WSMsgType, web
+
+import config
+from core.errors import explain
+from gui import admin, api
+from gui import scripts as scripts_mod
+from gui.hub import Hub
+
+WEB_DIR = os.path.join(config.ROOT, "web")
+UPDATE_HZ = 15
+
+
+async def handle_command(hub, ws, msg):
+    kind = msg.get("type")
+    drone = hub.drones.get(msg.get("drone"))
+    loop = asyncio.get_running_loop()
+
+    def background(func, *args):
+        """Langzame acties in een aparte thread, zodat de server blijft reageren."""
+        async def task():
+            try:
+                await loop.run_in_executor(None, func, *args)
+            except Exception as e:
+                hub.log(explain(e), "error")
+        asyncio.create_task(task())
+
+    if kind == "move" and drone:
+        drone.move(float(msg.get("vx", 0)), float(msg.get("vy", 0)),
+                   float(msg.get("yaw", 0)), float(msg.get("dz", 0)))
+    elif kind == "emergency":
+        hub.emergency()
+        asyncio.create_task(hub.app["scripts"].emergency())
+    elif kind == "land_all":
+        hub.land_all()
+    elif kind == "mission_start":
+        background(hub.mission.start, float(msg.get("duration") or config.FLIGHT_TIME),
+                   msg.get("pattern"))
+    elif kind == "mission_stop":
+        hub.mission.stop()
+    elif kind == "connect_all":
+        for d in hub.drones.values():
+            background(d.connect)
+    elif kind == "scan":
+        background(hub.scan)
+    elif kind == "check_all":
+        background(hub.check_all, bool(msg.get("motor_test", True)))
+    elif kind == "add_found":
+        async def add():
+            await loop.run_in_executor(None, hub.add_found, msg["uri"])
+            await broadcast(hub.app, json.dumps(hub.config_message()))
+        asyncio.create_task(add())
+    elif drone is None:
+        hub.log(f"Onbekend commando of drone: {msg}", "warn")
+    elif kind == "connect":
+        background(drone.connect)
+    elif kind == "disconnect":
+        background(drone.disconnect)
+    elif kind == "preflight":
+        background(drone.preflight)
+    elif kind == "takeoff":
+        drone.takeoff()
+    elif kind == "land":
+        drone.land()
+    elif kind == "kill":
+        drone.kill()
+    elif kind == "sim_fail":
+        drone.simulate_failure()
+    elif kind == "led":
+        background(drone.set_led, bool(msg.get("on")))
+    elif kind == "motor_test":
+        background(drone.motor_test)
+    elif kind == "deck_test":
+        background(drone.deck_test, msg["deck"])
+    elif kind == "watch":
+        background(drone.watch, list(msg.get("names", [])))
+    elif kind == "camera_start":
+        drone.camera_start(msg.get("host"), msg.get("port"))
+    elif kind == "camera_stop":
+        drone.camera_stop()
+    elif kind == "toc":
+        await ws.send_str(json.dumps({"type": "toc", "drone": drone.name,
+                                      "params": drone.params, "logs": drone.logs}))
+    elif kind == "prop_test":
+        background(drone.prop_test)
+    elif kind == "reset_estimator":
+        background(drone.reset_estimator)
+    elif kind == "param_set":
+        background(drone.param_set, msg["name"], msg["value"])
+    elif kind == "param_get":
+        async def read():
+            reply = {"type": "param", "drone": drone.name, "name": msg["name"]}
+            try:
+                reply["value"] = await loop.run_in_executor(None, drone.param_get, msg["name"])
+                reply["ok"] = True
+            except Exception as e:
+                reply.update(ok=False, error=explain(e))
+            await ws.send_str(json.dumps(reply))
+        asyncio.create_task(read())
+    else:
+        hub.log(f"Onbekend commando: {kind}", "warn")
+
+
+async def websocket(request):
+    hub = request.app["hub"]
+    ws = web.WebSocketResponse(heartbeat=5)
+    await ws.prepare(request)
+    hub.clients.add(ws)
+    await ws.send_str(json.dumps(hub.config_message()))
+    await ws.send_str(json.dumps({"type": "script_status", **request.app["scripts"].status()}))
+    try:
+        async for message in ws:
+            if message.type == WSMsgType.TEXT:
+                try:
+                    await handle_command(hub, ws, json.loads(message.data))
+                except Exception as e:
+                    hub.log(f"Commando mislukt. {explain(e)}", "error")
+    finally:
+        hub.clients.discard(ws)
+        if not hub.clients:
+            # Geen browser meer open: drones die met de hand vliegen landen.
+            for d in hub.drones.values():
+                if d.mode == "manual":
+                    d.land()
+    return ws
+
+
+async def broadcast(app, payload):
+    hub = app["hub"]
+    for ws in list(hub.clients):
+        try:
+            await ws.send_str(payload)
+        except Exception:
+            hub.clients.discard(ws)
+
+
+async def broadcaster(app):
+    hub = app["hub"]
+    while True:
+        if hub.clients:
+            await broadcast(app, json.dumps(hub.state_message()))
+        await asyncio.sleep(1 / UPDATE_HZ)
+
+
+# ------------------------------------------------------------ http-api
+
+async def get_settings(request):
+    return web.json_response({
+        "settings": config.current_settings(),
+        "schema": config.SCHEMA,
+        "patterns": config.PATTERNS,
+        "defaults": config.DEFAULTS,
+    })
+
+
+async def post_settings(request):
+    hub = request.app["hub"]
+    try:
+        new = await request.json()
+    except ValueError:
+        return web.json_response({"ok": False, "errors": ["Ongeldige gegevens"]})
+    errors = hub.save_settings(new)
+    if not errors:
+        await broadcast(request.app, json.dumps(hub.config_message()))
+    return web.json_response({"ok": not errors, "errors": errors})
+
+
+async def get_sessions(request):
+    return web.json_response(request.app["hub"].sessions())
+
+
+async def get_replay(request):
+    try:
+        data = request.app["hub"].replay(request.match_info["name"])
+    except Exception as e:
+        return web.json_response({"error": explain(e)}, status=404)
+    return web.json_response(data)
+
+
+async def camera_frame(request):
+    drone = request.app["hub"].drones.get(request.match_info["drone"])
+    if drone is None or drone.camera.jpeg is None:
+        return web.Response(status=404, text="geen beeld")
+    return web.Response(body=drone.camera.jpeg, content_type="image/jpeg",
+                        headers={"Cache-Control": "no-store"})
+
+
+async def index(request):
+    return web.FileResponse(os.path.join(WEB_DIR, "index.html"),
+                            headers={"Cache-Control": "no-cache"})
+
+
+@web.middleware
+async def no_cache(request, handler):
+    """Na een update van de code altijd de nieuwe versie in de browser."""
+    response = await handler(request)
+    if request.path.startswith("/web/") and not request.path.startswith("/web/vendor/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+async def on_startup(app):
+    app["broadcaster"] = asyncio.create_task(broadcaster(app))
+    # Meteen zoeken welke drones aan staan.
+    asyncio.get_running_loop().run_in_executor(None, app["hub"].scan)
+
+
+async def on_shutdown(app):
+    hub = app["hub"]
+    hub.mission.stop()
+    await app["scripts"].stop()
+    hub.land_all()
+    await asyncio.sleep(config.LAND_TIME + 0.5)
+    for d in hub.drones.values():
+        if d.scf is not None:
+            d.mode = "idle"
+            await asyncio.get_running_loop().run_in_executor(None, d.disconnect)
+    app["broadcaster"].cancel()
+
+
+def create_app(sim):
+    os.makedirs(config.DATA_DIR, exist_ok=True)
+    app = web.Application(middlewares=[api.security, no_cache])
+    app["hub"] = Hub(sim)
+    app["hub"].app = app
+    app["scripts"] = scripts_mod.ScriptRunner(
+        app["hub"], sim, lambda payload: broadcast(app, json.dumps(payload)))
+    api.setup_routes(app)
+    app.router.add_get("/", index)
+    app.router.add_get("/ws", websocket)
+    app.router.add_get("/api/settings", get_settings)
+    app.router.add_post("/api/settings", post_settings)
+    app.router.add_get("/api/sessions", get_sessions)
+    app.router.add_get("/api/sessions/{name}", get_replay)
+    app.router.add_get("/api/camera/{drone}", camera_frame)
+    app.router.add_static("/web/", WEB_DIR)
+    app.router.add_static("/data/", config.DATA_DIR)
+    app.on_startup.append(on_startup)
+    app.on_shutdown.append(on_shutdown)
+    return app
+
+
+def run(sim=False, port=None, host=None):
+    port = port or admin.get("port")
+    host = host or admin.get("bind_host")
+    web.run_app(create_app(sim), host=host, port=port,
+                print=lambda *_: print(f"Interface draait op http://localhost:{port}"))

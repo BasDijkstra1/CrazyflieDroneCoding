@@ -1,0 +1,240 @@
+"""
+Python-scripts schrijven, opslaan en uitvoeren vanuit het control panel.
+
+Een script draait als eigen proces (met dezelfde Python en dus met cflib). Wat het
+print, komt live in de console van de interface; foutmeldingen staan er in het rood.
+De noodstop stopt het script direct en probeert de motoren van de drones uit te zetten.
+
+Een script krijgt deze omgevingsvariabelen:
+  CF_DRONES   JSON met de drones uit de instellingen, bijvoorbeeld {"A": "radio://0/80/2M/E7E7E7E7E7"}
+  CF_SIM      "1" als het panel met nepdrones draait
+en kan `import cf_script` gebruiken (zie cf_script.py in de hoofdmap).
+"""
+
+import asyncio
+import collections
+import json
+import os
+import re
+import signal
+import sys
+import time
+
+import config
+from gui import admin
+
+NAME_RE = re.compile(r"^[A-Za-z0-9_\-]{1,60}\.py$")
+MAX_CODE = 500_000
+MAX_LINE = 2000
+BACKLOG = 500
+
+
+class ScriptError(Exception):
+    pass
+
+
+def scripts_dir():
+    path = os.path.join(config.ROOT, admin.get("scripts_dir"))
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def _path(name):
+    if not NAME_RE.match(name or ""):
+        raise ScriptError("Ongeldige naam. Gebruik letters, cijfers, - en _, en eindig op .py")
+    return os.path.join(scripts_dir(), name)
+
+
+class ScriptRunner:
+    def __init__(self, hub, sim, send):
+        self.hub = hub
+        self.sim = sim
+        self.send = send                      # async functie: stuurt een dict naar alle browsers
+        self.proc = None
+        self.name = None
+        self.started = 0.0
+        self.log = collections.deque(maxlen=BACKLOG)
+        self._stopping = False
+
+    # ---- bestanden
+
+    def list(self):
+        out = []
+        for f in sorted(os.listdir(scripts_dir())):
+            if NAME_RE.match(f):
+                st = os.stat(os.path.join(scripts_dir(), f))
+                out.append({"name": f, "size": st.st_size, "mtime": st.st_mtime})
+        return out
+
+    def read(self, name):
+        p = _path(name)
+        if not os.path.exists(p):
+            raise ScriptError("Dit script bestaat niet")
+        with open(p, encoding="utf-8") as f:
+            return f.read()
+
+    def save(self, name, code):
+        if not isinstance(code, str) or len(code) > MAX_CODE:
+            raise ScriptError("Het script is te groot")
+        p = _path(name)
+        tmp = p + ".tmp"
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            f.write(code)
+        os.replace(tmp, p)
+
+    def delete(self, name):
+        p = _path(name)
+        if self.running() and self.name == name:
+            raise ScriptError("Stop eerst het script dat nu draait")
+        try:
+            if os.path.exists(p):
+                os.remove(p)
+        except OSError as e:
+            raise ScriptError(f"Verwijderen mislukt: {e.strerror or e}")
+
+    # ---- uitvoeren
+
+    def running(self):
+        return self.proc is not None and self.proc.returncode is None
+
+    def status(self):
+        return {"running": self.running(), "name": self.name if self.running() else None,
+                "log": list(self.log)}
+
+    def _busy_drones(self):
+        """Drones die al met de Crazyradio verbonden zijn (het script kan die dan niet gebruiken)."""
+        if self.sim:
+            return [], []
+        connected = [n for n, d in self.hub.drones.items() if d.scf is not None]
+        flying = [n for n, d in self.hub.drones.items() if d.mode != "idle"]
+        return connected, flying
+
+    async def start(self, name, free_radio=False):
+        """Geeft {"ok": True} of {"ok": False, "error": ..., "needs_disconnect": [...]}."""
+        if self.running():
+            return {"ok": False, "error": f"{self.name} draait al. Stop dat script eerst."}
+        p = _path(name)
+        if not os.path.exists(p):
+            return {"ok": False, "error": "Sla het script eerst op"}
+        connected, flying = self._busy_drones()
+        if flying:
+            return {"ok": False, "error": f"Drone {', '.join(flying)} is bezig. Laat eerst landen."}
+        if connected:
+            if not free_radio:
+                return {"ok": False, "needs_disconnect": connected,
+                        "error": f"Drone {', '.join(connected)} is verbonden met het panel. "
+                                 "Het script kan de Crazyradio pas gebruiken als die verbinding dicht is."}
+            loop = asyncio.get_running_loop()
+            for n in connected:
+                await loop.run_in_executor(None, self.hub.drones[n].disconnect)
+
+        env = os.environ.copy()
+        env["PYTHONUNBUFFERED"] = "1"
+        env["PYTHONPATH"] = config.ROOT + os.pathsep + env.get("PYTHONPATH", "")
+        env["CF_DRONES"] = json.dumps({n: c["uri"] for n, c in config.DRONES.items()})
+        env["CF_SIM"] = "1" if self.sim else "0"
+        self.proc = await asyncio.create_subprocess_exec(
+            sys.executable, "-u", p, cwd=scripts_dir(), env=env,
+            stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE, start_new_session=True)
+        self.name = name
+        self.started = time.time()
+        self._stopping = False
+        self.log.clear()
+        await self._emit("start", f"▶ {name} gestart")
+        proc = self.proc
+        asyncio.create_task(self._pump(proc.stdout, "out"))
+        asyncio.create_task(self._pump(proc.stderr, "err"))
+        asyncio.create_task(self._wait(proc, name))
+        return {"ok": True}
+
+    async def _emit(self, kind, text):
+        entry = {"kind": kind, "text": text, "t": round(time.time() - (self.started or time.time()), 2)}
+        self.log.append(entry)
+        await self.send({"type": "script", **entry, "running": self.running(), "name": self.name})
+
+    async def _pump(self, stream, kind):
+        while True:
+            line = await stream.readline()
+            if not line:
+                return
+            text = line.decode("utf-8", "replace").rstrip("\r\n")
+            await self._emit(kind, text[:MAX_LINE])
+
+    async def _wait(self, proc, name):
+        limit = admin.get("script_max_seconds")
+        try:
+            if limit:
+                await asyncio.wait_for(proc.wait(), limit)
+            else:
+                await proc.wait()
+        except asyncio.TimeoutError:
+            await self._emit("err", f"Maximale scripttijd van {limit} s bereikt, script gestopt")
+            self._kill_group(proc, signal.SIGTERM)
+            try:
+                await asyncio.wait_for(proc.wait(), 3)
+            except asyncio.TimeoutError:
+                self._kill_group(proc, signal.SIGKILL)
+                await proc.wait()
+        code = proc.returncode
+        await asyncio.sleep(0.1)            # laat de laatste regels nog binnenkomen
+        if self._stopping:
+            await self._emit("exit", f"■ {name} gestopt")
+        elif code == 0:
+            await self._emit("exit", f"✓ {name} klaar")
+        else:
+            await self._emit("exit", f"✗ {name} stopte met foutcode {code}")
+
+    @staticmethod
+    def _kill_group(proc, sig):
+        try:
+            os.killpg(proc.pid, sig)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+    async def stop(self):
+        """Netjes stoppen (Ctrl+C-signaal), en als het script blijft hangen alsnog hard."""
+        if not self.running():
+            return
+        proc = self.proc
+        self._stopping = True
+        self._kill_group(proc, signal.SIGINT)
+        try:
+            await asyncio.wait_for(proc.wait(), 2.5)
+        except asyncio.TimeoutError:
+            self._kill_group(proc, signal.SIGKILL)
+
+    async def emergency(self):
+        """Noodstop: het script direct doden en daarna de motoren van alle drones uitzetten."""
+        was_running = self.running()
+        if was_running:
+            self._stopping = True
+            self._kill_group(self.proc, signal.SIGKILL)
+            await self._emit("err", "NOODSTOP: script direct gestopt, motoren worden uitgezet")
+        if was_running and not self.sim:
+            loop = asyncio.get_running_loop()
+            uris = [c["uri"] for c in config.DRONES.values()]
+            await loop.run_in_executor(None, self._stop_motors, uris)
+
+    def _stop_motors(self, uris):
+        """Best effort: korte verbinding per drone om het stopcommando te sturen.
+        De firmware zet de motoren ook zelf uit als de commando's wegvallen."""
+        try:
+            import cflib.crtp
+            from cflib.crazyflie import Crazyflie
+            from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
+            cflib.crtp.init_drivers()
+        except Exception:
+            return
+        time.sleep(0.4)
+        for uri in uris:
+            try:
+                with SyncCrazyflie(uri, cf=Crazyflie(rw_cache=config.CACHE_DIR)) as scf:
+                    for _ in range(3):
+                        scf.cf.commander.send_stop_setpoint()
+                        time.sleep(0.05)
+                    scf.cf.commander.send_notify_setpoint_stop()
+                self.hub.log(f"{uri}: stopcommando gestuurd", "warn")
+            except Exception:
+                self.hub.log(f"{uri}: niet bereikt voor het stopcommando "
+                             "(de drone stopt zelf zodra er geen commando's meer komen)", "warn")

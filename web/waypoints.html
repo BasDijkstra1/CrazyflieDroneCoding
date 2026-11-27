@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crazyflie Waypoint Studio</title>
+
+<style>
+:root{--bg:#08090a;--panel:#0f1011;--elev:#16171a;--line:rgba(255,255,255,.08);--text:#f7f8f8;--muted:#8a8f98;--accent:#5e6ad2;--accent-h:#828fff;--danger:#e5484d}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.5 Inter,-apple-system,"Segoe UI",system-ui,sans-serif;font-weight:450}
+.app{display:flex;flex-direction:column;height:100%;min-height:100vh}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{font-weight:590;letter-spacing:-.2px;display:flex;align-items:center;gap:10px}
+.brand .logo{width:14px;height:14px;border-radius:4px;background:var(--accent)}
+.brand .sub{color:var(--muted);font-weight:450}
+.actions,.toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sep{width:1px;height:18px;background:var(--line);margin:0 4px}
+button,select,input{font:inherit;color:var(--text);background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:6px;padding:6px 10px;transition:background .12s,border-color .12s,transform .08s}
+button{cursor:pointer}
+button:hover:not(:disabled){background:rgba(255,255,255,.09)}
+button:active:not(:disabled){transform:scale(.97)}
+button:disabled{opacity:.35;cursor:default}
+button.primary{background:var(--accent);border-color:transparent}
+button.primary:hover:not(:disabled){background:var(--accent-h)}
+button.danger{color:#ff9a9d}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+input[type=number],select{width:100%}
+label{display:block;margin:12px 0 4px;color:var(--muted);font-size:12px}
+.workspace{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:0}
+.stage{padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.toolbar .stats{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
+.canvas{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+svg{width:100%;max-width:640px;height:auto;aspect-ratio:1;background:var(--panel);border:1px solid var(--line);border-radius:10px;touch-action:none}
+svg circle{transition:r .12s}svg circle:hover{r:13}
+.hint,.small{color:var(--muted);font-size:12px;line-height:1.5;margin:0}
+.side{border-left:1px solid var(--line);background:var(--panel);overflow-y:auto}
+details{border-bottom:1px solid var(--line);padding:10px 16px 14px}
+summary{cursor:pointer;font-weight:590;list-style:none;padding:4px 0;user-select:none}
+summary::before{content:"›";display:inline-block;width:14px;color:var(--muted);transition:transform .15s}
+details[open]>summary::before{transform:rotate(90deg)}
+.point-list{max-height:240px;overflow-y:auto;margin-top:6px}
+.point-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;margin:3px 0;background:var(--elev);border:1px solid var(--line);border-radius:6px;font-size:12px}
+.point-item button{padding:2px 8px;font-size:12px}
+textarea{width:100%;min-height:200px;margin-top:8px;resize:vertical;padding:10px;background:var(--bg);color:#a9e4c8;border:1px solid var(--line);border-radius:6px;font:12px/1.5 "Berkeley Mono",Consolas,ui-monospace,monospace}
+.controls{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.status{padding:8px 10px;border-radius:6px;background:#064e3b;margin-top:10px;font-size:12px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--elev);border:1px solid var(--line);padding:8px 14px;border-radius:8px;transition:opacity .18s,transform .18s}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:900px){.workspace{grid-template-columns:1fr}.side{border-left:0;border-top:1px solid var(--line)}}
+</style>
+</head>
+
+<body>
+<div class="app">
+<header class="top">
+    <div class="brand"><span class="logo"></span>Waypoint Studio <span class="sub">Crazyflie</span></div>
+    <div class="actions">
+        <button id="undoBtn" onclick="undo()" title="Ongedaan maken (Ctrl+Z)">Ongedaan</button>
+        <button id="redoBtn" onclick="redo()" title="Opnieuw (Ctrl+Y)">Opnieuw</button>
+        <span class="sep"></span>
+        <button onclick="saveProject()">Opslaan</button>
+        <button onclick="document.getElementById('openFile').click()">Openen</button>
+        <input id="openFile" type="file" accept=".json" hidden onchange="loadProject(this)">
+        <button class="primary" onclick="downloadRoute()">route.json downloaden</button>
+    </div>
+</header>
+<main class="workspace">
+<section class="stage">
+    <div class="toolbar">
+        <button onclick="preset('line')">Rechte lijn</button>
+        <button onclick="preset('back')">Heen en terug</button>
+        <button onclick="preset('square')">Vierkant</button>
+        <button class="danger" onclick="clearRoute()">Wissen</button>
+        <span id="stats" class="stats"></span>
+    </div>
+    <div class="canvas"><svg id="map" viewBox="0 0 600 600"></svg></div>
+    <p class="hint">Klik om een waypoint toe te voegen, sleep om te verplaatsen. Punt 0 is de start. X = vooruit (rechts), Y = links (omhoog). Backspace verwijdert het laatste punt. Je werk wordt automatisch bewaard.</p>
+</section>
+<aside class="side">
+    <details open><summary>Waypoints</summary><div id="pointList" class="point-list"></div></details>
+    <details open><summary>Cirkel toevoegen</summary>
+        <p class="small">De cirkel begint op het laatste punt. Bij minder dan 360 graden draait de drone daarna terug naar de oorspronkelijke kijkrichting.</p>
+        <label for="circleRadius">Straal (m)</label>
+        <input id="circleRadius" type="number" min="0.2" max="3" step="0.05" value="0.5">
+        <label for="circleDir">Richting</label>
+        <select id="circleDir"><option value="left">Links (tegen de klok in)</option><option value="right">Rechts (met de klok mee)</option></select>
+        <label for="circleAngle">Hoek (graden)</label>
+        <input id="circleAngle" type="number" min="10" max="360" step="10" value="360">
+        <div class="controls"><button class="primary" onclick="addCircle()">Cirkel toevoegen</button></div>
+    </details>
+    <details><summary>Instellingen</summary>
+        <label for="mapSize">Kaartformaat</label>
+        <select id="mapSize" onchange="render()"><option value="4">4 × 4 meter</option><option value="6" selected>6 × 6 meter</option><option value="10">10 × 10 meter</option></select>
+        <label for="snap">Snapafstand</label>
+        <select id="snap" onchange="render()"><option value="0.05">5 cm</option><option value="0.10" selected>10 cm</option><option value="0.25">25 cm</option><option value="0.50">50 cm</option></select>
+        <label for="velocity">Vliegsnelheid (m/s)</label>
+        <input id="velocity" type="number" min="0.05" max="0.5" step="0.05" value="0.2" onchange="render()">
+        <label for="brightness">LED-helderheid (0-255)</label>
+        <input id="brightness" type="number" min="0" max="255" value="100" onchange="render()">
+    </details>
+    <details open><summary>Route-uitvoer</summary>
+        <p class="small">Download <b>route.json</b> en zet hem in de map <b>routes</b> van het project. Daarna vlieg je met <code>python vlieg.py</code>.</p>
+        <textarea id="output" readonly></textarea>
+        <div class="controls">
+            <button onclick="copyOutput()">Kopieer</button>
+            <button class="primary" onclick="downloadRoute()">route.json downloaden</button>
+        </div>
+        <div id="status" class="status"></div>
+    </details>
+</aside>
+</main>
+<div id="toast" class="toast"></div>
+</div>
+
+<script>
+"use strict";
+
+// ============================================
+// BASISINSTELLINGEN
+// ============================================
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+const map = document.getElementById("map");
+
+const CENTER = 300;
+const SCALE = 80;
+
+let points = [
+    { x: 0, y: 0 }
+];
+
+let dragIndex = null;
+let suppressNextClick = false;
+
+
+// ============================================
+// INSTELLINGEN OPHALEN
+// ============================================
+
+function mapSize() {
+    return Number(document.getElementById("mapSize").value);
+}
+
+function snapValue() {
+    return Number(document.getElementById("snap").value);
+}
+
+function velocity() {
+    return Number(document.getElementById("velocity").value);
+}
+
+function brightness() {
+    const value = Number(document.getElementById("brightness").value);
+
+    if (!Number.isFinite(value)) {
+        return 100;
+    }
+
+    return Math.max(0, Math.min(255, value));
+}
+
+
+// ============================================
+// HULPFUNCTIES
+// ============================================
+
+function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+}
+
+function round2(value) {
+    return Math.round(value * 100) / 100;
+}
+
+function formatNumber(value) {
+    return Number(value.toFixed(3));
+}
+
+function snapCoordinate(value) {
+    const step = snapValue();
+
+    return round2(
+        Math.round(value / step) * step
+    );
+}
+
+function toSvg(x, y) {
+    return {
+        x: CENTER + x * SCALE,
+        y: CENTER - y * SCALE
+    };
+}
+
+function fromSvg(clientX, clientY) {
+    const rect = map.getBoundingClientRect();
+
+    const svgX = (clientX - rect.left) / rect.width * 600;
+    const svgY = (clientY - rect.top) / rect.height * 600;
+
+    const half = mapSize() / 2;
+
+    return {
+        x: clamp(
+            snapCoordinate((svgX - CENTER) / SCALE),
+            -half,
+            half
+        ),
+
+        y: clamp(
+            snapCoordinate((CENTER - svgY) / SCALE),
+            -half,
+            half
+        )
+    };
+}
+
+function createSvg(tag, attributes = {}) {
+    const element = document.createElementNS(SVG_NS, tag);
+
+    for (const [key, value] of Object.entries(attributes)) {
+        element.setAttribute(key, value);
+    }
+
+    return element;
+}
+
+
+// ============================================
+// KAARTTEKENING
+// ============================================
+
+function renderGrid() {
+    const half = mapSize() / 2;
+
+    for (let i = -half; i <= half + 0.001; i += 0.5) {
+
+        const p1 = toSvg(i, -half);
+        const p2 = toSvg(i, half);
+
+        map.appendChild(createSvg("line", {
+            x1: p1.x,
+            y1: p1.y,
+            x2: p2.x,
+            y2: p2.y,
+            stroke: Math.abs(i) < 0.001 ? "#3b4048" : "#1f2227",
+            "stroke-width": Math.abs(i) < 0.001 ? 2 : 1
+        }));
+
+        const p3 = toSvg(-half, i);
+        const p4 = toSvg(half, i);
+
+        map.appendChild(createSvg("line", {
+            x1: p3.x,
+            y1: p3.y,
+            x2: p4.x,
+            y2: p4.y,
+            stroke: Math.abs(i) < 0.001 ? "#3b4048" : "#1f2227",
+            "stroke-width": Math.abs(i) < 0.001 ? 2 : 1
+        }));
+    }
+}
+
+
+// ============================================
+// LED-KLEUREN
+// ============================================
+
+function hue2rgb(hue) {
+    const x = 1 - Math.abs((hue / 60) % 2 - 1);
+
+    let r = 0;
+    let g = 0;
+    let b = 0;
+
+    if (hue < 60) {
+        r = 1;
+        g = x;
+    } else if (hue < 120) {
+        r = x;
+        g = 1;
+    } else if (hue < 180) {
+        g = 1;
+        b = x;
+    } else if (hue < 240) {
+        g = x;
+        b = 1;
+    } else if (hue < 300) {
+        r = x;
+        b = 1;
+    } else {
+        r = 1;
+        b = x;
+    }
+
+    const level = brightness();
+
+    return {
+        r: Math.round(r * level),
+        g: Math.round(g * level),
+        b: Math.round(b * level)
+    };
+}
+
+function routeColors() {
+    const count = points.length - 1;
+    const colors = [];
+
+    for (let i = 0; i < count; i++) {
+
+        const hue = count <= 1
+            ? 0
+            : (i / count) * 300;
+
+        colors.push(hue2rgb(hue));
+    }
+
+    return colors;
+}
+
+
+// ============================================
+// CIRKELS
+// ============================================
+
+function circleSign(circle) {
+    return circle.dir === "left" ? 1 : -1;
+}
+
+// Positie op de cirkelboog na "deg" graden, met de drone op "start"
+// kijkend in de +x-richting (vooruit).
+function arcPoint(start, circle, deg) {
+    const a = deg * Math.PI / 180;
+
+    return {
+        x: start.x + circle.r * Math.sin(a),
+        y: start.y + circleSign(circle) * circle.r * (1 - Math.cos(a))
+    };
+}
+
+function arcPoints(start, circle, stepDeg) {
+    const result = [];
+
+    for (let d = 0; d < circle.angle; d += stepDeg) {
+        result.push(arcPoint(start, circle, d));
+    }
+
+    result.push(arcPoint(start, circle, circle.angle));
+
+    return result;
+}
+
+// Het eindpunt van een cirkel volgt altijd uit het punt ervoor.
+function updateCirclePoints() {
+    for (let i = 1; i < points.length; i++) {
+        const circle = points[i].circle;
+
+        if (circle) {
+            const end = arcPoint(points[i - 1], circle, circle.angle);
+
+            points[i].x = round2(end.x);
+            points[i].y = round2(end.y);
+        }
+    }
+}
+
+function addCircle() {
+    const r = Number(document.getElementById("circleRadius").value);
+    const angle = Number(document.getElementById("circleAngle").value);
+    const dir = document.getElementById("circleDir").value;
+
+    if (
+        !Number.isFinite(r) || r < 0.2 || r > 3 ||
+        !Number.isFinite(angle) || angle < 10 || angle > 360
+    ) {
+        alert("Straal: 0.2 tot 3 m. Hoek: 10 tot 360 graden.");
+        return;
+    }
+
+    const circle = { r: round2(r), dir, angle: Math.round(angle) };
+    const last = points[points.length - 1];
+    const end = arcPoint(last, circle, circle.angle);
+
+    points.push({ x: round2(end.x), y: round2(end.y), circle });
+
+    render();
+}
+
+
+// ============================================
+// ROUTE WEERGEVEN
+// ============================================
+
+function render() {
+    updateCirclePoints();
+
+    map.innerHTML = "";
+
+    renderGrid();
+
+    const colors = routeColors();
+
+    // Routeverbindingen
+    for (let i = 1; i < points.length; i++) {
+
+        const color = colors[i - 1];
+        const stroke = displayColor(color);
+
+        if (points[i].circle) {
+
+            const svgPoints = arcPoints(points[i - 1], points[i].circle, 5)
+                .map(p => {
+                    const s = toSvg(p.x, p.y);
+                    return `${s.x},${s.y}`;
+                })
+                .join(" ");
+
+            map.appendChild(createSvg("polyline", {
+                points: svgPoints,
+                fill: "none",
+                stroke: stroke,
+                "stroke-width": 5,
+                "stroke-linecap": "round",
+                "stroke-linejoin": "round"
+            }));
+
+        } else {
+
+            const a = toSvg(points[i - 1].x, points[i - 1].y);
+            const b = toSvg(points[i].x, points[i].y);
+
+            map.appendChild(createSvg("line", {
+                x1: a.x,
+                y1: a.y,
+                x2: b.x,
+                y2: b.y,
+                stroke: stroke,
+                "stroke-width": 5,
+                "stroke-linecap": "round"
+            }));
+        }
+    }
+
+    // Waypoints
+    points.forEach((point, index) => {
+
+        const pos = toSvg(point.x, point.y);
+        const movable = index !== 0 && !point.circle;
+
+        let fill = "#5e6ad2";
+
+        if (index === 0) {
+            fill = "#16a34a";
+        } else if (point.circle) {
+            fill = "#7c3aed";
+        }
+
+        const circle = createSvg("circle", {
+            cx: pos.x,
+            cy: pos.y,
+            r: 11,
+            fill: fill,
+            stroke: "#0f1011",
+            "stroke-width": 3,
+            cursor: movable ? "grab" : "default"
+        });
+
+        circle.addEventListener("pointerdown", event => {
+
+            if (!movable) {
+                return;
+            }
+
+            event.preventDefault();
+            event.stopPropagation();
+
+            dragIndex = index;
+            suppressNextClick = true;
+
+            map.setPointerCapture(event.pointerId);
+        });
+
+        map.appendChild(circle);
+
+        // Punten op dezelfde plek (bijvoorbeeld einde van een volle cirkel)
+        // krijgen hun nummer iets opzij.
+        const same = points
+            .slice(0, index)
+            .filter(p => p.x === point.x && p.y === point.y)
+            .length;
+
+        const label = createSvg("text", {
+            x: pos.x + same * 16,
+            y: pos.y - 17,
+            "text-anchor": "middle",
+            fill: "#c9ccd1",
+            "font-size": 14,
+            "font-weight": "bold",
+            "pointer-events": "none"
+        });
+
+        label.textContent = index;
+
+        map.appendChild(label);
+    });
+
+    renderList();
+    renderOutput();
+    renderStats();
+    record();
+}
+
+
+// ============================================
+// WAYPOINT TOEVOEGEN
+// ============================================
+
+map.addEventListener("click", event => {
+
+    if (suppressNextClick) {
+        suppressNextClick = false;
+        return;
+    }
+
+    if (dragIndex !== null) {
+        return;
+    }
+
+    const point = fromSvg(
+        event.clientX,
+        event.clientY
+    );
+
+    const last = points[points.length - 1];
+
+    if (
+        last.x === point.x &&
+        last.y === point.y
+    ) {
+        return;
+    }
+
+    points.push(point);
+
+    render();
+});
+
+
+// ============================================
+// WAYPOINT VERPLAATSEN
+// ============================================
+
+map.addEventListener("pointermove", event => {
+
+    if (dragIndex === null) {
+        return;
+    }
+
+    const point = fromSvg(
+        event.clientX,
+        event.clientY
+    );
+
+    points[dragIndex] = point;
+
+    render();
+});
+
+map.addEventListener("pointerup", () => {
+    dragIndex = null;
+    record();
+});
+
+map.addEventListener("pointercancel", () => {
+    dragIndex = null;
+});
+
+
+// ============================================
+// WAYPOINTLIJST
+// ============================================
+
+function renderList() {
+    const container = document.getElementById("pointList");
+
+    container.innerHTML = "";
+
+    points.forEach((point, index) => {
+
+        const item = document.createElement("div");
+        item.className = "point-item";
+
+        const name = document.createElement("span");
+
+        if (point.circle) {
+            const side = point.circle.dir === "left" ? "links" : "rechts";
+
+            name.textContent =
+                `Punt ${index}: cirkel ${side}, straal ${point.circle.r} m, ${point.circle.angle}°`;
+        } else {
+            name.textContent =
+                `Punt ${index}: X ${point.x.toFixed(2)} m, Y ${point.y.toFixed(2)} m`;
+        }
+
+        item.appendChild(name);
+
+        if (index !== 0) {
+
+            const remove = document.createElement("button");
+
+            remove.textContent = "Verwijder";
+            remove.className = "danger";
+
+            remove.onclick = () => {
+                points.splice(index, 1);
+                render();
+            };
+
+            item.appendChild(remove);
+
+        } else {
+
+            const start = document.createElement("span");
+
+            start.textContent = "START";
+            start.style.color = "#4ade80";
+
+            item.appendChild(start);
+        }
+
+        container.appendChild(item);
+    });
+}
+
+
+// ============================================
+// ROUTEPRESETS
+// ============================================
+
+function preset(type) {
+
+    const step = Math.min(1, mapSize() / 2);
+
+    if (type === "line") {
+
+        points = [
+            { x: 0, y: 0 },
+            { x: step, y: 0 },
+            { x: step * 2, y: 0 }
+        ];
+    }
+
+    if (type === "back") {
+
+        points = [
+            { x: 0, y: 0 },
+            { x: step, y: 0 },
+            { x: step * 2, y: 0 },
+            { x: step, y: 0 },
+            { x: 0, y: 0 }
+        ];
+    }
+
+    if (type === "square") {
+
+        points = [
+            { x: 0, y: 0 },
+            { x: step, y: 0 },
+            { x: step, y: step },
+            { x: 0, y: step },
+            { x: 0, y: 0 }
+        ];
+    }
+
+    render();
+}
+
+
+// ============================================
+// ROUTE WISSEN
+// ============================================
+
+function clearRoute() {
+    points = [
+        { x: 0, y: 0 }
+    ];
+
+    render();
+}
+
+
+// ============================================
+// ROUTE-EXPORT (route.json voor vlieg.py)
+// ============================================
+
+function renderOutput() {
+
+    const colors = routeColors();
+
+    // Volledig pad, alleen om te controleren of alles op de kaart past
+    const path = [points[0]];
+
+    for (let i = 1; i < points.length; i++) {
+        if (points[i].circle) {
+            arcPoints(points[i - 1], points[i].circle, 10)
+                .slice(1)
+                .forEach(p => path.push(p));
+        } else {
+            path.push(points[i]);
+        }
+    }
+
+    // Eén regel per stap
+    const stepRows = [];
+    let circleCount = 0;
+
+    for (let i = 1; i < points.length; i++) {
+
+        const c = colors[i - 1];
+        const color = `[${c.r}, ${c.g}, ${c.b}]`;
+        const circle = points[i].circle;
+
+        if (circle) {
+            stepRows.push(
+                `    {"type": "circle_${circle.dir}", "radius": ${formatNumber(circle.r)}, "angle": ${circle.angle}, "color": ${color}}`
+            );
+            circleCount++;
+            continue;
+        }
+
+        const dx = round2(points[i].x - points[i - 1].x);
+        const dy = round2(points[i].y - points[i - 1].y);
+
+        if (dx === 0 && dy === 0) {
+            continue;
+        }
+
+        stepRows.push(
+            `    {"type": "move", "dx": ${formatNumber(dx)}, "dy": ${formatNumber(dy)}, "color": ${color}}`
+        );
+    }
+
+    const output = `{
+  "version": 1,
+  "velocity": ${formatNumber(velocity())},
+  "steps": [
+${stepRows.join(",\n")}
+  ]
+}`;
+
+    document.getElementById("output").value = output;
+
+    const status = document.getElementById("status");
+    const speed = velocity();
+    const half = mapSize() / 2;
+
+    const outside = path.some(p =>
+        Math.abs(p.x) > half + 0.001 || Math.abs(p.y) > half + 0.001
+    );
+
+    if (stepRows.length === 0) {
+
+        status.textContent =
+            "Voeg minimaal één waypoint of cirkel toe na het startpunt.";
+
+        status.style.background = "#78350f";
+
+    } else if (
+        !Number.isFinite(speed) ||
+        speed < 0.05 ||
+        speed > 0.5
+    ) {
+
+        status.textContent =
+            "Controleer de snelheid. Gebruik een waarde tussen 0.05 en 0.5 m/s.";
+
+        status.style.background = "#991b1b";
+
+    } else if (outside) {
+
+        status.textContent =
+            "Let op: een cirkel valt buiten de kaart. Kies een kleinere straal of een groter kaartformaat.";
+
+        status.style.background = "#78350f";
+
+    } else {
+
+        status.textContent =
+            `${points.length} waypoints | ${stepRows.length} bewegingen | ${circleCount} cirkels | ${speed} m/s`;
+
+        status.style.background = "#064e3b";
+    }
+}
+
+
+// ============================================
+// KOPIËREN
+// ============================================
+
+async function copyOutput() {
+
+    const output = document.getElementById("output");
+
+    try {
+
+        await navigator.clipboard.writeText(output.value);
+
+        document.getElementById("status").textContent =
+            "Routegegevens gekopieerd.";
+
+    } catch (error) {
+
+        output.focus();
+        output.select();
+        output.setSelectionRange(0, output.value.length);
+
+        const copied = document.execCommand("copy");
+
+        document.getElementById("status").textContent = copied
+            ? "Routegegevens gekopieerd."
+            : "Selecteer de code en kopieer met Ctrl+C.";
+    }
+}
+
+
+// ============================================
+// APP: geschiedenis, opslaan, downloaden
+// ============================================
+
+const STORE_KEY = "crazyflie-waypoint-studio";
+let history = [];
+let hi = -1;
+
+// LED-kleuren zijn gedimd (helderheid 100 van 255); op de kaart tonen we ze vol.
+function displayColor(c) {
+    const m = Math.max(c.r, c.g, c.b) || 1;
+    const k = 255 / m;
+    return `rgb(${Math.round(c.r * k)},${Math.round(c.g * k)},${Math.round(c.b * k)})`;
+}
+
+function project() {
+    return {
+        points: points,
+        mapSize: document.getElementById("mapSize").value,
+        snap: document.getElementById("snap").value,
+        velocity: document.getElementById("velocity").value,
+        brightness: document.getElementById("brightness").value
+    };
+}
+
+function applyProject(data) {
+    if (!data || !Array.isArray(data.points) || data.points.length === 0 ||
+        !data.points.every(p => Number.isFinite(p.x) && Number.isFinite(p.y))) {
+        throw new Error("Geen geldig routebestand");
+    }
+
+    points = data.points;
+    points[0] = { x: 0, y: 0 };
+
+    for (const id of ["mapSize", "snap", "velocity", "brightness"]) {
+        if (data[id] !== undefined) {
+            document.getElementById(id).value = String(data[id]);
+        }
+    }
+}
+
+function record() {
+    if (dragIndex !== null) {
+        return;
+    }
+
+    const state = JSON.stringify(points);
+
+    if (state !== history[hi]) {
+        history = history.slice(0, hi + 1);
+        history.push(state);
+        hi = history.length - 1;
+    }
+
+    try {
+        localStorage.setItem(STORE_KEY, JSON.stringify(project()));
+    } catch (e) { /* opslaan niet beschikbaar: geen probleem */ }
+
+    document.getElementById("undoBtn").disabled = hi <= 0;
+    document.getElementById("redoBtn").disabled = hi >= history.length - 1;
+}
+
+function goto(index) {
+    hi = index;
+    points = JSON.parse(history[hi]);
+    render();
+}
+
+function undo() {
+    if (hi > 0) {
+        goto(hi - 1);
+    }
+}
+
+function redo() {
+    if (hi < history.length - 1) {
+        goto(hi + 1);
+    }
+}
+
+function loadAutosave() {
+    try {
+        const saved = localStorage.getItem(STORE_KEY);
+
+        if (saved) {
+            applyProject(JSON.parse(saved));
+        }
+    } catch (e) { /* geen of ongeldige opslag: begin leeg */ }
+}
+
+function renderStats() {
+    let length = 0;
+
+    for (let i = 1; i < points.length; i++) {
+        const circle = points[i].circle;
+
+        length += circle
+            ? circle.r * circle.angle * Math.PI / 180
+            : Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+    }
+
+    const v = velocity();
+    const time = v > 0 ? ` · ca. ${Math.round(length / v)} s` : "";
+
+    document.getElementById("stats").textContent = `${length.toFixed(1)} m${time}`;
+}
+
+function toast(message) {
+    const el = document.getElementById("toast");
+
+    el.textContent = message;
+    el.classList.add("show");
+
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => el.classList.remove("show"), 2200);
+}
+
+function downloadFile(name, text, type) {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function saveProject() {
+    downloadFile("route-project.json", JSON.stringify(project(), null, 2), "application/json");
+    toast("Project opgeslagen als route-project.json");
+}
+
+function loadProject(input) {
+    const file = input.files[0];
+
+    if (!file) {
+        return;
+    }
+
+    const reader = new FileReader();
+
+    reader.onload = () => {
+        try {
+            applyProject(JSON.parse(reader.result));
+            render();
+            toast("Project geopend");
+        } catch (e) {
+            toast("Dit bestand kan ik niet openen");
+        }
+    };
+
+    reader.readAsText(file);
+    input.value = "";
+}
+
+function downloadRoute() {
+    downloadFile("route.json", document.getElementById("output").value + "\n", "application/json");
+    toast("route.json gedownload. Zet hem in de map routes van het project.");
+}
+
+document.addEventListener("keydown", event => {
+    const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    const mod = event.ctrlKey || event.metaKey;
+
+    if (mod && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        event.shiftKey ? redo() : undo();
+    } else if (mod && event.key.toLowerCase() === "y") {
+        event.preventDefault();
+        redo();
+    } else if (!typing && (event.key === "Backspace" || event.key === "Delete") && points.length > 1) {
+        event.preventDefault();
+        points.pop();
+        render();
+    }
+});
+
+
+// ============================================
+// START
+// ============================================
+
+loadAutosave();
+render();
+
+</script>
+</body>
+</html>

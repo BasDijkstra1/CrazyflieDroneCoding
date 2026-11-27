@@ -1,0 +1,10 @@
+// Gebruikers in de groep plugdev mogen het paneel STARTEN, maar niet stoppen of herstarten.
+// Stoppen kan alleen via de admin-pagina (of met sudo).
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" &&
+        action.lookup("unit") == "crazyflie-panel.service" &&
+        action.lookup("verb") == "start" &&
+        subject.isInGroup("plugdev")) {
+        return polkit.Result.YES;
+    }
+});

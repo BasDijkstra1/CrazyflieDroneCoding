@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin · Crazyflie Control</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/web/style.css">
+  <link rel="stylesheet" href="/web/admin.css">
+</head>
+<body>
+<div class="adm">
+  <header class="adm-top">
+    <a class="btn btn-ghost" href="/">← Terug naar het panel</a>
+    <b>Admin</b>
+    <span class="grow-1"></span>
+    <button id="logout" class="btn btn-sm hidden">Uitloggen</button>
+  </header>
+
+  <main class="adm-main">
+    <!-- inloggen of eerste wachtwoord kiezen -->
+    <section id="auth" class="card narrow hidden">
+      <h2 id="auth-title">Inloggen</h2>
+      <p id="auth-note" class="muted"></p>
+      <form id="auth-form">
+        <label class="f"><span>Wachtwoord</span><input id="auth-pw" type="password" autocomplete="current-password" required></label>
+        <label class="f hidden" id="auth-pw2-row"><span>Herhaal wachtwoord</span><input id="auth-pw2" type="password" autocomplete="new-password"></label>
+        <div id="auth-error" class="errors hidden"></div>
+        <button class="btn btn-primary" id="auth-btn">Inloggen</button>
+      </form>
+    </section>
+
+    <div id="panels" class="hidden">
+      <section class="card">
+        <h2>Handleiding</h2>
+        <p class="muted">De knop <i>Handleiding</i> bovenin het panel opent deze pagina op GitHub.</p>
+        <label class="f"><span>URL</span><input id="manual_url" spellcheck="false" placeholder="https://github.com/…"></label>
+      </section>
+
+      <section class="card">
+        <h2>Drone-verbinding</h2>
+        <p class="muted">Het radio-adres bestaat uit het nummer van de Crazyradio, het kanaal, de snelheid en het adres van de drone.
+          Wijzigen kan alleen als alle drones op de grond staan.</p>
+        <div class="plan">
+          <label class="f"><span>Laptopnummer (1 tot en met 16)</span><input id="laptop_number" type="number" min="0" max="16"></label>
+          <button id="plan-show" class="btn btn-sm">Radioplan bekijken</button>
+          <button id="plan-apply" class="btn btn-sm btn-primary">Radioplan toepassen</button>
+        </div>
+        <div id="plan-box" class="msg hidden"></div>
+        <p class="muted small">Radioplan: elke laptop krijgt een eigen kanaal en elke drone een eigen adres,
+          zodat laptops elkaar niet storen. Zet daarna hetzelfde kanaal en adres ook in de drone zelf (cfclient, Connect → Configure 2.x).</p>
+        <div id="drones"></div>
+        <div id="drones-msg" class="msg hidden"></div>
+        <button id="save-drones" class="btn btn-sm">Radio-adressen opslaan</button>
+      </section>
+
+      <section class="card">
+        <h2>Assistent (dronetje)</h2>
+        <div class="f row">
+          <span>Assistent aan</span>
+          <button id="assistant_enabled" class="switch" role="switch" aria-checked="false"><i></i></button>
+        </div>
+        <p class="muted small">Uit: het dronetje blijft zichtbaar, maar zegt netjes dat het slaapt.</p>
+        <div class="f row">
+          <span>Kennisbank over de drone meegeven</span>
+          <button id="assistant_use_knowledge" class="switch" role="switch" aria-checked="false"><i></i></button>
+        </div>
+        <p class="muted small">Bij elke vraag zoekt het paneel de passende stukjes uit de map <span class="mono">knowledge/</span> en geeft ze mee aan het model. Je kunt daar zelf .md-bestanden bijzetten.</p>
+        <div class="grid2">
+          <label class="f"><span>Ollama-host</span><input id="ollama_host" spellcheck="false"></label>
+          <label class="f"><span>Ollama-poort</span><input id="ollama_port" type="number" min="1" max="65535"></label>
+          <label class="f"><span>Modelnaam</span><input id="ollama_model" spellcheck="false" placeholder="bijv. llama3.2"></label>
+          <label class="f"><span>Time-out (s)</span><input id="ollama_timeout" type="number" min="1" max="600"></label>
+        </div>
+        <label class="f"><span>System prompt <button id="prompt-reset" type="button" class="link">standaardtekst terugzetten</button></span>
+          <textarea id="ollama_system_prompt" rows="6"></textarea></label>
+        <div class="btn-row-inline">
+          <button id="assistant-test" class="btn btn-sm">Verbinding testen</button>
+          <span id="test-result" class="small"></span>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Systeem</h2>
+        <div class="grid2">
+          <label class="f"><span>Luister op adres <em>(herstart nodig)</em></span><input id="bind_host" spellcheck="false"></label>
+          <label class="f"><span>Poort <em>(herstart nodig)</em></span><input id="port" type="number" min="1" max="65535"></label>
+          <label class="f"><span>Map met scripts</span><input id="scripts_dir" spellcheck="false"></label>
+          <label class="f"><span>Maximale scripttijd (s, 0 = onbeperkt)</span><input id="script_max_seconds" type="number" min="0"></label>
+        </div>
+        <div class="f row"><span>Browser automatisch openen bij starten</span>
+          <button id="auto_open_browser" class="switch" role="switch" aria-checked="false"><i></i></button></div>
+        <p class="muted small">Staat het adres op 127.0.0.1, dan is het panel alleen bereikbaar vanaf deze computer. Wil je erbij vanaf een andere pc, zet het dan op 0.0.0.0. Scripts kunnen dan door iedereen met toegang worden uitgevoerd, dus doe dat alleen op een netwerk dat je vertrouwt.</p>
+      </section>
+
+      <div class="savebar">
+        <div id="save-msg" class="msg hidden"></div>
+        <button id="save" class="btn btn-primary">Instellingen opslaan</button>
+      </div>
+
+      <section class="card" id="pw-card">
+        <h2>Wachtwoord wijzigen</h2>
+        <div class="grid2">
+          <label class="f"><span>Huidig wachtwoord</span><input id="pw-old" type="password" autocomplete="current-password"></label>
+          <label class="f"><span>Nieuw wachtwoord (minstens 8 tekens)</span><input id="pw-new" type="password" autocomplete="new-password"></label>
+        </div>
+        <div id="pw-msg" class="msg hidden"></div>
+        <button id="pw-save" class="btn btn-sm">Wachtwoord wijzigen</button>
+      </section>
+      <section class="card" id="pw-managed" hidden>
+        <h2>Wachtwoord</h2>
+        <p class="muted">Het admin-wachtwoord wordt centraal beheerd en is op alle laptops hetzelfde.
+          Wijzigen kan met <span class="mono">set_admin_password.py</span>.</p>
+      </section>
+
+      <section class="card">
+        <h2>Paneel afsluiten</h2>
+        <p class="muted">Sluit het hele paneel af. Dit kan alleen hier. Drones moeten op de grond staan.
+          Opnieuw starten kan met het icoon op het bureaublad.</p>
+        <div id="shutdown-msg" class="msg hidden"></div>
+        <button id="shutdown" class="btn btn-danger btn-sm">Paneel afsluiten</button>
+      </section>
+    </div>
+  </main>
+</div>
+<script type="module" src="/web/admin.js"></script>
+</body>
+</html>

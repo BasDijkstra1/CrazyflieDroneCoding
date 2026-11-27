@@ -1,0 +1,20 @@
+[Unit]
+Description=Crazyflie control panel
+After=network.target
+
+[Service]
+Type=simple
+User=@USER@
+SupplementaryGroups=plugdev
+WorkingDirectory=@APP@
+ExecStart=@APP@/.venv/bin/python start_interface.py --no-browser
+# Bij stoppen landen de drones eerst (het panel vangt SIGINT en SIGTERM af).
+KillSignal=SIGINT
+TimeoutStopSec=20
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,270 @@
+"""
+Admin: wachtwoord (alleen als hash opgeslagen), inlog-sessies en de systeeminstellingen
+die niet bij de drones zelf horen (handleiding-URL, Ollama, poort, scriptmap).
+
+Opgeslagen in admin.json naast de app (alleen leesbaar voor de eigenaar).
+De drone-instellingen (radio-adres e.d.) blijven in settings.json staan.
+"""
+
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import threading
+import time
+
+import config
+
+ADMIN_FILE = os.environ.get("CF_ADMIN_FILE") or os.path.join(config.ROOT, "admin.json")
+# Gedeeld wachtwoord voor alle laptops: deploy/admin_preset.json (gemaakt met set_admin_password.py).
+# Staat daar een wachtwoordhash in, dan gebruikt elke laptop dat wachtwoord en kan het lokaal niet
+# gewijzigd worden. Andere sleutels in dat bestand (bijv. manual_url) zijn de standaardwaarden.
+PRESET_FILE = os.environ.get("CF_ADMIN_PRESET") or os.path.join(config.ROOT, "deploy", "admin_preset.json")
+SESSION_SECONDS = 8 * 3600
+MIN_PASSWORD = 8
+MAX_LAPTOPS = 16
+CHANNEL_BASE, CHANNEL_STEP = 4, 7    # laptop 1 = kanaal 4, laptop 2 = 11, ... laptop 16 = 109
+LOCK_AFTER = 5            # fout wachtwoord zo vaak achter elkaar...
+LOCK_SECONDS = 60         # ...dan zo lang geen nieuwe pogingen
+
+DEFAULT_PROMPT = (
+    "Je bent een behulpzame assistent die alleen vragen beantwoordt over de Crazyflie-drone "
+    "en dit control panel: verbinden, Crazyradio, sensoren, decks, vliegen, veiligheid, "
+    "de kaart en het schrijven van Python-scripts met cflib. "
+    "Gaat een vraag ergens anders over, zeg dan vriendelijk dat je alleen over de drone kunt helpen. "
+    "Antwoord in het Nederlands, kort en duidelijk. Verzin niets: weet je het niet, zeg dat dan."
+)
+
+DEFAULTS = {
+    "manual_url": "https://github.com/",
+    "assistant_enabled": False,
+    "ollama_host": "127.0.0.1",
+    "ollama_port": 11434,
+    "ollama_model": "",
+    "ollama_system_prompt": DEFAULT_PROMPT,
+    "ollama_timeout": 60,
+    "bind_host": "127.0.0.1",
+    "port": 8080,
+    "scripts_dir": "scripts",
+    "script_max_seconds": 0,       # 0 = geen limiet
+    "auto_open_browser": True,
+    "laptop_number": 0,            # 0 = niet ingesteld; 1-16 = nummer voor het radioplan
+    "assistant_use_knowledge": True,
+}
+
+LABELS = {
+    "manual_url": "Handleiding (URL op GitHub)",
+    "assistant_enabled": "Assistent aan",
+    "ollama_host": "Ollama-host",
+    "ollama_port": "Ollama-poort",
+    "ollama_model": "Modelnaam",
+    "ollama_system_prompt": "System prompt (houdt de assistent bij de drone)",
+    "ollama_timeout": "Time-out (s)",
+    "bind_host": "Luister op adres (herstart nodig)",
+    "port": "Poort (herstart nodig)",
+    "scripts_dir": "Map met scripts",
+    "script_max_seconds": "Maximale scripttijd in seconden (0 = onbeperkt)",
+    "auto_open_browser": "Browser automatisch openen",
+    "laptop_number": "Laptopnummer (1-16, voor het radioplan)",
+    "assistant_use_knowledge": "Kennisbank over de drone meegeven aan de assistent",
+}
+
+_lock = threading.Lock()
+_sessions = {}            # token -> verloopt op
+_fails = {"count": 0, "until": 0.0}
+_data = {}
+_managed = False
+
+
+# ------------------------------------------------------------ wachtwoord
+
+def hash_password(password):
+    salt = secrets.token_bytes(16)
+    n, r, p = 2 ** 14, 8, 1
+    h = hashlib.scrypt(password.encode(), salt=salt, n=n, r=r, p=p, dklen=32)
+    return f"scrypt${n}${r}${p}${salt.hex()}${h.hex()}"
+
+
+def check_password_hash(stored, password):
+    try:
+        kind, n, r, p, salt, h = stored.split("$")
+        if kind != "scrypt":
+            return False
+        calc = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=int(n), r=int(r),
+                              p=int(p), dklen=32)
+        return hmac.compare_digest(calc.hex(), h)
+    except (ValueError, TypeError):
+        return False
+
+
+# ------------------------------------------------------------ opslaan en lezen
+
+def _write():
+    if _managed:
+        _data_to_save = {k: v for k, v in _data.items() if k != "password_hash"}
+    else:
+        _data_to_save = _data
+    tmp = ADMIN_FILE + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(_data_to_save, f, indent=2, ensure_ascii=False)
+    os.replace(tmp, ADMIN_FILE)
+    try:
+        os.chmod(ADMIN_FILE, 0o600)
+    except OSError:
+        pass
+
+
+def _read_json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def load():
+    global _data, _managed
+    raw = _read_json(ADMIN_FILE)
+    preset = _read_json(PRESET_FILE)
+    _data = {k: raw.get(k, preset.get(k, v)) for k, v in DEFAULTS.items()}
+    _managed = bool(preset.get("password_hash"))
+    _data["password_hash"] = preset["password_hash"] if _managed else raw.get("password_hash", "")
+    return _data
+
+
+def managed():
+    """True als het wachtwoord centraal is vastgelegd (deploy/admin_preset.json)."""
+    return _managed
+
+
+def radio_plan(laptop, drone_names):
+    """
+    Radioplan: elke laptop een eigen kanaal (7 MHz uit elkaar, de radio gebruikt er 2) en elke drone
+    een eigen adres, zodat laptops elkaar niet storen en geen drone van een andere laptop oppakken.
+
+      kanaal = 4 + (laptop - 1) * 7
+      adres  = E7E7E7 + laptopnummer (2 hex-tekens) + dronenummer (2 hex-tekens)
+    """
+    if not 1 <= laptop <= MAX_LAPTOPS:
+        raise ValueError(f"Laptopnummer moet tussen 1 en {MAX_LAPTOPS} liggen")
+    channel = CHANNEL_BASE + (laptop - 1) * CHANNEL_STEP
+    return [{"name": n, "channel": channel, "address": f"E7E7E7{laptop:02X}{i + 1:02X}"}
+            for i, n in enumerate(drone_names)]
+
+
+def get(key):
+    return _data.get(key, DEFAULTS.get(key))
+
+
+def public_settings():
+    """Alle instellingen zonder de hash."""
+    return {k: _data[k] for k in DEFAULTS}
+
+
+def has_password():
+    return bool(_data.get("password_hash"))
+
+
+def validate(new):
+    errors = []
+    s = {}
+    for key, default in DEFAULTS.items():
+        value = new.get(key, _data[key])
+        if isinstance(default, bool):
+            value = bool(value)
+        elif isinstance(default, int):
+            try:
+                value = int(value)
+            except (TypeError, ValueError):
+                errors.append(f"{LABELS[key]}: vul een getal in")
+                continue
+        else:
+            value = str(value).strip() if key != "ollama_system_prompt" else str(value)
+        s[key] = value
+    if errors:
+        return None, errors
+    if not re.match(r"^https?://\S+$", s["manual_url"]):
+        errors.append("Handleiding: de URL moet beginnen met http:// of https://")
+    if not 1 <= s["port"] <= 65535 or not 1 <= s["ollama_port"] <= 65535:
+        errors.append("Poort: kies een getal tussen 1 en 65535")
+    if not s["ollama_host"] or re.search(r"[\s/]", s["ollama_host"]):
+        errors.append("Ollama-host: vul alleen een naam of IP-adres in, bijvoorbeeld 127.0.0.1")
+    if not 1 <= s["ollama_timeout"] <= 600:
+        errors.append("Time-out: kies tussen 1 en 600 seconden")
+    if not 0 <= s["laptop_number"] <= MAX_LAPTOPS:
+        errors.append(f"Laptopnummer: kies 0 (niet ingesteld) of 1 tot en met {MAX_LAPTOPS}")
+    if s["script_max_seconds"] < 0:
+        errors.append("Maximale scripttijd: 0 of hoger")
+    if s["assistant_enabled"] and not s["ollama_model"]:
+        errors.append("Assistent aan: vul eerst een modelnaam in")
+    if not s["bind_host"]:
+        errors.append("Luister op adres: vul bijvoorbeeld 127.0.0.1 in")
+    if not re.match(r"^[\w.\-/]+$", s["scripts_dir"]) or ".." in s["scripts_dir"]:
+        errors.append("Map met scripts: gebruik een gewone mapnaam zonder '..'")
+    return (s, errors) if errors else (s, [])
+
+
+def save(new):
+    s, errors = validate(new)
+    if errors:
+        return errors
+    with _lock:
+        _data.update(s)
+        _write()
+    return []
+
+
+def set_password(password):
+    if _managed:
+        return ("Het wachtwoord wordt centraal beheerd en geldt voor alle laptops. "
+                "Maak een nieuwe met set_admin_password.py en zet die op alle laptops.")
+    if len(password) < MIN_PASSWORD:
+        return f"Het wachtwoord moet minstens {MIN_PASSWORD} tekens hebben"
+    with _lock:
+        _data["password_hash"] = hash_password(password)
+        _write()
+    _sessions.clear()
+    return None
+
+
+# ------------------------------------------------------------ sessies
+
+def login(password):
+    """Geeft (token, fout). Na meerdere foute pogingen is inloggen even geblokkeerd."""
+    now = time.time()
+    if now < _fails["until"]:
+        return None, f"Te veel pogingen. Wacht {int(_fails['until'] - now) + 1} seconden."
+    if has_password() and check_password_hash(_data["password_hash"], password):
+        _fails.update(count=0, until=0.0)
+        return new_session(), None
+    _fails["count"] += 1
+    if _fails["count"] >= LOCK_AFTER:
+        _fails.update(count=0, until=now + LOCK_SECONDS)
+    return None, "Wachtwoord klopt niet"
+
+
+def new_session():
+    token = secrets.token_urlsafe(32)
+    _sessions[token] = time.time() + SESSION_SECONDS
+    return token
+
+
+def valid_session(token):
+    exp = _sessions.get(token or "")
+    if exp is None:
+        return False
+    if exp < time.time():
+        _sessions.pop(token, None)
+        return False
+    return True
+
+
+def end_session(token):
+    _sessions.pop(token or "", None)
+
+
+load()

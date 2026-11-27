@@ -1,0 +1,18 @@
+# Per laptop: wordt niet gedeeld
+.venv/
+__pycache__/
+*.pyc
+admin.json
+settings.json
+data/
+cache/
+_to_delete/
+.cf_test/
+
+# Eigen scripts blijven lokaal; alleen de voorbeelden (beginnen met een cijfer) worden gedeeld
+scripts/*
+!scripts/0*.py
+
+# Gedeeld admin-wachtwoord (hash). Staat de repository op GitHub, maak hem dan PRIVE of laat dit bestand hier staan
+# en zet het zelf op elke laptop. Wil je dat updates het meebrengen, haal dan de volgende regel weg.
+deploy/admin_preset.json
