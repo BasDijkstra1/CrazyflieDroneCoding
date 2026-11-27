@@ -53,7 +53,7 @@ async def fake_ollama():
 
 async def main():
     tmp = tempfile.mkdtemp(prefix="cf_panel_")
-    env = dict(os.environ, CF_ADMIN_FILE=os.path.join(tmp, "admin.json"),
+    env = dict(os.environ, CF_NO_DEFAULT_PASSWORD="1", CF_ADMIN_FILE=os.path.join(tmp, "admin.json"),
                CF_SETTINGS_FILE=os.path.join(tmp, "settings.json"))     # jouw eigen instellingen blijven ongemoeid
     proc = subprocess.Popen([sys.executable, "start_interface.py", "--sim", "--no-browser", "--port", str(PORT)],
                             cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -282,5 +282,28 @@ async def shared_password_and_shutdown():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def default_password_checks():
+    print("Standaard admin-wachtwoord")
+    tmp = tempfile.mkdtemp()
+    from gui import admin
+    old = (admin.ADMIN_FILE, admin.PRESET_FILE, admin.USE_DEFAULT_PASSWORD)
+    admin.ADMIN_FILE, admin.PRESET_FILE, admin.USE_DEFAULT_PASSWORD = (
+        os.path.join(tmp, "a.json"), os.path.join(tmp, "p.json"), True)
+    try:
+        admin.load()
+        check("nieuwe laptop heeft meteen een wachtwoord", admin.has_password())
+        check("standaardwachtwoord werkt", admin.login("DroneCoding26")[0] is not None)
+        check("ander wachtwoord werkt niet", admin.login("fout")[0] is None)
+        check("eigen wachtwoord instellen", admin.set_password("EigenWachtwoord1") is None)
+        admin.load()
+        check("daarna werkt het nieuwe, niet meer het standaard wachtwoord",
+              admin.login("EigenWachtwoord1")[0] is not None and admin.login("DroneCoding26")[0] is None)
+    finally:
+        admin.ADMIN_FILE, admin.PRESET_FILE, admin.USE_DEFAULT_PASSWORD = old
+        admin.load()
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 if __name__ == "__main__":
+    default_password_checks()
     sys.exit(asyncio.run(main()))

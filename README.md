@@ -26,7 +26,12 @@ journalctl -u crazyflie-panel -f          # logboek
 sudo systemctl restart crazyflie-panel    # na het wijzigen van poort of luisteradres
 ```
 
-**Voor meerdere laptops (zelfde admin-wachtwoord):**
+**Admin-wachtwoord:** zolang je niets instelt, geldt op elke laptop het standaardwachtwoord dat Bas heeft
+gekozen (in de code staat alleen de hash). Wijzigen kan op de admin-pagina onder Wachtwoord wijzigen;
+dat geldt dan alleen op die laptop. Een bestand `deploy/admin_preset.json` (zie hieronder) gaat voor
+het standaardwachtwoord.
+
+**Voor meerdere laptops met een eigen gedeeld wachtwoord:**
 
 ```bash
 python3 set_admin_password.py     # één keer, op je eigen computer: maakt deploy/admin_preset.json

@@ -23,6 +23,10 @@ ADMIN_FILE = os.environ.get("CF_ADMIN_FILE") or os.path.join(config.ROOT, "admin
 # admin-pagina schrijft de nieuwe hash in dat bestand; kopieer het dan naar de andere laptops.
 # Andere sleutels in dat bestand (bijv. manual_url) zijn de standaardwaarden.
 PRESET_FILE = os.environ.get("CF_ADMIN_PRESET") or os.path.join(config.ROOT, "deploy", "admin_preset.json")
+# Standaard admin-wachtwoord (alleen de hash). Geldt zolang er geen eigen wachtwoord is ingesteld.
+# Wijzigen kan op de admin-pagina. Voor de tests staat het uit met CF_NO_DEFAULT_PASSWORD=1.
+DEFAULT_PASSWORD_HASH = "scrypt$16384$8$1$b3a4dc15e5dd6ef93310d33acd45e913$f5fcc7d2be60c957c50582b04c69c855f834deedd6a8eae8561169bf6e4328df"
+USE_DEFAULT_PASSWORD = not os.environ.get("CF_NO_DEFAULT_PASSWORD")
 SESSION_SECONDS = 8 * 3600
 MIN_PASSWORD = 8
 LOCK_AFTER = 5            # fout wachtwoord zo vaak achter elkaar...
@@ -132,6 +136,8 @@ def load():
     _data = {k: raw.get(k, preset.get(k, v)) for k, v in DEFAULTS.items()}
     _managed = bool(preset.get("password_hash"))
     _data["password_hash"] = preset["password_hash"] if _managed else raw.get("password_hash", "")
+    if not _data["password_hash"] and USE_DEFAULT_PASSWORD:
+        _data["password_hash"] = DEFAULT_PASSWORD_HASH
     return _data
 
 
