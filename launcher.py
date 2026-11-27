@@ -6,6 +6,7 @@ Firefox gaat in kioskmodus (volledig scherm, stoppen met F11 of Alt+F4). Lukt da
 opent het gewoon met de standaardbrowser.
 """
 
+import os
 import shutil
 import subprocess
 import webbrowser
@@ -34,7 +35,19 @@ def open_browser(url, fullscreen=True):
         for kind, binary in options:
             if not binary:
                 continue
-            cmd = [binary, f"--app={url}", "--start-fullscreen"] if kind == "chrome" else [binary, "--kiosk", url]
+            # Eigen profielmap: zo start er altijd een nieuw venster dat de volledig-scherm-opties
+            # gebruikt, ook als de gewone browser al open staat.
+            if kind == "chrome":
+                profile = os.path.expanduser("~/.config/crazyflie-panel-browser")
+                cmd = [binary, f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check",
+                       f"--app={url}", "--start-fullscreen"]
+            else:
+                # Firefox als snap mag alleen in niet-verborgen mappen onder ~/snap schrijven.
+                snap = os.path.expanduser("~/snap/firefox/common")
+                profile = os.path.join(snap if os.path.isdir(snap) else os.path.expanduser("~/.config"),
+                                       "crazyflie-panel-profile")
+                os.makedirs(profile, exist_ok=True)
+                cmd = [binary, "--no-remote", "--profile", profile, "--kiosk", url]
             try:
                 subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                  start_new_session=True)

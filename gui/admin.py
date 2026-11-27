@@ -47,7 +47,7 @@ DEFAULTS = {
     "ollama_port": 11434,
     "ollama_model": "llama3.2:3b",
     "ollama_system_prompt": DEFAULT_PROMPT,
-    "ollama_timeout": 60,
+    "ollama_timeout": 120,
     "bind_host": "127.0.0.1",
     "port": 8080,
     "scripts_dir": "scripts",

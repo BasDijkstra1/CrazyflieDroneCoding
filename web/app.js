@@ -412,6 +412,18 @@ document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click
   if (b.dataset.view === 'waypoints' && !frame.src) frame.src = frame.dataset.src;   // pas laden als je de tab opent
 }));
 initScripts({ send });
+// Lukt volledig scherm niet vanzelf, dan gaat het paneel erin bij de eerste klik of toets.
+fetch('/api/public').then(r => r.json()).then(p => {
+  if (!p.fullscreen || document.fullscreenElement) return;
+  const go = () => {
+    document.removeEventListener('pointerdown', go, true);
+    if (!document.fullscreenElement && window.innerHeight < screen.height - 5) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+  };
+  document.addEventListener('pointerdown', go, true);
+}).catch(() => {});
+
 // ---------- handleiding in een zijpaneel (geen nieuw tabblad)
 let manualStart = '';
 function manualSrc(p) {

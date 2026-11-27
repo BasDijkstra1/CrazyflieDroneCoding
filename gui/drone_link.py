@@ -251,6 +251,28 @@ class DroneLink:
         self.hub.log(f"{self.name}: opnieuw verbinden lukt niet. Staat de drone aan en is "
                      f"de accu vol? Klik daarna op Verbinden.", "error")
 
+    def check_after_landing(self):
+        """
+        Kijkt een halve seconde na het landen wat de firmware vindt. Zegt hij 'gecrasht' of 'scheef',
+        dan vragen we herstel aan (dat kan zonder uit- en aanzetten). Blijft er een probleem, dan staat
+        in het logboek precies wat de firmware meldt.
+        """
+        time.sleep(0.5)
+        sv = decode_supervisor(self.t["supervisor"])
+        if sv is None:
+            return
+        platform = getattr(self.scf.cf, "platform", None) if self.scf else None
+        if (sv["crashed"] or sv["tumbled"]) and not sv["locked"] and platform is not None \
+                and hasattr(platform, "send_crash_recovery_request"):
+            platform.send_crash_recovery_request()
+            time.sleep(0.5)
+            sv = decode_supervisor(self.t["supervisor"])
+        problem = supervisor_problem(sv)
+        if problem:
+            flags = ", ".join(k for k, v in sv.items() if v)
+            self.hub.log(f"{self.name}: na het landen meldt de firmware: {supervisor_text(sv)} "
+                         f"({flags}). {problem}", "warn")
+
     def _land_now(self):
         """Rustig landen zonder handbesturing, bijvoorbeeld na opnieuw verbinden."""
         cmd = self.guard
@@ -549,11 +571,15 @@ class DroneLink:
                 z = _clamp(self.t["z"], 0.05, self.target_z)
                 steps = int(config.LAND_TIME * config.LOOP_HZ)
                 for i in range(steps):
-                    cmd.send_hover_setpoint(0, 0, 0, max(z * (1 - i / steps), 0.05))
+                    cmd.send_hover_setpoint(0, 0, 0, max(z * (1 - i / steps), 0.03))
+                    time.sleep(dt)
+                for _ in range(int(0.3 * config.LOOP_HZ)):
+                    cmd.send_hover_setpoint(0, 0, 0, 0.03)
                     time.sleep(dt)
             if self.scf is not None:
                 cmd.send_stop_setpoint()
                 cmd.send_notify_setpoint_stop()
+                self.check_after_landing()
         except Exception as e:
             self.hub.log(f"{self.name}: fout tijdens vliegen. {explain(e)}", "error")
         finally:

@@ -106,10 +106,28 @@ def clean_messages(messages):
     return out
 
 
+async def installed_models(cfg):
+    """Namen van de modellen die Ollama heeft, of [] als hij niet antwoordt."""
+    try:
+        timeout = aiohttp.ClientTimeout(total=4, connect=2)
+        async with aiohttp.ClientSession(timeout=timeout) as s:
+            async with s.get(base_url(cfg) + "/api/tags") as r:
+                data = await r.json(content_type=None)
+        return [m.get("name", "") for m in (data or {}).get("models", []) if m.get("name")]
+    except (aiohttp.ClientError, asyncio.TimeoutError, OSError, ValueError):
+        return []
+
+
 async def chat(messages):
     cfg = admin.public_settings()
     if not cfg["assistant_enabled"]:
         return _notice("off")
+    # Staat het ingestelde model er niet (of is er geen ingesteld), maar heeft Ollama wel een ander
+    # model, dan gebruiken we dat. Zo werkt de hulp ook zonder dat iemand de naam hoeft in te vullen.
+    models = await installed_models(cfg)
+    wanted = (cfg["ollama_model"] or "").strip()
+    if models and wanted not in models and f"{wanted}:latest" not in models:
+        cfg["ollama_model"] = models[0]
     if not cfg["ollama_model"]:
         return _notice("no_model")
     msgs = clean_messages(messages)

@@ -83,6 +83,7 @@ async def public(request):
     return web.json_response({
         "manual_url": admin.get("manual_url"),
         "manual_proxied": manual_allowed(admin.get("manual_url")),
+        "fullscreen": bool(admin.get("fullscreen")),
         "assistant_enabled": admin.get("assistant_enabled"),
     })
 
