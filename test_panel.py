@@ -38,7 +38,7 @@ async def fake_ollama():
             return web.json_response({"error": "model not found"}, status=404)
         sysmsg = data["messages"][0]["content"] if data["messages"][0]["role"] == "system" else ""
         has_system = "drone" in sysmsg
-        know = "E7E7E7" in sysmsg
+        know = "Elke Crazyradio" in sysmsg
         return web.json_response({"message": {"role": "assistant",
                                               "content": f"antwoord(system={has_system}, kennis={know}): {data['messages'][-1]['content']}"}})
 
@@ -118,22 +118,14 @@ async def main():
             await j("POST", "/api/admin/settings", {"ollama_model": "dronehulp"})
             s, d = await j("POST", "/api/assistant/chat", {"messages": [{"role": "user", "content": "hoi"}]})
             check("aan en bereikbaar: antwoord met system prompt", d["ok"] and "system=True" in d["reply"] and "hoi" in d["reply"], d)
-            s, d = await j("POST", "/api/assistant/chat", {"messages": [{"role": "user", "content": "Hoe werkt het radioplan voor meerdere laptops?"}]})
+            s, d = await j("POST", "/api/assistant/chat", {"messages": [{"role": "user", "content": "Hoe werken meerdere Crazyradio sticks?"}]})
             check("kennisbank: passende kennis wordt meegegeven", "kennis=True" in d["reply"], d)
             s, d = await j("POST", "/api/assistant/chat", {"messages": [{"role": "user", "content": "hoi"}]})
             check("kennisbank: niets passends, dan geen kennis", "kennis=False" in d["reply"], d)
             await j("POST", "/api/admin/settings", {"assistant_use_knowledge": False})
-            s, d = await j("POST", "/api/assistant/chat", {"messages": [{"role": "user", "content": "Hoe werkt het radioplan voor meerdere laptops?"}]})
+            s, d = await j("POST", "/api/assistant/chat", {"messages": [{"role": "user", "content": "Hoe werken meerdere Crazyradio sticks?"}]})
             check("kennisbank uit: geen kennis meegegeven", "kennis=False" in d["reply"], d)
             await j("POST", "/api/admin/settings", {"assistant_use_knowledge": True})
-            s, d = await j("GET", "/api/admin/radio-plan?laptop=3")
-            check("radioplan laptop 3: kanaal 18 en eigen adressen", d["ok"] and d["plan"][0]["channel"] == 18 and d["plan"][0]["address"] == "E7E7E70301" and d["plan"][1]["address"] == "E7E7E70302", d)
-            s, d = await j("GET", "/api/admin/radio-plan?laptop=17")
-            check("laptopnummer 17 geweigerd", not d["ok"])
-            s, d = await j("POST", "/api/admin/radio-apply", {"laptop": 3})
-            check("radioplan toepassen", d["ok"], d)
-            s, d = await j("GET", "/api/admin/drones")
-            check("adressen staan in de drone-instellingen", d["drones"][0]["uri"] == "radio://0/18/2M/E7E7E70301", d["drones"][0]["uri"])
             await j("POST", "/api/admin/settings", {"ollama_port": 1})
             s, d = await j("POST", "/api/assistant/chat", {"messages": [{"role": "user", "content": "hoi"}]})
             check("aan, Ollama onbereikbaar: nette melding", s == 200 and d["notice"] == "unreachable")

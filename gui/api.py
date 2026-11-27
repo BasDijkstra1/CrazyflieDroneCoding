@@ -244,42 +244,6 @@ async def admin_drones_post(request):
     return web.json_response({"ok": not errors, "errors": errors})
 
 
-def _plan_for(laptop):
-    names = [d["name"] for d in config.current_settings()["drones"]]
-    return admin.radio_plan(laptop, names)
-
-
-async def admin_radio_plan(request):
-    require_admin(request)
-    try:
-        laptop = int(request.query.get("laptop") or admin.get("laptop_number"))
-        return web.json_response({"ok": True, "laptop": laptop, "plan": _plan_for(laptop)})
-    except (ValueError, TypeError) as e:
-        return fail(str(e) if "Laptopnummer" in str(e) else "Vul een laptopnummer in van 1 tot en met 16")
-
-
-async def admin_radio_apply(request):
-    """Radioplan toepassen: kanaal en adres van elke drone aanpassen (radio-index en snelheid blijven)."""
-    require_admin(request)
-    data = await body(request)
-    try:
-        laptop = int(data.get("laptop"))
-        plan = {p["name"]: p for p in _plan_for(laptop)}
-    except (ValueError, TypeError) as e:
-        return fail(str(e) if "Laptopnummer" in str(e) else "Vul een laptopnummer in van 1 tot en met 16")
-    import re
-    new = config.current_settings()
-    for d in new["drones"]:
-        m = re.match(r"^radio://(\d+)/\d+/(250K|1M|2M)(?:/[0-9A-Fa-f]{10})?$", d["uri"])
-        dongle, rate = (m.group(1), m.group(2)) if m else ("0", "2M")
-        p = plan[d["name"]]
-        d["uri"] = f"radio://{dongle}/{p['channel']}/{rate}/{p['address']}"
-    errors = request.app["hub"].save_settings(new)
-    if not errors:
-        admin.save({"laptop_number": laptop})
-    return web.json_response({"ok": not errors, "errors": errors, "plan": list(plan.values())})
-
-
 async def admin_assistant_test(request):
     require_admin(request)
     data = await body(request)
@@ -307,8 +271,6 @@ def setup_routes(app):
     r.add_get("/api/admin/drones", admin_drones_get)
     r.add_post("/api/admin/drones", admin_drones_post)
     r.add_post("/api/admin/assistant-test", admin_assistant_test)
-    r.add_get("/api/admin/radio-plan", admin_radio_plan)
-    r.add_post("/api/admin/radio-apply", admin_radio_apply)
     r.add_get("/admin", admin_page)
 
 

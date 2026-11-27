@@ -11,13 +11,13 @@ het hieronder. De rest van de code verandert niet.
 """
 
 
-def scan(sim, addresses):
+def scan(sim, addresses, known_uris=(), thorough=False, progress=lambda text: None):
     """Zoekt drones in de buurt. Geeft een lijst met adressen (radio://...) terug."""
     if sim:
         from drivers.sim import scan as _scan
     else:
         from drivers.crazyflie import scan as _scan
-    return _scan(addresses)
+    return _scan(addresses, known_uris, thorough, progress)
 
 
 def open_link(name, cfg, sim, on_data, on_lost, on_quality, warn):

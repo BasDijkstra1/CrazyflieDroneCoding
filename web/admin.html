@@ -39,16 +39,8 @@
 
       <section class="card">
         <h2>Drone-verbinding</h2>
-        <p class="muted">Het radio-adres bestaat uit het nummer van de Crazyradio, het kanaal, de snelheid en het adres van de drone.
+        <p class="muted">Het radio-adres bestaat uit het nummer van de Crazyradio (0 is de eerste die je insteekt, 1 de tweede), het kanaal, de snelheid en het adres van de drone.
           Wijzigen kan alleen als alle drones op de grond staan.</p>
-        <div class="plan">
-          <label class="f"><span>Laptopnummer (1 tot en met 16)</span><input id="laptop_number" type="number" min="0" max="16"></label>
-          <button id="plan-show" class="btn btn-sm">Radioplan bekijken</button>
-          <button id="plan-apply" class="btn btn-sm btn-primary">Radioplan toepassen</button>
-        </div>
-        <div id="plan-box" class="msg hidden"></div>
-        <p class="muted small">Radioplan: elke laptop krijgt een eigen kanaal en elke drone een eigen adres,
-          zodat laptops elkaar niet storen. Zet daarna hetzelfde kanaal en adres ook in de drone zelf (cfclient, Connect → Configure 2.x).</p>
         <div id="drones"></div>
         <div id="drones-msg" class="msg hidden"></div>
         <button id="save-drones" class="btn btn-sm">Radio-adressen opslaan</button>

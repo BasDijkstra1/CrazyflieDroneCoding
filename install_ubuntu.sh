@@ -3,25 +3,19 @@
 #
 #   ./install_ubuntu.sh              pakketten, Python-omgeving en udev-regels (voor de Crazyradio)
 #   ./install_ubuntu.sh --service    daarnaast een systemd-service die het panel bij het opstarten start
-#   ./install_ubuntu.sh --service --laptop 7    idem, en stelt het laptopnummer in (radioplan, 1 t/m 16)
 #
 # Het script gebruikt sudo alleen voor apt, de udev-regels en de service.
 set -euo pipefail
 
 APP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SERVICE=0
-LAPTOP=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --service) SERVICE=1 ;;
-        --laptop) shift; LAPTOP="${1:-}" ;;
-        *) echo "Onbekende optie: $1 (kan: --service, --laptop NUMMER)" >&2; exit 1 ;;
+        *) echo "Onbekende optie: $1 (kan: --service)" >&2; exit 1 ;;
     esac
     shift
 done
-if [ -n "$LAPTOP" ] && { ! [ "$LAPTOP" -ge 1 ] 2>/dev/null || [ "$LAPTOP" -gt 16 ]; }; then
-    echo "Het laptopnummer moet tussen 1 en 16 liggen." >&2; exit 1
-fi
 if [ "$(id -u)" -eq 0 ]; then
     echo "Draai dit script als gewone gebruiker, niet als root (het vraagt zelf om sudo)." >&2
     exit 1
@@ -65,24 +59,6 @@ if [ -d "$DESKTOP_DIR" ]; then
     gio set "$DESKTOP_DIR/Crazyflie Control.desktop" metadata::trusted true 2>/dev/null || true
 fi
 gtk-update-icon-cache -q "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
-
-if [ -n "$LAPTOP" ]; then
-    APP_DIR="$APP" "$APP/.venv/bin/python" - "$LAPTOP" <<'PYEOF'
-import json, os, sys
-p = os.path.join(os.environ["APP_DIR"], "admin.json")
-d = {}
-if os.path.exists(p):
-    try:
-        d = json.load(open(p, encoding="utf-8"))
-    except ValueError:
-        d = {}
-d["laptop_number"] = int(sys.argv[1])
-fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-with os.fdopen(fd, "w", encoding="utf-8") as f:
-    json.dump(d, f, indent=2)
-PYEOF
-    echo "Laptopnummer $LAPTOP ingesteld. Pas het radioplan toe via Admin → Drone-verbinding."
-fi
 
 if [ "$SERVICE" -eq 1 ]; then
     echo "==> Service installeren (crazyflie-panel): start bij het opstarten van de laptop"

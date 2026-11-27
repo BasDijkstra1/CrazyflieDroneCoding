@@ -57,7 +57,7 @@ async def handle_command(hub, ws, msg):
         for d in hub.drones.values():
             background(d.connect)
     elif kind == "scan":
-        background(hub.scan)
+        background(hub.scan, bool(msg.get("thorough")))
     elif kind == "check_all":
         background(hub.check_all, bool(msg.get("motor_test", True)))
     elif kind == "add_found":

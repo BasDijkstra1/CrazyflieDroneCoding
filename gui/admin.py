@@ -24,8 +24,6 @@ ADMIN_FILE = os.environ.get("CF_ADMIN_FILE") or os.path.join(config.ROOT, "admin
 PRESET_FILE = os.environ.get("CF_ADMIN_PRESET") or os.path.join(config.ROOT, "deploy", "admin_preset.json")
 SESSION_SECONDS = 8 * 3600
 MIN_PASSWORD = 8
-MAX_LAPTOPS = 16
-CHANNEL_BASE, CHANNEL_STEP = 4, 7    # laptop 1 = kanaal 4, laptop 2 = 11, ... laptop 16 = 109
 LOCK_AFTER = 5            # fout wachtwoord zo vaak achter elkaar...
 LOCK_SECONDS = 60         # ...dan zo lang geen nieuwe pogingen
 
@@ -50,7 +48,6 @@ DEFAULTS = {
     "scripts_dir": "scripts",
     "script_max_seconds": 0,       # 0 = geen limiet
     "auto_open_browser": True,
-    "laptop_number": 0,            # 0 = niet ingesteld; 1-16 = nummer voor het radioplan
     "assistant_use_knowledge": True,
 }
 
@@ -67,7 +64,6 @@ LABELS = {
     "scripts_dir": "Map met scripts",
     "script_max_seconds": "Maximale scripttijd in seconden (0 = onbeperkt)",
     "auto_open_browser": "Browser automatisch openen",
-    "laptop_number": "Laptopnummer (1-16, voor het radioplan)",
     "assistant_use_knowledge": "Kennisbank over de drone meegeven aan de assistent",
 }
 
@@ -141,21 +137,6 @@ def managed():
     return _managed
 
 
-def radio_plan(laptop, drone_names):
-    """
-    Radioplan: elke laptop een eigen kanaal (7 MHz uit elkaar, de radio gebruikt er 2) en elke drone
-    een eigen adres, zodat laptops elkaar niet storen en geen drone van een andere laptop oppakken.
-
-      kanaal = 4 + (laptop - 1) * 7
-      adres  = E7E7E7 + laptopnummer (2 hex-tekens) + dronenummer (2 hex-tekens)
-    """
-    if not 1 <= laptop <= MAX_LAPTOPS:
-        raise ValueError(f"Laptopnummer moet tussen 1 en {MAX_LAPTOPS} liggen")
-    channel = CHANNEL_BASE + (laptop - 1) * CHANNEL_STEP
-    return [{"name": n, "channel": channel, "address": f"E7E7E7{laptop:02X}{i + 1:02X}"}
-            for i, n in enumerate(drone_names)]
-
-
 def get(key):
     return _data.get(key, DEFAULTS.get(key))
 
@@ -195,8 +176,6 @@ def validate(new):
         errors.append("Ollama-host: vul alleen een naam of IP-adres in, bijvoorbeeld 127.0.0.1")
     if not 1 <= s["ollama_timeout"] <= 600:
         errors.append("Time-out: kies tussen 1 en 600 seconden")
-    if not 0 <= s["laptop_number"] <= MAX_LAPTOPS:
-        errors.append(f"Laptopnummer: kies 0 (niet ingesteld) of 1 tot en met {MAX_LAPTOPS}")
     if s["script_max_seconds"] < 0:
         errors.append("Maximale scripttijd: 0 of hoger")
     if s["assistant_enabled"] and not s["ollama_model"]:

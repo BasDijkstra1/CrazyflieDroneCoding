@@ -66,20 +66,99 @@ def same_drone(a, b):
     return (ma.group(2), ma.group(3).upper(), address_of(a)) == (mb.group(2), mb.group(3).upper(), address_of(b))
 
 
-def scan(addresses):
+RATES = (("250K", "DR_250KPS"), ("1M", "DR_1MPS"), ("2M", "DR_2MPS"))
+QUICK_EXTRA = 4              # snel zoeken: ook de adressen E8 t/m EB naast het standaardadres
+THOROUGH_RANGE = 16          # grondig zoeken: alle adressen E7E7E7E7E0 t/m E7E7E7E7EF
+SCAN_PASSES = 2              # zoveel keer langs alle kanalen; een drone die één keer gemist wordt, wordt toch gevonden
+PROBE_TRIES = 6              # bekende drones: zoveel pogingen op hun eigen kanaal en adres
+
+
+def dongle_count():
+    """Aantal aangesloten Crazyradio's (USB-sticks)."""
+    from cflib.drivers import crazyradio
+    return len(crazyradio.get_serials())
+
+
+def _address_bytes(address):
+    import binascii
+    import struct
+    return struct.unpack("<BBBBB", binascii.unhexlify("{:0>10X}".format(address)))
+
+
+def _uri(dev, channel, rate, address):
+    return f"radio://{dev}/{channel}/{rate}/{address:010X}"
+
+
+def scan(addresses, known_uris=(), thorough=False, progress=lambda text: None):
     """
-    Zoekt op alle kanalen naar drones. Een Crazyradio vindt alleen drones waarvan hij
-    het adres kent, daarom wordt gezocht op het standaardadres en op elk adres uit
-    de instellingen. Duurt een paar seconden per adres.
+    Zoekt alle drones, met elke aangesloten Crazyradio.
+
+    1. Bekende drones (uit de instellingen) worden direct benaderd op hun eigen kanaal en adres,
+       meerdere keren. Dat is de betrouwbaarste manier om ze te vinden.
+    2. Daarna wordt gezocht op alle kanalen en alle snelheden, op het standaardadres, op elk adres
+       uit de instellingen en op een rij gangbare adressen (E8 t/m EB; bij grondig zoeken E0 t/m EF).
+       Dat gebeurt SCAN_PASSES keer, zodat een drone die één keer gemist wordt toch gevonden wordt.
+
+    Een Crazyradio hoort alleen drones met het adres dat hij probeert. Een drone met een heel
+    ander adres vind je dus alleen als dat adres in de instellingen staat.
     """
-    import cflib.crtp
+    from cflib.crtp.radiodriver import RadioManager
+    from cflib.drivers import crazyradio
+
     _init_drivers()
+    n = dongle_count()
+    if n == 0:
+        raise RuntimeError("Geen Crazyradio gevonden")
+
+    sweep = {DEFAULT_ADDRESS} | set(addresses)
+    if thorough:
+        sweep |= {0xE7E7E7E7E0 + i for i in range(THOROUGH_RANGE)}
+    else:
+        sweep |= {DEFAULT_ADDRESS + i for i in range(1, QUICK_EXTRA + 1)}
+    sweep = sorted(sweep)
+
     found = []
-    for address in [DEFAULT_ADDRESS] + [a for a in addresses if a != DEFAULT_ADDRESS]:
-        for item in cflib.crtp.scan_interfaces(address):
-            uri = normalize(item[0], address)
-            if uri.startswith("radio://") and uri not in found:
-                found.append(uri)
+
+    def add(uri):
+        if not any(same(uri, u) for u in found):
+            found.append(uri)
+
+    def same(a, b):
+        return same_drone(a, b)
+
+    for dev in range(n):
+        radio = RadioManager.open(dev)
+        try:
+            radio.set_arc(3)
+            # 1. bekende drones rechtstreeks benaderen
+            for uri in known_uris:
+                m = _URI.match(uri or "")
+                if not m:
+                    continue
+                address = address_of(uri)
+                rate = m.group(3).upper()
+                code = dict(RATES).get(rate)
+                if code is None:
+                    continue
+                radio.set_channel(int(m.group(2)))
+                radio.set_address(_address_bytes(address))
+                radio.set_data_rate(getattr(crazyradio.Crazyradio, code))
+                for _ in range(PROBE_TRIES):
+                    ack = radio.send_packet((0xFF,))
+                    if ack is not None and ack.ack:
+                        add(_uri(dev, int(m.group(2)), rate, address))
+                        break
+            # 2. alle kanalen afzoeken
+            for _ in range(SCAN_PASSES):
+                for address in sweep:
+                    radio.set_address(_address_bytes(address))
+                    for rate, code in RATES:
+                        radio.set_data_rate(getattr(crazyradio.Crazyradio, code))
+                        for channel in radio.scan_channels(0, 125, (0xFF,)):
+                            add(_uri(dev, channel, rate, address))
+                progress(f"Crazyradio {dev}: {len(found)} gevonden")
+        finally:
+            radio.close()
     return found
 
 

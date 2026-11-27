@@ -51,7 +51,7 @@ De software staat in een git-repository. Op elke laptop:
 ```bash
 git clone <adres-van-de-repository> crazyflie_mapping
 cd crazyflie_mapping
-./install_ubuntu.sh --service --laptop 7        # laptopnummer 1 tot en met 16
+./install_ubuntu.sh --service
 ```
 Later updaten gaat met `./update.sh`: het haalt de nieuwste versie op, werkt de Python-pakketten
 bij en herstart het paneel (dat vraagt om sudo en mag niet tijdens een vlucht). Per laptop blijven
@@ -60,14 +60,6 @@ cijfer begint) lokaal en worden niet overschreven.
 
 `deploy/admin_preset.json` (het gedeelde wachtwoord als hash) staat in `.gitignore`. Zet de repository
 op GitHub op **privé** als je het bestand toch via git wilt verspreiden, en haal dan die regel weg.
-
-### Radioplan voor meerdere laptops
-
-Zet op de admin-pagina het laptopnummer (1 tot en met 16) en kies **Radioplan toepassen**. Elke laptop
-krijgt dan een eigen kanaal (4, 11, 18, … tot 109) en elke drone een eigen adres
-(`E7E7E7` + laptopnummer + dronenummer). Zet hetzelfde kanaal en adres ook in de drone zelf
-(cfclient, Connect, Configure 2.x). Zo storen de laptops elkaar niet en pakt geen laptop de drone van
-een andere op.
 
 ### Kennisbank voor de dronehulp
 

@@ -118,10 +118,11 @@ class Hub:
                 return n
         return None
 
-    def scan(self):
+    def scan(self, thorough=False):
         """
         Zoekt drones in de buurt. Drones die al verbonden zijn, tellen als gevonden.
         Geeft de lijst terug: [{"uri", "name"}], name = None als hij nog niet in de instellingen staat.
+        thorough=True zoekt ook op alle adressen E7E7E7E7E0 t/m EF (duurt langer).
         """
         if self.scan_state["busy"]:
             return self.scan_state["found"]
@@ -129,10 +130,11 @@ class Hub:
             self.log("Zoeken kan niet tijdens een missie", "warn")
             return self.scan_state["found"]
         self.scan_state = dict(self.scan_state, busy=True)
-        self.log("Zoeken naar drones…")
+        self.log("Grondig zoeken naar drones… (dit duurt even)" if thorough else "Zoeken naar drones…")
         try:
             addresses = sorted({address_of(d.cfg["uri"]) for d in self.drones.values()})
-            uris = driver_scan(self.sim, addresses)
+            known = [d.cfg["uri"] for d in self.drones.values()]
+            uris = driver_scan(self.sim, addresses, known, thorough, lambda t: self.log(t))
             connected = [d.cfg["uri"] for d in self.drones.values() if d.live]
             for uri in connected:
                 if not any(same_drone(uri, u) for u in uris):
@@ -143,13 +145,15 @@ class Hub:
             new = [f["uri"] for f in found if not f["name"]]
             missing = [n for n in self.drones if n not in known]
             if not found:
-                self.log("Geen drones gevonden. Staan ze aan en zit de Crazyradio in de pc?", "warn")
+                self.log("Geen drones gevonden. Staan ze aan en zit de Crazyradio in de pc?"
+                         + ("" if thorough else " Probeer Grondig zoeken."), "warn")
             else:
                 self.log(f"{len(found)} drone(s) gevonden" + (f": {', '.join(known)}" if known else ""), "ok")
             for uri in new:
                 self.log(f"Nieuwe drone gevonden op {uri}. Klik Toevoegen om hem te gebruiken", "warn")
             for n in missing:
-                self.log(f"{n} niet gevonden. Staat hij aan en klopt het adres in Instellingen?", "warn")
+                self.log(f"{n} niet gevonden. Staat hij aan en klopt het adres in Instellingen?"
+                         + ("" if thorough else " Probeer Grondig zoeken."), "warn")
             return found
         except Exception as e:
             self.scan_state = dict(self.scan_state, busy=False)

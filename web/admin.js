@@ -5,7 +5,7 @@ const post = (url, data) => fetch(url, { method: 'POST', headers: { 'Content-Typ
   body: JSON.stringify(data || {}) }).then(r => r.json().catch(() => ({ ok: false, error: 'Geen geldig antwoord van de server' })));
 
 const TEXT = ['manual_url', 'ollama_host', 'ollama_model', 'ollama_system_prompt', 'bind_host', 'scripts_dir'];
-const NUM = ['ollama_port', 'ollama_timeout', 'port', 'script_max_seconds', 'laptop_number'];
+const NUM = ['ollama_port', 'ollama_timeout', 'port', 'script_max_seconds'];
 const SWITCH = ['assistant_enabled', 'auto_open_browser', 'assistant_use_knowledge'];
 let defaultPrompt = '';
 
@@ -137,22 +137,6 @@ $('save-drones').addEventListener('click', async () => {
   const drones = [...$('drones').children].map(row => ({ name: row.dataset.name, uri: buildUri(read(row)) }));
   const r = await post('/api/admin/drones', { drones });
   show($('drones-msg'), r.ok ? 'ok' : 'err', r.ok ? 'Radio-adressen opgeslagen. Verbind de drones opnieuw om ze te gebruiken.' : (r.errors || [r.error]).join('\n'));
-});
-
-// ---------- radioplan
-
-function planText(plan, laptop) {
-  return `Laptop ${laptop}:\n` + plan.map(p => `Drone ${p.name}: kanaal ${p.channel}, adres ${p.address}`).join('\n');
-}
-$('plan-show').addEventListener('click', async () => {
-  const n = $('laptop_number').value;
-  const r = await (await fetch('/api/admin/radio-plan?laptop=' + encodeURIComponent(n))).json();
-  show($('plan-box'), r.ok ? 'ok' : 'err', r.ok ? planText(r.plan, r.laptop) : r.error);
-});
-$('plan-apply').addEventListener('click', async () => {
-  const r = await post('/api/admin/radio-apply', { laptop: $('laptop_number').value });
-  show($('plan-box'), r.ok ? 'ok' : 'err', r.ok ? planText(r.plan, $('laptop_number').value) + '\nToegepast. Zet dit ook in de drones zelf.' : (r.errors || [r.error]).join('\n'));
-  if (r.ok) loadDrones();
 });
 
 // ---------- wachtwoord wijzigen

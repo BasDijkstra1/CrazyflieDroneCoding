@@ -319,9 +319,9 @@ class SimSyncCrazyflie:
 EXTRA_URI = "radio://0/80/2M/E7E7E7E7E7"  # nepdrone die nog niet in de instellingen staat
 
 
-def scan(addresses):
+def scan(addresses, known_uris=(), thorough=False, progress=lambda text: None):
     """Alle nepdrones uit de instellingen, plus één nieuwe om Toevoegen te kunnen testen."""
-    time.sleep(1.0)
+    time.sleep(2.5 if thorough else 1.0)
     found = [config.DRONES[n]["uri"] for n in config.DRONES]
     if EXTRA_URI not in found:
         found.append(EXTRA_URI)

@@ -154,6 +154,7 @@ function onState(msg) {
   $('check-all').disabled = anyBusy;
   $('check-all').textContent = msg.check_busy ? 'Bezig met zoeken en testen…' : 'Zoeken, verbinden en motortest';
   $('scan').disabled = anyBusy || (msg.scan && msg.scan.busy);
+  $('scan-deep').disabled = $('scan').disabled;
   for (const [name, t] of Object.entries(msg.drones)) {
     if (!replay) map.update(name, t);
     const h = history[name];
@@ -420,6 +421,7 @@ $('btn-kill').addEventListener('click', () => send({ type: 'kill', drone: select
 $('emergency').addEventListener('click', () => send({ type: 'emergency' }));
 $('connect-all').addEventListener('click', () => send({ type: 'connect_all' }));
 $('scan').addEventListener('click', () => send({ type: 'scan' }));
+$('scan-deep').addEventListener('click', () => send({ type: 'scan', thorough: true }));
 const MOTOR_WARNING = 'De motoren gaan één voor één kort draaien.\n\nStaan de drones plat op de grond en is er niets bij de propellers?';
 $('check-all').addEventListener('click', () => {
   if (confirm(MOTOR_WARNING)) send({ type: 'check_all', motor_test: true });
