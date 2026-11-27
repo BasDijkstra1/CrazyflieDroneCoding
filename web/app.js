@@ -424,6 +424,8 @@ fetch('/api/public').then(r => r.json()).then(p => {
   document.addEventListener('pointerdown', go, true);
 }).catch(() => {});
 
+document.addEventListener('contextmenu', e => e.preventDefault());   // geen rechtermuisknopmenu
+
 // ---------- admin in een laag over het paneel (de pagina zelf blijft staan, dus ook volledig scherm)
 $('admin-open').addEventListener('click', () => {
   $('admin-frame').src = '/admin';

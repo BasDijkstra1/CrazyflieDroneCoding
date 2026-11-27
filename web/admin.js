@@ -6,7 +6,7 @@ const post = (url, data) => fetch(url, { method: 'POST', headers: { 'Content-Typ
 
 const TEXT = ['manual_url', 'ollama_host', 'ollama_model', 'ollama_system_prompt', 'bind_host', 'scripts_dir'];
 const NUM = ['ollama_port', 'ollama_timeout', 'port', 'script_max_seconds'];
-const SWITCH = ['assistant_enabled', 'auto_open_browser', 'fullscreen', 'assistant_use_knowledge'];
+const SWITCH = ['assistant_enabled', 'auto_open_browser', 'fullscreen', 'clean_start', 'assistant_use_knowledge'];
 let defaultPrompt = '';
 
 function show(el, kind, text) {
@@ -60,6 +60,7 @@ $('auth-form').addEventListener('submit', async e => {
 if (window.parent !== window) {
   $('back').addEventListener('click', e => { e.preventDefault(); window.parent.postMessage('close-admin', location.origin); });
 }
+document.addEventListener('contextmenu', e => e.preventDefault());
 $('logout').addEventListener('click', async () => { await post('/api/admin/logout'); location.reload(); });
 
 // ---------- instellingen

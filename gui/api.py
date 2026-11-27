@@ -20,7 +20,7 @@ from aiohttp import web
 
 import config
 from core.errors import explain
-from gui import admin, assistant
+from gui import admin, assistant, cleanstart
 from gui import scripts as scripts_mod
 
 COOKIE = "cf_admin"
@@ -84,6 +84,7 @@ async def public(request):
         "manual_url": admin.get("manual_url"),
         "manual_proxied": manual_allowed(admin.get("manual_url")),
         "fullscreen": bool(admin.get("fullscreen")),
+        "boot": cleanstart.token(),
         "assistant_enabled": admin.get("assistant_enabled"),
     })
 
@@ -93,7 +94,7 @@ async def public(request):
 MANUAL_HOSTS = ("www.bitcraze.io", "bitcraze.io")
 MANUAL_MAX_BYTES = 6 * 1024 * 1024
 # Wordt in de pagina gezet: klikken op een Bitcraze-link blijft in het zijpaneel.
-MANUAL_SCRIPT = """<script>document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');
+MANUAL_SCRIPT = """<script>document.addEventListener('contextmenu',function(e){e.preventDefault()});document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');
 if(!a||e.defaultPrevented)return;var u;try{u=new URL(a.href)}catch(x){return}
 if(u.protocol!=='https:'||(u.hostname!=='www.bitcraze.io'&&u.hostname!=='bitcraze.io'))return;
 if(u.hash&&u.href.split('#')[0]===document.baseURI.split('#')[0])return;

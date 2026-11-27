@@ -54,6 +54,7 @@ DEFAULTS = {
     "script_max_seconds": 0,       # 0 = geen limiet
     "auto_open_browser": True,
     "fullscreen": True,
+    "clean_start": True,
     "assistant_use_knowledge": True,
 }
 
@@ -71,6 +72,7 @@ LABELS = {
     "script_max_seconds": "Maximale scripttijd in seconden (0 = onbeperkt)",
     "auto_open_browser": "Browser automatisch openen",
     "fullscreen": "Browser in volledig scherm openen",
+    "clean_start": "Schoon starten na opstarten laptop",
     "assistant_use_knowledge": "Kennisbank over de drone meegeven aan de assistent",
 }
 

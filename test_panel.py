@@ -304,6 +304,43 @@ def default_password_checks():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def clean_start_checks():
+    print("Schoon starten")
+    tmp = tempfile.mkdtemp()
+    import config
+    from gui import admin, cleanstart
+    saved = (config.ROOT, config.SETTINGS_FILE, config.DATA_DIR, config.CACHE_DIR, cleanstart.STAMP,
+             cleanstart.BOOT_ID_FILE, admin.USE_DEFAULT_PASSWORD)
+    try:
+        config.ROOT = tmp
+        config.SETTINGS_FILE = os.path.join(tmp, "settings.json")
+        config.DATA_DIR, config.CACHE_DIR = os.path.join(tmp, "data"), os.path.join(tmp, "cache")
+        cleanstart.STAMP = os.path.join(tmp, ".last_boot")
+        cleanstart.BOOT_ID_FILE = os.path.join(tmp, "boot_id")
+        for d in (config.DATA_DIR, config.CACHE_DIR, os.path.join(tmp, "scripts")):
+            os.makedirs(d)
+        files = [config.SETTINGS_FILE, os.path.join(config.DATA_DIR, "vlucht.csv"),
+                 os.path.join(config.CACHE_DIR, "x"), os.path.join(tmp, "scripts", "mijn.py"),
+                 os.path.join(tmp, "scripts", "01_voorbeeld.py")]
+        for f in files:
+            open(f, "w").write("x")
+        open(cleanstart.BOOT_ID_FILE, "w").write("boot-1")
+        check("eerste keer: niets gewist", cleanstart.run() is False and all(os.path.exists(f) for f in files))
+        check("zelfde boot (alleen paneel herstart): niets gewist", cleanstart.run() is False
+              and all(os.path.exists(f) for f in files))
+        open(cleanstart.BOOT_ID_FILE, "w").write("boot-2")
+        check("nieuwe boot: gegevens gewist", cleanstart.run() is True)
+        check("instellingen, vluchten, cache en eigen script weg",
+              not any(os.path.exists(f) for f in files[:4]))
+        check("voorbeeldscript blijft", os.path.exists(files[4]))
+        check("browser krijgt nieuw boot-id", cleanstart.token() == "boot-2")
+    finally:
+        (config.ROOT, config.SETTINGS_FILE, config.DATA_DIR, config.CACHE_DIR, cleanstart.STAMP,
+         cleanstart.BOOT_ID_FILE, admin.USE_DEFAULT_PASSWORD) = saved
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 if __name__ == "__main__":
     default_password_checks()
+    clean_start_checks()
     sys.exit(asyncio.run(main()))

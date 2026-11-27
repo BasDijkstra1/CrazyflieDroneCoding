@@ -34,8 +34,11 @@ def main():
         print("Start via start.bat, of typ:  python -m pip install -r requirements.txt")
         sys.exit(1)
 
-    from gui import admin
+    from gui import admin, cleanstart
     from gui.server import run
+
+    if cleanstart.run():
+        print("Laptop opnieuw opgestart: opgeslagen gegevens zijn gewist (schoon starten)")
 
     port = args.port or admin.get("port")
     if not args.no_browser and admin.get("auto_open_browser"):
