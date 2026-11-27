@@ -92,6 +92,7 @@
 
       <section class="card" id="pw-card">
         <h2>Wachtwoord wijzigen</h2>
+        <p id="pw-managed" class="muted small" hidden>Dit wachtwoord geldt voor alle laptops. Na het wijzigen kopieer je het bestand <span class="mono">deploy/admin_preset.json</span> naar de andere laptops en start je het paneel daar opnieuw (<span class="mono">sudo systemctl restart crazyflie-panel</span>).</p>
         <div class="grid2">
           <label class="f"><span>Huidig wachtwoord</span><input id="pw-old" type="password" autocomplete="current-password"></label>
           <label class="f"><span>Nieuw wachtwoord (minstens 8 tekens)</span><input id="pw-new" type="password" autocomplete="new-password"></label>
@@ -99,12 +100,6 @@
         <div id="pw-msg" class="msg hidden"></div>
         <button id="pw-save" class="btn btn-sm">Wachtwoord wijzigen</button>
       </section>
-      <section class="card" id="pw-managed" hidden>
-        <h2>Wachtwoord</h2>
-        <p class="muted">Het admin-wachtwoord wordt centraal beheerd en is op alle laptops hetzelfde.
-          Wijzigen kan met <span class="mono">set_admin_password.py</span>.</p>
-      </section>
-
       <section class="card">
         <h2>Paneel afsluiten</h2>
         <p class="muted">Sluit het hele paneel af. Dit kan alleen hier. Drones moeten op de grond staan.

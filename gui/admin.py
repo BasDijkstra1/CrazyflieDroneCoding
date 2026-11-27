@@ -19,8 +19,9 @@ import config
 
 ADMIN_FILE = os.environ.get("CF_ADMIN_FILE") or os.path.join(config.ROOT, "admin.json")
 # Gedeeld wachtwoord voor alle laptops: deploy/admin_preset.json (gemaakt met set_admin_password.py).
-# Staat daar een wachtwoordhash in, dan gebruikt elke laptop dat wachtwoord en kan het lokaal niet
-# gewijzigd worden. Andere sleutels in dat bestand (bijv. manual_url) zijn de standaardwaarden.
+# Staat daar een wachtwoordhash in, dan gebruikt elke laptop dat wachtwoord. Wijzigen op de
+# admin-pagina schrijft de nieuwe hash in dat bestand; kopieer het dan naar de andere laptops.
+# Andere sleutels in dat bestand (bijv. manual_url) zijn de standaardwaarden.
 PRESET_FILE = os.environ.get("CF_ADMIN_PRESET") or os.path.join(config.ROOT, "deploy", "admin_preset.json")
 SESSION_SECONDS = 8 * 3600
 MIN_PASSWORD = 8
@@ -197,15 +198,30 @@ def save(new):
     return []
 
 
+def _write_preset(new_hash):
+    preset = _read_json(PRESET_FILE)
+    preset["password_hash"] = new_hash
+    tmp = PRESET_FILE + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(preset, f, indent=2, ensure_ascii=False)
+    os.replace(tmp, PRESET_FILE)
+
+
 def set_password(password):
-    if _managed:
-        return ("Het wachtwoord wordt centraal beheerd en geldt voor alle laptops. "
-                "Maak een nieuwe met set_admin_password.py en zet die op alle laptops.")
     if len(password) < MIN_PASSWORD:
         return f"Het wachtwoord moet minstens {MIN_PASSWORD} tekens hebben"
+    new_hash = hash_password(password)
     with _lock:
-        _data["password_hash"] = hash_password(password)
-        _write()
+        if _managed:
+            try:
+                _write_preset(new_hash)
+            except OSError as e:
+                return f"Opslaan mislukt: {e}"
+            _data["password_hash"] = new_hash
+        else:
+            _data["password_hash"] = new_hash
+            _write()
     _sessions.clear()
     return None
 

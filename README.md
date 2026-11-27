@@ -33,7 +33,7 @@ python3 set_admin_password.py     # één keer, op je eigen computer: maakt depl
 ```
 Kopieer daarna de hele map (met dat bestand erin) naar elke laptop en draai daar
 `./install_ubuntu.sh --service`. Het wachtwoord staat alleen als hash in `deploy/admin_preset.json`
-en geldt op elke laptop. Lokaal wijzigen kan dan niet meer. Andere sleutels in dat bestand,
+en geldt op elke laptop. Wijzigen kan op de admin-pagina; de nieuwe hash komt dan in dat bestand, dat je daarna naar de andere laptops kopieert. Andere sleutels in dat bestand,
 zoals `"manual_url"`, gelden als standaardwaarde op elke laptop.
 
 Wat de installatie met `--service` regelt:

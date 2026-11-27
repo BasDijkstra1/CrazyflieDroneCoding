@@ -68,7 +68,6 @@ async function load() {
   const s = data.settings;
   [...TEXT, ...NUM].forEach(k => { $(k).value = s[k]; });
   SWITCH.forEach(k => setSwitch(k, !!s[k]));
-  $('pw-card').hidden = managed;
   $('pw-managed').hidden = !managed;
   $('panels').classList.remove('hidden');
   $('logout').classList.remove('hidden');
