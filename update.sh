@@ -1,28 +1,63 @@
 #!/bin/bash
 # De nieuwste versie ophalen (git) en het paneel herstarten.
 # Doe dit niet tijdens een vlucht: bij het herstarten landen de drones.
+# Werkt ook als je deze map niet met git hebt gekloond: dan koppelt het script hem eerst aan de repository.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    echo "Dit is geen git-map. Haal de software op met: git clone <adres-van-de-repository>" >&2
-    exit 1
+REPO="https://github.com/BasDijkstra1/CrazyflieDroneCoding.git"
+BRANCH="main"
+
+if ! command -v git >/dev/null 2>&1; then
+    echo "==> git installeren"
+    sudo apt-get install -y git
 fi
-if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
-    echo "Er zijn lokale wijzigingen in bestanden van het programma. Zet ze eerst opzij (git stash) of commit ze." >&2
-    git status --short --untracked-files=no >&2
+
+if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    echo "==> Deze map is nog geen git-map. Koppelen aan $REPO"
+    git init -q -b "$BRANCH"
+    git remote add origin "$REPO"
+    FIRST=1
+fi
+# Bestandsrechten (chmod) tellen niet als wijziging
+git config core.fileMode false
+git remote set-url origin "$REPO" 2>/dev/null || git remote add origin "$REPO"
+
+echo "==> Nieuwste versie ophalen"
+if ! git fetch origin "$BRANCH"; then
+    echo >&2
+    echo "Ophalen is mislukt. Mogelijke oorzaken:" >&2
+    echo "  - geen internet op deze laptop" >&2
+    echo "  - de repository is privé: log in met je GitHub-gebruikersnaam en een token met leesrechten als wachtwoord" >&2
     exit 1
 fi
 
-echo "==> Nieuwste versie ophalen"
-git pull --ff-only
+if [ "${FIRST:-0}" = "1" ]; then
+    # Programmabestanden worden vervangen door de nieuwste versie; eigen bestanden (settings.json,
+    # admin.json, data, cache, eigen scripts, deploy/admin_preset.json) blijven staan.
+    git checkout -f -B "$BRANCH" "origin/$BRANCH"
+    git branch --set-upstream-to="origin/$BRANCH" "$BRANCH" >/dev/null
+else
+    if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+        echo "Er zijn lokale wijzigingen in bestanden van het programma:" >&2
+        git status --short --untracked-files=no >&2
+        echo "Zet ze opzij met 'git stash' en draai dit script opnieuw. (Of weggooien: git checkout -- .)" >&2
+        exit 1
+    fi
+    git merge --ff-only "origin/$BRANCH"
+fi
+chmod +x update.sh install_ubuntu.sh start.sh 2>/dev/null || true
 
 echo "==> Python-pakketten bijwerken"
 if [ -x .venv/bin/python ]; then
     .venv/bin/python -m pip install -q -r requirements.txt
 else
-    echo "Geen .venv gevonden. Draai eerst ./install_ubuntu.sh" >&2
+    echo "Geen .venv gevonden. Draai eerst ./install_ubuntu.sh --service" >&2
     exit 1
+fi
+
+if ! command -v ollama >/dev/null 2>&1; then
+    echo "Let op: Ollama (voor de dronehulp) staat nog niet op deze laptop. Draai ./install_ubuntu.sh --service om dat te installeren."
 fi
 
 if systemctl list-unit-files crazyflie-panel.service 2>/dev/null | grep -q crazyflie-panel; then
