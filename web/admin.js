@@ -6,7 +6,7 @@ const post = (url, data) => fetch(url, { method: 'POST', headers: { 'Content-Typ
 
 const TEXT = ['manual_url', 'ollama_host', 'ollama_model', 'ollama_system_prompt', 'bind_host', 'scripts_dir'];
 const NUM = ['ollama_port', 'ollama_timeout', 'port', 'script_max_seconds'];
-const SWITCH = ['assistant_enabled', 'auto_open_browser', 'assistant_use_knowledge'];
+const SWITCH = ['assistant_enabled', 'auto_open_browser', 'fullscreen', 'assistant_use_knowledge'];
 let defaultPrompt = '';
 
 function show(el, kind, text) {

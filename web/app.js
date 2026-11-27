@@ -412,7 +412,28 @@ document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click
   if (b.dataset.view === 'waypoints' && !frame.src) frame.src = frame.dataset.src;   // pas laden als je de tab opent
 }));
 initScripts({ send });
-fetch('/api/public').then(r => r.json()).then(p => { $('manual-link').href = p.manual_url; }).catch(() => {});
+// ---------- handleiding in een zijpaneel (geen nieuw tabblad)
+let manualStart = '';
+function manualSrc(p) {
+  return p.manual_proxied ? '/manual-proxy?url=' + encodeURIComponent(p.manual_url) : p.manual_url;
+}
+function closeManual() { $('manual-panel').classList.add('hidden'); }
+$('manual-open').addEventListener('click', async () => {
+  const panel = $('manual-panel');
+  if (!panel.classList.contains('hidden')) return closeManual();
+  panel.classList.remove('hidden');
+  if (!manualStart) {
+    try { manualStart = manualSrc(await (await fetch('/api/public')).json()); } catch (e) { manualStart = ''; }
+    $('manual-frame').src = manualStart || 'about:blank';
+  }
+});
+$('manual-home').addEventListener('click', () => { if (manualStart) $('manual-frame').src = manualStart; });
+$('manual-close').addEventListener('click', closeManual);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeManual(); });
+$('fs-toggle').addEventListener('click', () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => {});
+});
 
 $('speed').addEventListener('input', e => { $('speed-val').textContent = `${parseFloat(e.target.value).toFixed(2)} m/s`; });
 $('btn-takeoff').addEventListener('click', () => send({ type: 'takeoff', drone: selected }));

@@ -33,7 +33,8 @@
       <span id="server-text">Verbinden met server…</span>
       <span id="sim-badge" class="badge hidden">Simulatie</span>
     </div>
-    <a id="manual-link" class="btn btn-ghost btn-manual" href="#" target="_blank" rel="noopener noreferrer" title="Handleiding op GitHub">Handleiding</a>
+    <button id="manual-open" class="btn btn-ghost btn-manual" title="Handleiding in een zijpaneel">Handleiding</button>
+    <button id="fs-toggle" class="btn btn-ghost" title="Volledig scherm aan of uit (F11)">⛶</button>
     <button id="open-sessions" class="btn btn-ghost">Eerdere vluchten</button>
     <button id="open-settings" class="btn btn-ghost">Instellingen</button>
     <a href="/admin" class="btn btn-ghost" title="Systeeminstellingen (wachtwoord nodig)">Admin</a>
@@ -335,6 +336,15 @@
     </div>
   </div>
 
+  <aside id="manual-panel" class="manual hidden" aria-label="Handleiding">
+    <div class="manual-head">
+      <strong>Handleiding</strong>
+      <span class="spacer"></span>
+      <button id="manual-home" class="btn btn-ghost btn-sm" title="Terug naar het begin">Begin</button>
+      <button id="manual-close" class="btn btn-ghost btn-sm" title="Sluiten (Esc)">Sluiten ✕</button>
+    </div>
+    <iframe id="manual-frame" title="Handleiding" sandbox="allow-scripts allow-popups"></iframe>
+  </aside>
   <script type="module" src="/web/app.js"></script>
   <script type="module" src="/web/helper.js"></script>
 </body>

@@ -108,6 +108,21 @@ Instelbaar: handleiding-URL, radio-adres per drone (radio, kanaal, snelheid, adr
 assistent (aan/uit, Ollama-host en poort, modelnaam, system prompt, time-out, testknop), poort
 en luisteradres, scriptmap, maximale scripttijd en automatisch openen van de browser.
 
+### Handleiding, volledig scherm en Ollama
+
+- **Handleiding:** de knop opent een zijpaneel rechts (geen nieuw tabblad). Standaard staan daar de
+  Bitcraze-tutorials. Het webadres pas je aan op de admin-pagina. Pagina's van bitcraze.io gaan via
+  het paneel zelf, in een afgeschermd venster; andere sites worden direct getoond en kunnen
+  weigeren om ingesloten te worden. De laptop heeft internet nodig.
+- **Volledig scherm:** het icoon, de browser bij het inloggen en `start_interface.py` openen het paneel
+  in volledig scherm (Chrome/Chromium: F11 om te stoppen; Firefox kioskmodus: Alt+F4 sluit het
+  venster). Uitzetten kan op de admin-pagina. De knop ⛶ rechtsboven schakelt volledig scherm.
+- **Ollama:** `install_ubuntu.sh` installeert Ollama en het model `llama3.2:3b` (ongeveer 2 GB, internet
+  nodig). Overslaan kan met `--no-ollama`. De assistent staat standaard aan.
+- **Kennis voor de dronehulp:** de bestanden in `knowledge/` (gewone tekst, per kopje `## `). Nu is dat onder
+  andere een samenvatting van de Bitcraze-tutorials (`05_bitcraze_tutorials.md`). Aanpassen kan door
+  de bestanden te bewerken en het paneel opnieuw te starten.
+
 ### Dronehulp met Ollama
 
 Zet de assistent aan op de admin-pagina en vul host, poort en modelnaam in. Met **Verbinding

@@ -11,8 +11,11 @@ Extra http-routes: scripts, admin, handleiding-knop en de dronehulp.
 import asyncio
 import json
 import os
+import re
 import signal
+from urllib.parse import urlparse
 
+import aiohttp
 from aiohttp import web
 
 import config
@@ -79,8 +82,64 @@ def require_admin(request):
 async def public(request):
     return web.json_response({
         "manual_url": admin.get("manual_url"),
+        "manual_proxied": manual_allowed(admin.get("manual_url")),
         "assistant_enabled": admin.get("assistant_enabled"),
     })
+
+
+# ------------------------------------------------------------ handleiding in het zijpaneel
+
+MANUAL_HOSTS = ("www.bitcraze.io", "bitcraze.io")
+MANUAL_MAX_BYTES = 6 * 1024 * 1024
+# Wordt in de pagina gezet: klikken op een Bitcraze-link blijft in het zijpaneel.
+MANUAL_SCRIPT = """<script>document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');
+if(!a||e.defaultPrevented)return;var u;try{u=new URL(a.href)}catch(x){return}
+if(u.protocol!=='https:'||(u.hostname!=='www.bitcraze.io'&&u.hostname!=='bitcraze.io'))return;
+if(u.hash&&u.href.split('#')[0]===document.baseURI.split('#')[0])return;
+e.preventDefault();location.href='/manual-proxy?url='+encodeURIComponent(u.href)},true)</script>"""
+
+
+def manual_allowed(url):
+    p = urlparse(url)
+    return p.scheme == "https" and p.hostname in MANUAL_HOSTS and not p.username
+
+
+async def manual_proxy(request):
+    """
+    Haalt een pagina van bitcraze.io op en geeft hem terug zonder de headers die inbedden blokkeren.
+    Alleen bitcraze.io. De pagina draait in het zijpaneel in een afgeschermd iframe (sandbox),
+    dus de scripts van die site kunnen niets met dit paneel doen.
+    """
+    url = request.query.get("url", "")
+    if not manual_allowed(url):
+        return web.Response(status=400, text="Alleen pagina's van bitcraze.io", content_type="text/plain")
+    headers = {"Content-Security-Policy": "sandbox allow-scripts allow-popups", "Cache-Control": "max-age=600"}
+    try:
+        timeout = aiohttp.ClientTimeout(total=15)
+        async with aiohttp.ClientSession(timeout=timeout) as http:
+            async with http.get(url, headers={"User-Agent": "Mozilla/5.0 CrazyfliePanel"}) as r:
+                if not manual_allowed(str(r.url)):
+                    return web.Response(status=400, text="Doorverwezen naar een andere site", content_type="text/plain")
+                body = await r.content.read(MANUAL_MAX_BYTES + 1)
+                ctype = r.headers.get("Content-Type", "text/html")
+                final = str(r.url)
+    except (aiohttp.ClientError, asyncio.TimeoutError, OSError):
+        page = ("<!doctype html><meta charset=utf-8><body style='font:15px sans-serif;padding:20px'>"
+                "<p><b>De handleiding is niet bereikbaar.</b></p>"
+                "<p>Heeft deze laptop internet? Probeer het later opnieuw.</p>")
+        return web.Response(status=502, text=page, content_type="text/html", headers=headers)
+    if len(body) > MANUAL_MAX_BYTES:
+        return web.Response(status=502, text="Pagina te groot", content_type="text/plain")
+    if "html" in ctype.lower():
+        text = body.decode("utf-8", "replace")
+        base = f'<base href="{final}">'
+        if re.search(r"<head[^>]*>", text, re.I):
+            text = re.sub(r"(<head[^>]*>)", lambda m: m.group(1) + base, text, count=1, flags=re.I)
+        else:
+            text = base + text
+        text = text.replace("</body>", MANUAL_SCRIPT + "</body>", 1) if "</body>" in text else text + MANUAL_SCRIPT
+        return web.Response(text=text, content_type="text/html", charset="utf-8", headers=headers)
+    return web.Response(body=body, content_type=ctype.split(";")[0], headers=headers)
 
 
 # ------------------------------------------------------------ scripts
@@ -253,6 +312,7 @@ async def admin_assistant_test(request):
 def setup_routes(app):
     r = app.router
     r.add_get("/api/public", public)
+    r.add_get("/manual-proxy", manual_proxy)
     r.add_get("/api/scripts", scripts_list)
     r.add_get("/api/scripts/{name}", script_get)
     r.add_put("/api/scripts/{name}", script_put)

@@ -3,16 +3,23 @@
 #
 #   ./install_ubuntu.sh              pakketten, Python-omgeving en udev-regels (voor de Crazyradio)
 #   ./install_ubuntu.sh --service    daarnaast een systemd-service die het panel bij het opstarten start
+#   ./install_ubuntu.sh --no-ollama  sla de installatie van Ollama en het taalmodel over
+#
+# Standaard wordt ook Ollama geïnstalleerd (voor de dronehulp) met het model llama3.2:3b (ongeveer 2 GB).
+# Daarvoor is internet nodig.
 #
 # Het script gebruikt sudo alleen voor apt, de udev-regels en de service.
 set -euo pipefail
 
 APP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SERVICE=0
+OLLAMA=1
+MODEL="llama3.2:3b"
 while [ $# -gt 0 ]; do
     case "$1" in
         --service) SERVICE=1 ;;
-        *) echo "Onbekende optie: $1 (kan: --service)" >&2; exit 1 ;;
+        --no-ollama) OLLAMA=0 ;;
+        *) echo "Onbekende optie: $1 (kan: --service, --no-ollama)" >&2; exit 1 ;;
     esac
     shift
 done
@@ -23,7 +30,7 @@ fi
 
 echo "==> 1/5 Systeempakketten"
 sudo apt-get update -qq
-sudo apt-get install -y python3 python3-venv python3-pip libusb-1.0-0 udev
+sudo apt-get install -y python3 python3-venv python3-pip libusb-1.0-0 udev curl zstd
 
 echo "==> 2/5 Python-omgeving in $APP/.venv"
 python3 -m venv "$APP/.venv"
@@ -70,6 +77,21 @@ if [ "$SERVICE" -eq 1 ]; then
     sudo systemctl daemon-reload
     sudo systemctl enable --now crazyflie-panel.service
     echo "Service draait. Status: systemctl status crazyflie-panel   Logboek: journalctl -u crazyflie-panel -f"
+fi
+
+if [ "$OLLAMA" -eq 1 ]; then
+    echo "==> Ollama en taalmodel $MODEL voor de dronehulp"
+    if ! command -v ollama >/dev/null 2>&1; then
+        curl -fsSL https://ollama.com/install.sh | sh || echo "Ollama installeren mislukt. Probeer later opnieuw of gebruik --no-ollama."
+    fi
+    if command -v ollama >/dev/null 2>&1; then
+        sudo systemctl enable --now ollama 2>/dev/null || true
+        for _ in $(seq 1 30); do
+            curl -fs http://127.0.0.1:11434/api/tags >/dev/null 2>&1 && break
+            sleep 1
+        done
+        ollama pull "$MODEL" || echo "Model ophalen mislukt. Later opnieuw proberen met: ollama pull $MODEL"
+    fi
 fi
 
 if [ -f "$APP/deploy/admin_preset.json" ]; then

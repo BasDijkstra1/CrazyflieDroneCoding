@@ -10,11 +10,12 @@ import subprocess
 import sys
 import time
 import urllib.request
-import webbrowser
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 os.chdir(HERE)
+
+import launcher  # noqa: E402
 
 
 def port():
@@ -71,7 +72,12 @@ def main():
         else:
             notify("Het paneel start niet. Kijk met: journalctl -u crazyflie-panel -n 30")
             return 1
-    webbrowser.open(url)
+    try:
+        from gui import admin
+        fullscreen = bool(admin.get("fullscreen"))
+    except Exception:
+        fullscreen = True
+    launcher.open_browser(url, fullscreen)
     return 0
 
 

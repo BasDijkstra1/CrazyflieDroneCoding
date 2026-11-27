@@ -103,6 +103,7 @@ async def main():
             check("wachtwoord wijzigen", d["ok"])
 
             print("Dronehulp")
+            await j("POST", "/api/admin/settings", {"assistant_enabled": False})
             s, d = await j("POST", "/api/assistant/chat", {"messages": [{"role": "user", "content": "hoi"}]})
             check("uit: nette melding, geen fout", s == 200 and d["notice"] == "off" and "uit" in d["message"])
             s, d = await j("POST", "/api/admin/settings", {
@@ -238,6 +239,14 @@ async def shared_password_and_shutdown():
 
             s_, d = await j("GET", "/api/public")
             check("standaardwaarde uit het preset-bestand (handleiding)", d["manual_url"].endswith("standaard-handleiding"))
+            s_, d = await j("GET", "/manual-proxy?url=https://example.com/")
+            check("proxy weigert andere sites", s_ == 400)
+            s_, d = await j("GET", "/manual-proxy?url=http://www.bitcraze.io/")
+            check("proxy weigert http", s_ == 400)
+            s_, d = await j("GET", "/manual-proxy?url=https://www.bitcraze.io.evil.com/")
+            check("proxy weigert lijkende domeinnaam", s_ == 400)
+            s_, d = await j("GET", "/manual-proxy?url=https://user@www.bitcraze.io/")
+            check("proxy weigert inloggegevens in de url", s_ == 400)
             s_, d = await j("GET", "/api/admin/status")
             check("status: wachtwoord centraal beheerd", d["has_password"] and d["managed"])
             s_, d = await j("POST", "/api/admin/setup", {"password": "ander-wachtwoord"})

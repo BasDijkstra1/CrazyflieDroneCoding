@@ -12,7 +12,7 @@ import argparse
 import importlib.util
 import sys
 import threading
-import webbrowser
+import launcher
 
 
 def missing_packages(sim):
@@ -39,7 +39,7 @@ def main():
 
     port = args.port or admin.get("port")
     if not args.no_browser and admin.get("auto_open_browser"):
-        threading.Timer(1.5, webbrowser.open, [f"http://localhost:{port}"]).start()
+        threading.Timer(1.5, launcher.open_browser, [f"http://localhost:{port}", admin.get("fullscreen")]).start()
     try:
         run(sim=args.sim, port=port, host=args.host)
     except OSError as e:

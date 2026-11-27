@@ -37,11 +37,11 @@ DEFAULT_PROMPT = (
 )
 
 DEFAULTS = {
-    "manual_url": "https://github.com/",
-    "assistant_enabled": False,
+    "manual_url": "https://www.bitcraze.io/documentation/tutorials/",
+    "assistant_enabled": True,
     "ollama_host": "127.0.0.1",
     "ollama_port": 11434,
-    "ollama_model": "",
+    "ollama_model": "llama3.2:3b",
     "ollama_system_prompt": DEFAULT_PROMPT,
     "ollama_timeout": 60,
     "bind_host": "127.0.0.1",
@@ -49,11 +49,12 @@ DEFAULTS = {
     "scripts_dir": "scripts",
     "script_max_seconds": 0,       # 0 = geen limiet
     "auto_open_browser": True,
+    "fullscreen": True,
     "assistant_use_knowledge": True,
 }
 
 LABELS = {
-    "manual_url": "Handleiding (URL op GitHub)",
+    "manual_url": "Handleiding (webadres)",
     "assistant_enabled": "Assistent aan",
     "ollama_host": "Ollama-host",
     "ollama_port": "Ollama-poort",
@@ -65,6 +66,7 @@ LABELS = {
     "scripts_dir": "Map met scripts",
     "script_max_seconds": "Maximale scripttijd in seconden (0 = onbeperkt)",
     "auto_open_browser": "Browser automatisch openen",
+    "fullscreen": "Browser in volledig scherm openen",
     "assistant_use_knowledge": "Kennisbank over de drone meegeven aan de assistent",
 }
 
