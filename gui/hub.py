@@ -13,7 +13,7 @@ from gui import admin
 from core import decks as deck_info
 from core.errors import explain
 from drivers import scan as driver_scan
-from drivers.crazyflie import address_of, same_drone
+from drivers.crazyflie import address_of, merge_duplicates, same_drone
 from core.data_logger import list_sessions, load_info, load_session
 from gui.drone_link import MAX_CLIMB, MAX_YAW_RATE, DroneLink
 from gui.mission import Mission
@@ -140,6 +140,7 @@ class Hub:
             addresses = sorted({address_of(d.cfg["uri"]) for d in self.drones.values()})
             known = [d.cfg["uri"] for d in self.drones.values()]
             uris = driver_scan(self.sim, addresses, known, thorough, lambda t: self.log(t))
+            uris = merge_duplicates(uris, known)     # één drone op buurkanalen telt maar één keer
             connected = [d.cfg["uri"] for d in self.drones.values() if d.live]
             for uri in connected:
                 if not any(same_drone(uri, u) for u in uris):

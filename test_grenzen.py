@@ -44,6 +44,15 @@ def link(start=(1.0, 1.0), yaw=0.0):
 
 config._apply(config._normalize({"drones": [{"name": "A", "uri": "radio://0/80/2M/E7E7E7E701", "height": 0.4, "start": [0.5, 1.0], "start_yaw": 0.0},
          {"name": "B", "uri": "radio://0/80/2M/E7E7E7E702", "height": 0.6, "start": [0.5, 2.0], "start_yaw": 0.0}]}))
+print("Zoeken: één drone op buurkanalen telt één keer")
+from drivers.crazyflie import merge_duplicates
+r = merge_duplicates(["radio://0/79/2M/E7E7E7E7E7", "radio://0/80/2M/E7E7E7E7E7", "radio://0/81/2M/E7E7E7E7E7",
+                      "radio://0/80/250K/E7E7E7E7E7"])
+check("buurkanalen en andere snelheid worden één drone, middelste kanaal op 2M", r == ["radio://0/80/2M/E7E7E7E7E7"], r)
+r = merge_duplicates(["radio://0/79/2M/E7E7E7E7E7", "radio://0/80/2M/E7E7E7E7E7"], ["radio://0/80/2M/E7E7E7E7E7"])
+check("bekende uri wint", r == ["radio://0/80/2M/E7E7E7E7E7"], r)
+r = merge_duplicates(["radio://0/20/2M/E7E7E7E7E7", "radio://0/80/2M/E7E7E7E7E7", "radio://0/80/2M/E7E7E7E7E8"])
+check("ver uit elkaar of ander adres blijven apart", len(r) == 3, r)
 print("Grenzen en plafonds")
 config.set_limits({"MAX_HEIGHT": 1.0, "MAX_SPEED": 0.5, "BORDER_RANGE": 3.0, "BATTERY_MIN": 3.4,
                    "BATTERY_TAKEOFF_MIN": 3.7, "OBSTACLE_MIN": 0.3})
