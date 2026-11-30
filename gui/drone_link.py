@@ -32,8 +32,6 @@ MAX_CLIMB = 0.5       # m/s
 MIN_HEIGHT = 0.15
 MOTOR_TEST_POWER = 12000   # van 65535, net genoeg om te draaien, niet om op te stijgen
 MOTOR_TEST_TIME = 0.8      # s per motor
-GROUND_Z = 0.08    # m: lager dan dit en niet aan het vliegen = op de grond
-ARM_WAIT = 1.0     # s wachten na het armen, voor het opstijgen
 DEADMAN = 0.5         # s zonder stuurcommando -> stil hangen
 
 
@@ -72,8 +70,6 @@ class DroneLink:
         # offline, connecting, reconnecting, connected, testing, flying, mission, error
         self.status = "offline"
         self.mode = "idle"        # idle, manual, mission, test
-        self._ground_xy = None    # vaste plek zolang de drone op de grond staat
-        self._held = None         # rustige waarden zolang hij stil op de grond staat
         self.scf = None
         self.guard = None
         self.led_on = False
@@ -292,41 +288,6 @@ class DroneLink:
         except Exception as e:
             self.hub.log(f"{self.name}: landen mislukt ({explain(e)})", "error")
 
-    def _steady_at_rest(self, t):
-        """
-        Staat de drone stil op de grond en is hij niet gearmd, dan is elke beweging in de metingen ruis
-        (trilling van de IMU, de Multi-ranger springt een paar centimeter). Dan tonen we hem ook stil:
-        gyroscoop op nul, hoek, versnelling en afstanden rustig. Pakt iemand hem op (gyroscoop boven de
-        drempel), armt hij of vliegt hij, dan gelden meteen weer de echte metingen.
-        """
-        sv = decode_supervisor(t["supervisor"])
-        armed = bool(sv and (sv["armed"] or sv["flying"]))
-        gyro = [self.raw.get("gyro.x", 0.0), self.raw.get("gyro.y", 0.0), self.raw.get("gyro.z", 0.0)]
-        rest = (self.mode not in ("manual", "mission") and not armed and t["z"] < GROUND_Z
-                and all(abs(g) < GYRO_STILL for g in gyro))
-        if not rest:
-            self._held = None
-            return
-        raw = {"roll": self.raw.get("stabilizer.roll", t["roll"]), "pitch": self.raw.get("stabilizer.pitch", t["pitch"]),
-               "yaw": t["yaw"], "acc": list(t["acc"]), "ranges": dict(t["ranges"]), "zrange": t["zrange"]}
-        h = self._held
-        if h is None:
-            self._held = h = raw
-        else:
-            def follow(old, new, k=0.05, jump=None):
-                if new is None or old is None or (jump is not None and abs(new - old) > jump):
-                    return new
-                return old + (new - old) * k
-            h["roll"] = follow(h["roll"], raw["roll"], 0.02)
-            h["pitch"] = follow(h["pitch"], raw["pitch"], 0.02)
-            h["yaw"] = h["yaw"] + ((raw["yaw"] - h["yaw"] + 540) % 360 - 180) * 0.02
-            h["acc"] = [follow(a, b, 0.1) for a, b in zip(h["acc"], raw["acc"])]
-            h["ranges"] = {k: follow(h["ranges"].get(k), v, 0.15, jump=0.15) for k, v in raw["ranges"].items()}
-            h["zrange"] = follow(h["zrange"], raw["zrange"], 0.15, jump=0.15)
-        t.update(roll=h["roll"], pitch=h["pitch"], yaw=h["yaw"], gyro=[0.0, 0.0, 0.0], acc=list(h["acc"]),
-                 zrange=h["zrange"])
-        t["ranges"].update(h["ranges"])
-
     def _on_link_quality(self, quality):
         with self._lock:
             self.t["link"] = quality
@@ -347,14 +308,6 @@ class DroneLink:
                 wx, wy, wyaw = to_world(data["stateEstimate.x"], data["stateEstimate.y"],
                                         data.get("stabilizer.yaw", 0.0),
                                         self.cfg["start"], self.cfg["start_yaw"])
-                # Op de grond ziet de Flow deck de vloer te dichtbij en meet hij ruis: de positieschatting
-                # loopt dan weg terwijl de drone stilstaat. Zolang hij niet vliegt, houden we x en y vast.
-                if self.mode not in ("manual", "mission") and data["stateEstimate.z"] < GROUND_Z:
-                    if self._ground_xy is None:
-                        self._ground_xy = (tuple(self.cfg["start"]) if t["x"] is None else (t["x"], t["y"]))
-                    wx, wy = self._ground_xy
-                else:
-                    self._ground_xy = None
                 t.update(x=wx, y=wy, z=data["stateEstimate.z"], yaw=wyaw,
                          roll=data.get("stabilizer.roll", 0.0),
                          pitch=data.get("stabilizer.pitch", 0.0))
@@ -379,7 +332,6 @@ class DroneLink:
             if "motor.m1" in data:
                 t["motor_log"] = True
                 t["motors"] = [data.get(f"motor.m{i}", 0) for i in range(1, 5)]
-            self._steady_at_rest(t)
             t["updated"] = time.time()
             ranges = dict(t["ranges"])
             vbat = t["vbat"]
@@ -523,33 +475,19 @@ class DroneLink:
         # Obstakels (Multi-ranger), in het assenstelsel van de drone: vx = vooruit, vy = links.
         near = config.OBSTACLE_MIN
         ranges = t["ranges"]
-        SLOW_ZONE = 0.35     # m: vanaf near + dit gaat de drone langzamer naar een obstakel toe
-        PUSH_BACK = 0.12     # m/s: zit hij binnen near, dan stuurt hij zelf een stukje terug
 
-        def toward(side, v, sign):
-            """Snelheid in deze richting aanpassen aan de afstand tot het obstakel. Geeft (v, ingegrepen)."""
-            d = ranges.get(side)
-            if d is None or d >= near + SLOW_ZONE:
-                return v, False
-            if d < near:
-                # te dichtbij: niet verder naar toe en rustig weg van het obstakel
-                return (-sign * PUSH_BACK if v * sign > 0 or abs(v) < 1e-9 else v), True
-            if v * sign > 0:
-                return v * (d - near) / SLOW_ZONE, True
-            return v, False
+        def close(side):
+            v = ranges.get(side)
+            return v is not None and v < near
 
-        vx, hit = toward("front", vx, 1)
-        if hit and ranges["front"] < near + 0.05:
-            reason = "obstakel voor de drone"
-        vx, hit = toward("back", vx, -1)
-        if hit and ranges["back"] < near + 0.05:
-            reason = "obstakel achter de drone"
-        vy, hit = toward("left", vy, 1)
-        if hit and ranges["left"] < near + 0.05:
-            reason = "obstakel links van de drone"
-        vy, hit = toward("right", vy, -1)
-        if hit and ranges["right"] < near + 0.05:
-            reason = "obstakel rechts van de drone"
+        if vx > 0 and close("front"):
+            vx, reason = 0.0, "obstakel voor de drone"
+        elif vx < 0 and close("back"):
+            vx, reason = 0.0, "obstakel achter de drone"
+        if vy > 0 and close("left"):
+            vy, reason = 0.0, "obstakel links van de drone"
+        elif vy < 0 and close("right"):
+            vy, reason = 0.0, "obstakel rechts van de drone"
 
         a = math.radians(t["yaw"])
         wx = vx * math.cos(a) - vy * math.sin(a)
@@ -619,12 +557,6 @@ class DroneLink:
             if not ok:
                 self.hub.log(f"{self.name}: kan niet opstijgen. {why}", "error")
                 return
-            # Na het armen even wachten, zodat de motoren echt klaar zijn voor het opstijgen
-            self.hub.log(f"{self.name}: gearmd, wacht even voor het opstijgen")
-            wait_end = time.time() + ARM_WAIT
-            while time.time() < wait_end and not self._land_request.is_set():
-                cmd.send_hover_setpoint(0, 0, 0, 0.0)
-                time.sleep(dt)
             steps = int(config.TAKEOFF_TIME * config.LOOP_HZ)
             for i in range(1, steps + 1):
                 if self._land_request.is_set():
@@ -760,54 +692,11 @@ class DroneLink:
         return False, ("De positieschatting wordt niet rustig. Heeft de drone een Flow deck, ligt er een "
                        "vloer met een patroon onder en is het licht genoeg?")
 
-    def arm(self):
-        """Alleen armen (motoren klaarzetten), zonder op te stijgen."""
-        if self.status != "connected" or self.mode != "idle":
-            self.hub.log(f"{self.name}: armen kan alleen als hij verbonden is en op de grond staat", "warn")
-            return False
-        ok, why = self.ensure_armed()
-        if ok:
-            self.hub.log(f"{self.name}: gearmd. Klik op Opstijgen als je klaar bent", "ok")
-        else:
-            self.hub.log(f"{self.name}: armen lukt niet. {why}", "error")
-        return ok
-
-    def disarm(self):
-        if self.status != "connected" or self.mode != "idle":
-            return False
-        platform = getattr(self.scf.cf, "platform", None) if self.scf else None
-        if platform is None or not hasattr(platform, "send_arming_request"):
-            self.hub.log(f"{self.name}: deze cflib-versie kan niet ontarmen", "warn")
-            return False
-        platform.send_arming_request(False)
-        self.hub.log(f"{self.name}: niet meer gearmd")
-        return True
-
-    def reset_position(self):
-        """
-        Positie terug naar het startpunt, met alle sensoren samen: wacht tot de IMU (gyroscoop en
-        versnellingsmeter) stilstaat, zet de Kalman-schatter aan (die combineert IMU, Flow deck en
-        hoogtemeter), reset en wacht tot de schatting rustig is.
-        """
-        if self.status != "connected" or self.mode != "idle" or self.t["z"] > 0.1:
-            self.hub.log(f"{self.name}: positie terugzetten kan alleen op de grond", "warn")
-            return False
-        self.hub.log(f"{self.name}: positie terugzetten, hou de drone stil op de startplek")
-        ok, why = self.settle_estimator()
-        if not ok:
-            self.hub.log(f"{self.name}: {why}", "warn")
-        return ok
-
     def reset_estimator(self):
-        """Positie terug naar het startpunt. Zet de drone daarvoor eerst neer op de startplek."""
-        if self.mode != "idle" or self.t["z"] > 0.1:
-            self.hub.log(f"{self.name}: positie terugzetten kan alleen op de grond", "warn")
-            return
-        self._ground_xy = tuple(self.cfg["start"])   # op de grond: weer op het startpunt
         self.param_set("kalman.resetEstimation", 1, quiet=True)
         time.sleep(0.1)
         self.param_set("kalman.resetEstimation", 0, quiet=True)
-        self.hub.log(f"{self.name}: positie teruggezet naar het startpunt (zet hem daarvoor wel op de startplek)")
+        self.hub.log(f"{self.name}: positie op nul gezet")
 
     def set_led(self, on):
         # Bit 7 zet de handmatige LED-besturing aan, bits 0-6 zijn de LED's.

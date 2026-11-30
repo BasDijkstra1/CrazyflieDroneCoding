@@ -87,14 +87,7 @@ async def main():
             lim = d["limits"]["MAX_HEIGHT"]
             check("instellingen bevatten de grenzen met plafond", lim["limit"] == 1.0 and lim["hard"] == 1.2, lim)
             check("Mapping staat standaard uit", d["mapping"] is False and "MAPPING_ENABLED" not in d["settings"])
-            check("standaard geen drone verbonden of ingesteld", d["settings"]["drones"] == [], d["settings"]["drones"])
-            seed = d["settings"]
-            seed["drones"] = [{"name": "A", "uri": "radio://0/80/2M/E7E7E7E701", "height": 0.4, "start": [0.5, 1.0], "start_yaw": 0.0},
-         {"name": "B", "uri": "radio://0/80/2M/E7E7E7E702", "height": 0.6, "start": [0.5, 2.0], "start_yaw": 0.0}]
-            s_, d = await j("POST", "/api/settings", seed)
-            check("twee drones klaarzetten voor de rest van de test", d["ok"], d)
-            s_, d = await j("GET", "/api/settings")
-            check("met één drone in gebruik alleen A", [x["name"] for x in d["settings"]["drones"]] == ["A"], d["settings"]["drones"])
+            check("standaard één drone", [x["name"] for x in d["settings"]["drones"]] == ["A"], d["settings"]["drones"])
             new = d["settings"]
             new["MAX_HEIGHT"] = 1.1
             s_, d = await j("POST", "/api/settings", new)

@@ -79,8 +79,7 @@ function buildCrazyflie(accent) {
   // Armen, motoren, propellers. X-opstelling: armen op 45, 135, 225 en 315 graden.
   drone.userData.props = [];
   const R = 4.6;
-  // Volgorde van de motoren: M1 rechtsvoor, M2 rechtsachter, M3 linksachter, M4 linksvoor (voor = M4 en M1)
-  [-45, -135, 135, 45].forEach((deg, i) => {
+  [45, -45, -135, 135].forEach((deg, i) => {
     const a = THREE.MathUtils.degToRad(deg);
     const cx = Math.cos(a), cz = -Math.sin(a);
     const arm = box(R - 1.2, 0.16, 0.55, pcbEdge, cx * (R / 2 + 0.3), 0, cz * (R / 2 + 0.3));

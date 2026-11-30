@@ -22,8 +22,12 @@ SETTINGS_FILE = os.environ.get("CF_SETTINGS_FILE") or os.path.join(ROOT, "settin
 # Standaardwaarden voor wat je kunt instellen
 # ---------------------------------------------------------------------------
 DEFAULTS = {
-    # Standaard geen drone: de student zoekt en verbindt (Zoeken, verbinden en motortest). Straks kan een laptop een vaste drone krijgen.
-    "drones": [],
+    "drones": [
+        {"name": "A", "uri": "radio://0/80/2M/E7E7E7E701", "height": 0.40,
+         "start": [0.5, 1.0], "start_yaw": 0.0},
+        {"name": "B", "uri": "radio://0/80/2M/E7E7E7E702", "height": 0.60,
+         "start": [0.5, 2.0], "start_yaw": 0.0},
+    ],
     "ROOM_LENGTH": 4.5,          # m, langs x
     "ROOM_WIDTH": 3.5,           # m, langs y
     "FLIGHT_TIME": 90.0,         # s, daarna landen alle drones
@@ -219,6 +223,8 @@ def validate(s):
                       f"({s['MAX_SPEED']:g} m/s)")
 
     drones = s.get("drones") or []
+    if not drones:
+        errors.append("Voeg minstens één drone toe")
     names = [d.get("name", "") for d in drones]
     for d in drones:
         n = d.get("name", "")

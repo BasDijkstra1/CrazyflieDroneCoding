@@ -32,16 +32,6 @@ const pressed = new Set();
 
 const view = new Drone3D($('scene'));
 const map = new LiveMap($('map'));
-// Afstanden rustig tonen: de Multi-ranger springt een paar centimeter per meting.
-// Alleen voor de weergave; de beveiliging gebruikt de echte metingen.
-const calmed = {};
-function calm(k, v) {
-  if (v === null || v === undefined) { delete calmed[k]; return v; }
-  const old = calmed[k];
-  calmed[k] = old === undefined || Math.abs(v - old) > 0.25 ? v : old + (v - old) * 0.25;
-  return calmed[k];
-}
-
 const sparkGyro = new Spark($('spark-gyro'), 20);
 const sparkAcc = new Spark($('spark-acc'), 0.25);
 
@@ -62,7 +52,6 @@ function connect() {
 }
 
 function send(obj) {
-  if ('drone' in obj && !obj.drone) return;     // geen drone gekozen
   if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
 }
 
@@ -122,8 +111,7 @@ function applyLimits() {
 
 function buildCards() {
   const list = $('drone-list');
-  list.innerHTML = Object.keys(cfg.drones).length ? '' :
-    '<div class="muted small empty-drones">Nog geen drone. Zet de drone aan en klik op “Zoeken, verbinden en motortest”.</div>';
+  list.innerHTML = '';
   for (const [name, d] of Object.entries(cfg.drones)) {
     history[name] = { gyro: [[], [], []], acc: [[], [], []], updated: 0 };
     const el = document.createElement('div');
@@ -172,12 +160,7 @@ function buildMotors() {
 }
 
 function select(name) {
-  if (!cfg?.drones[name]) {
-    selected = null;
-    $('view-title').textContent = 'Geen drone';
-    $('view-swatch').style.background = 'var(--faint)';
-    return;
-  }
+  if (!cfg?.drones[name]) return;
   selected = name;
   pressed.clear();
   for (const [n, c] of Object.entries(cards)) c.el.classList.toggle('selected', n === name);
@@ -336,8 +319,6 @@ function renderSelected() {
   $('btn-proptest').disabled = !(t.status === 'connected' && t.mode === 'idle');
   $('btn-motor').disabled = !(t.status === 'connected' && t.mode === 'idle');
   $('btn-reset').disabled = !(t.status === 'connected' && t.mode === 'idle');
-  $('btn-arm').disabled = $('btn-disarm').disabled = !(t.status === 'connected' && t.mode === 'idle');
-  $('btn-arm').textContent = /gearmd/.test(t.firmware || '') ? 'Gearmd ✓' : 'Armen';
   $('led-toggle').setAttribute('aria-checked', String(!!t.led));
 
   // Afstanden. De rand van de border telt als een muur: is die dichterbij dan wat de sensor ziet, dan is hij blauw.
@@ -345,8 +326,7 @@ function renderSelected() {
   const virtual = { ...t.ranges, down: t.zrange };
   const borderd = {};
   for (const [k] of RANGE_ROWS) {
-    let v = calm(k, k === 'zrange' ? t.zrange : t.ranges[k]);
-    if (v !== null && v !== undefined) virtual[k === 'zrange' ? 'down' : k] = v;
+    let v = k === 'zrange' ? t.zrange : t.ranges[k];
     const c = border[k];
     const useBorder = c !== undefined && c <= cfg.max_range && (v === null || v === undefined || c < v);
     if (useBorder) { v = c; borderd[k] = true; virtual[k] = c; }
@@ -561,8 +541,6 @@ document.addEventListener('click', e => {
 });
 $('btn-check').addEventListener('click', () => send({ type: 'preflight', drone: selected }));
 $('btn-proptest').addEventListener('click', () => send({ type: 'prop_test', drone: selected }));
-$('btn-arm').addEventListener('click', () => send({ type: 'arm', drone: selected }));
-$('btn-disarm').addEventListener('click', () => send({ type: 'disarm', drone: selected }));
 $('btn-reset').addEventListener('click', () => send({ type: 'reset_estimator', drone: selected }));
 $('led-toggle').addEventListener('click', () =>
   send({ type: 'led', drone: selected, on: !state?.drones[selected]?.led }));

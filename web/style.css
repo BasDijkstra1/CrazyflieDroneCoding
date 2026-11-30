@@ -18,10 +18,10 @@
   --tint-2: rgba(255, 255, 255, 0.12);
   --overlay: rgba(8, 9, 10, 0.72);
   --console-bg: #060708;
-  --danger-text: #ff8a8a;
-  --danger-soft: #ffb4b4;
+  --danger-text: var(--danger-text);
+  --danger-soft: var(--danger-soft);
   --ok-text: #7ed9a9;
-  --mission: #a5a4ff;
+  --mission: var(--mission);
   --tk-c: #6b7280; --tk-s: #9ece6a; --tk-n: #f2994a; --tk-k: #bb87fc; --tk-b: #4ea7fc;
   --grid-1: rgba(255, 255, 255, 0.07);
   --grid-2: rgba(255, 255, 255, 0.03);
@@ -484,4 +484,3 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 :root[data-theme="light"] .modal { background: rgba(20, 24, 33, 0.35); }
 :root[data-theme="light"] .manual { box-shadow: -8px 0 24px rgba(20, 24, 33, 0.12); }
 .theme-toggle { width: 32px; padding: 0; font-size: 15px; line-height: 1; }
-.empty-drones { padding: 4px 0 10px; }

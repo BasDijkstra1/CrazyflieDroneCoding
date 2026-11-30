@@ -42,20 +42,6 @@ def link(start=(1.0, 1.0), yaw=0.0):
     return d
 
 
-config._apply(config._normalize({"drones": [{"name": "A", "uri": "radio://0/80/2M/E7E7E7E701", "height": 0.4, "start": [0.5, 1.0], "start_yaw": 0.0},
-         {"name": "B", "uri": "radio://0/80/2M/E7E7E7E702", "height": 0.6, "start": [0.5, 2.0], "start_yaw": 0.0}]}))
-print("Zoeken: één drone op buurkanalen telt één keer")
-from drivers.crazyflie import merge_duplicates
-r = merge_duplicates(["radio://0/79/2M/E7E7E7E7E7", "radio://0/80/2M/E7E7E7E7E7", "radio://0/81/2M/E7E7E7E7E7",
-                      "radio://0/80/250K/E7E7E7E7E7"])
-check("buurkanalen en andere snelheid worden één drone, middelste kanaal op 2M", r == ["radio://0/80/2M/E7E7E7E7E7"], r)
-r = merge_duplicates(["radio://0/79/2M/E7E7E7E7E7", "radio://0/80/2M/E7E7E7E7E7"], ["radio://0/80/2M/E7E7E7E7E7"])
-check("bekende uri wint", r == ["radio://0/80/2M/E7E7E7E7E7"], r)
-r = merge_duplicates(["radio://0/20/2M/E7E7E7E7E7", "radio://0/80/2M/E7E7E7E7E7", "radio://0/80/2M/E7E7E7E7E8"])
-check("ver uit elkaar of ander adres blijven apart", len(r) == 3, r)
-from core.sensors import decode_supervisor, supervisor_problem
-check("gearmd is geen firmwarefout (kan-armen-bit staat dan uit)", supervisor_problem(decode_supervisor(0b1010)) is None)
-check("niet armbaar en niet gearmd is wel een fout", supervisor_problem(decode_supervisor(0)) is not None)
 print("Grenzen en plafonds")
 config.set_limits({"MAX_HEIGHT": 1.0, "MAX_SPEED": 0.5, "BORDER_RANGE": 3.0, "BATTERY_MIN": 3.4,
                    "BATTERY_TAKEOFF_MIN": 3.7, "OBSTACLE_MIN": 0.3})
@@ -132,15 +118,12 @@ check("border telt in kamerrichting, ook als de drone gedraaid is", abs(vx) < 1e
 d = link((1.0, 1.0))
 d.t["ranges"]["front"] = 0.2
 vx, vy, reason = d.limit(0.3, 0.1)
-check("obstakel voor: niet verder vooruit, rustig terug", vx < 0 and abs(vy - 0.1) < 1e-9 and "obstakel" in reason, (vx, vy, reason))
+check("obstakel voor: niet verder vooruit", vx == 0.0 and abs(vy - 0.1) < 1e-9 and "obstakel" in reason)
 vx, vy, reason = d.limit(-0.3, 0.0)
 check("achteruit weg van het obstakel mag", abs(vx + 0.3) < 1e-9)
 d.t["ranges"].update(front=None, left=0.25)
 vx, vy, reason = d.limit(0.0, 0.2)
-check("obstakel links: niet naar links, rustig terug", vy < 0, vy)
-d.t["ranges"].update(left=None, front=0.45)
-vx, vy, reason = d.limit(0.3, 0.0)
-check("vlak voor de grens remt hij al af", 0 < vx < 0.3 * 0.5, vx)
+check("obstakel links: niet naar links", vy == 0.0)
 config.MAX_SPEED = 0.3
 d.t["ranges"]["left"] = None
 d._cmd = (0, 0, 0, 0)

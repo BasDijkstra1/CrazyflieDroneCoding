@@ -28,16 +28,6 @@ from core.explorer import PATTERNS, make_explorer  # noqa: E402
 from core.safety import Action, allowed_rect, check, remove_approach  # noqa: E402
 from gui import admin  # noqa: E402,F401  (leest admin.json; hieronder gelden alle drones)
 config.set_drone_max(8)
-TEST_DRONES = [{"name": "A", "uri": "radio://0/80/2M/E7E7E7E701", "height": 0.4, "start": [0.5, 1.0], "start_yaw": 0.0},
-         {"name": "B", "uri": "radio://0/80/2M/E7E7E7E702", "height": 0.6, "start": [0.5, 2.0], "start_yaw": 0.0}]
-
-
-def reseed():
-    """Standaard is er geen drone; de tests gebruiken A en B."""
-    config._apply(config._normalize({"drones": TEST_DRONES}))
-
-
-reseed()
 
 RESULTS = []
 
@@ -89,7 +79,7 @@ def opslaan_en_inlezen():
     problems = config.load()
     assert problems and config.FLIGHT_TIME == config.DEFAULTS["FLIGHT_TIME"]
     os.remove(config.SETTINGS_FILE)
-    reseed()
+    config.load()
 
 
 @test
@@ -225,7 +215,7 @@ def simulatie_met_drie_drones():
             assert summary["coverage"] >= 0.85, (p, summary["coverage"])
     finally:
         os.remove(config.SETTINGS_FILE)
-        reseed()
+        config.load()
 
 
 @test
@@ -293,19 +283,12 @@ def zoeken_verbinden_en_motortest():
     found = hub.scan()
     names = {f["name"] for f in found}
     assert {"A", "B"} <= names and None in names, found   # A, B en een nieuwe drone
-    try:
-        results = hub.check_all(motor_test=True)
-        # de nieuwe drone is tijdens het zoeken zelf toegevoegd
-        assert results == {"A": True, "B": True, "C": True}, results
-        assert "C" in config.DRONES
-        assert all(len(hub.drones[n].motor_result["motors"]) == 4 for n in results)
-        assert hub.drones["A"].status == "connected" and hub.drones["A"].mode == "idle"
-        for d in hub.drones.values():
-            d.disconnect()
-    finally:
-        if os.path.exists(config.SETTINGS_FILE):
-            os.remove(config.SETTINGS_FILE)
-        reseed()
+    results = hub.check_all(motor_test=True)
+    assert results == {"A": True, "B": True}, results
+    assert all(len(hub.drones[n].motor_result["motors"]) == 4 for n in results)
+    assert hub.drones["A"].status == "connected" and hub.drones["A"].mode == "idle"
+    for d in hub.drones.values():
+        d.disconnect()
 
 
 @test
@@ -334,40 +317,7 @@ def gevonden_drone_toevoegen():
     finally:
         if os.path.exists(config.SETTINGS_FILE):
             os.remove(config.SETTINGS_FILE)
-        reseed()
-
-
-@test
-def zonder_drone_zoeken_voegt_nieuwe_drone_toe():
-    from gui.hub import Hub
-    config._apply(config._normalize({"drones": []}))
-    try:
-        hub = Hub(sim=True, echo=False)
-        assert hub.drones == {} and config.DRONES == {}
-        hub.check_all(motor_test=False)
-        assert list(config.DRONES) == ["A"] and "A" in hub.drones, list(config.DRONES)
-        assert hub.drones["A"].status == "connected"
-        # maar één drone in gebruik: een tweede nieuwe drone wordt niet toegevoegd
-        hub.drones["A"].disconnect()
-    finally:
-        if os.path.exists(config.SETTINGS_FILE):
-            os.remove(config.SETTINGS_FILE)
-        reseed()
-
-
-@test
-def armen_apart_en_positie_terugzetten():
-    from gui.hub import Hub
-    hub = Hub(sim=True, echo=False)
-    a = hub.drones["A"]
-    assert a.connect()
-    time.sleep(1.0)
-    assert a.arm() is True
-    time.sleep(0.5)
-    assert "gearmd" in a.snapshot()["firmware"]
-    assert a.mode == "idle" and a.t["z"] < 0.05          # armen laat hem niet opstijgen
-    assert a.reset_position() is True
-    a.disconnect()
+        config.load()
 
 
 @test
@@ -490,19 +440,13 @@ def andere_drone_zonder_flow_deck_verbinden_en_testen():
     finally:
         if os.path.exists(config.SETTINGS_FILE):
             os.remove(config.SETTINGS_FILE)
-        reseed()
+        config.load()
 
 
 def main():
     ok = 0
     start = time.time()
-    # Optioneel een deel draaien: python test_alles.py 1/2  (eerste helft) of 2/2 (tweede helft)
-    todo = RESULTS
-    if len(sys.argv) > 1 and "/" in sys.argv[1]:
-        part, parts = (int(x) for x in sys.argv[1].split("/"))
-        size = -(-len(RESULTS) // parts)
-        todo = RESULTS[(part - 1) * size: part * size]
-    for func in todo:
+    for func in RESULTS:
         name = func.__name__.replace("_", " ")
         t0 = time.time()
         try:
@@ -513,8 +457,8 @@ def main():
             print(f"  FOUT  {name}")
             traceback.print_exc()
     shutil.rmtree(TMP, ignore_errors=True)
-    print(f"\n{ok} van {len(todo)} tests gelukt in {time.time() - start:.0f} s")
-    return 0 if ok == len(todo) else 1
+    print(f"\n{ok} van {len(RESULTS)} tests gelukt in {time.time() - start:.0f} s")
+    return 0 if ok == len(RESULTS) else 1
 
 
 if __name__ == "__main__":
