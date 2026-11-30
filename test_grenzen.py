@@ -69,8 +69,9 @@ config.set_limits({"BATTERY_MIN": 1.0})
 check("Admin kan de ondergrens niet onder de vaste grens zetten", config.limits_info()["BATTERY_MIN"]["limit"] == 3.0)
 config.set_limits({"MAX_HEIGHT": 1.0, "BATTERY_MIN": 3.4})
 
-check("snel schuifje: bereik 2.5 m", config.set_value("BORDER_RANGE", 2.5) == [] and config.BORDER_RANGE == 2.5)
-check("snel schuifje boven het plafond geweigerd", config.set_value("BORDER_RANGE", 5) != [] and config.BORDER_RANGE == 2.5)
+check("snel schuifje: hoogte 0.9 m", config.set_value("MAX_HEIGHT", 0.9) == [] and config.MAX_HEIGHT == 0.9)
+check("snel schuifje boven het plafond geweigerd", config.set_value("MAX_HEIGHT", 1.1) != [] and config.MAX_HEIGHT == 0.9)
+check("border is geen schuifje meer", config.set_value("BORDER_RANGE", 2.5) != [])
 check("snel schuifje voor een andere instelling geweigerd", config.set_value("ROOM_LENGTH", 9) != [])
 check("snel schuifje: tekst geweigerd", config.set_value("MAX_HEIGHT", "abc") != [])
 
@@ -103,21 +104,11 @@ config.BORDER_RANGE = 1.5
 cfg = {"start": (1.0, 2.0)}
 check("border is een vierkant rond de startplek", border_rect(cfg) == (-0.5, 0.5, 2.5, 3.5))
 
-print("Handbesturing met border en obstakels")
-config.BORDER_RANGE = 1.0
+print("Handbesturing: geen muren op de geschatte positie, wel obstakels")
 d = link((1.0, 1.0))
-d.t["x"] = 1.99
-vx, vy, reason = d.limit(0.3, 0.0)
-check("naar de rand: afgeremd met uitleg", vx < 0.05 and "border" in reason, (vx, reason))
-d.t["x"] = 2.0
-vx, vy, reason = d.limit(0.3, 0.0)
-check("op de rand van de border niet verder", vx == 0.0 and "border" in reason)
-vx, vy, reason = d.limit(-0.3, 0.0)
-check("van de rand af is toegestaan", abs(vx + 0.3) < 1e-9)
-d = link((1.0, 1.0), yaw=90.0)    # kijkt naar +y: vooruit is de y-richting
-d.t["y"] = 2.0
-vx, vy, reason = d.limit(0.3, 0.0)
-check("border telt in kamerrichting, ook als de drone gedraaid is", abs(vx) < 1e-6 and "border" in reason, (vx, reason))
+d.t["x"], d.t["y"] = 9.0, -5.0          # schatting ver buiten de kamer en de oude border
+vx, vy, reason = d.limit(0.3, -0.3)
+check("geen kamerrand of border meer: beweging blijft", abs(vx - 0.3) < 1e-9 and abs(vy + 0.3) < 1e-9 and reason == "", (vx, vy, reason))
 d = link((1.0, 1.0))
 d.t["ranges"]["front"] = 0.2
 vx, vy, reason = d.limit(0.3, 0.1)

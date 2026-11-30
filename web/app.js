@@ -109,25 +109,6 @@ function applyLimits() {
   set('speed', 'speed-val', cfg.limits.speed, Math.min(parseFloat($('speed').value), cfg.limits.speed),
       v => `${v.toFixed(2)} m/s`);
   set('max-height', 'height-val', cfg.border.height_max, cfg.limits.height, v => `${v.toFixed(2)} m`);
-  set('border-range', 'border-val', cfg.border.max, cfg.border.range, v => `${v.toFixed(1)} m`);
-}
-
-// Afstand van de drone tot de rand van de border (een vierkant rond zijn startplek), per richting.
-function borderDistances(t) {
-  const d = cfg.drones[selected];
-  if (!d || !cfg.border || t.x === null || t.x === undefined) return {};
-  const R = cfg.border.range, [sx, sy] = d.start;
-  const x0 = sx - R, x1 = sx + R, y0 = sy - R, y1 = sy + R;
-  const out = {};
-  for (const [key, off] of [['front', 0], ['left', 90], ['back', 180], ['right', -90]]) {
-    const a = (t.yaw + off) * Math.PI / 180, dx = Math.cos(a), dy = Math.sin(a);
-    let best = Infinity;
-    if (dx > 1e-6) best = Math.min(best, (x1 - t.x) / dx); else if (dx < -1e-6) best = Math.min(best, (x0 - t.x) / dx);
-    if (dy > 1e-6) best = Math.min(best, (y1 - t.y) / dy); else if (dy < -1e-6) best = Math.min(best, (y0 - t.y) / dy);
-    out[key] = Math.max(0, best);
-  }
-  out.up = Math.max(0, cfg.limits.height - t.z);
-  return out;
 }
 
 function buildCards() {
@@ -336,24 +317,17 @@ function renderSelected() {
   $('btn-reset').disabled = !(t.status === 'connected' && t.mode === 'idle');
   $('led-toggle').setAttribute('aria-checked', String(!!t.led));
 
-  // Afstanden. De rand van de border telt als een muur: is die dichterbij dan wat de sensor ziet, dan is hij blauw.
-  const border = live ? borderDistances(t) : {};
-  const virtual = { ...t.ranges, down: t.zrange };
-  const atBorder = {};
+  // Afstanden (Multi-ranger en Flow deck)
   for (const [k] of RANGE_ROWS) {
-    let v = k === 'zrange' ? t.zrange : t.ranges[k];
-    const c = border[k];
-    const useBorder = c !== undefined && c <= cfg.max_range && (v === null || v === undefined || c < v);
-    if (useBorder) { v = c; atBorder[k] = true; virtual[k] = c; }
+    const v = k === 'zrange' ? t.zrange : t.ranges[k];
     const bar = $(`bar-${k}`), val = $(`val-${k}`);
     const valid = live && v !== null && v !== undefined;
     bar.style.width = valid ? `${Math.min(v / cfg.max_range, 1) * 100}%` : '0';
-    bar.className = !valid ? '' : useBorder ? 'border' : v < 0.4 ? 'near' : v < 1.0 ? 'mid' : '';
-    bar.title = useBorder ? 'Rand van de border' : '';
+    bar.className = !valid ? '' : v < 0.4 ? 'near' : v < 1.0 ? 'mid' : '';
     val.textContent = valid ? `${v.toFixed(2)} m` : live ? 'vrij' : '–';
     val.className = valid ? '' : 'none';
   }
-  view.update({ ranges: virtual, border: atBorder });
+  view.update({ ranges: { ...t.ranges, down: t.zrange } });
 
   // IMU
   const h = history[selected];
@@ -595,11 +569,10 @@ connect();
 // Licht of donker
 $('theme-toggle').addEventListener('click', () => window.CFTheme && window.CFTheme.toggle());
 
-// Schuifjes maximale hoogte en border: bij loslaten naar de server (die begrenst op het plafond)
-for (const [id, key] of [['max-height', 'MAX_HEIGHT'], ['border-range', 'BORDER_RANGE']]) {
+// Schuifje maximale hoogte: bij loslaten naar de server (die begrenst op het plafond)
+for (const [id, key] of [['max-height', 'MAX_HEIGHT']]) {
   $(id).addEventListener('input', () => {
     $('height-val').textContent = `${parseFloat($('max-height').value).toFixed(2)} m`;
-    $('border-val').textContent = `${parseFloat($('border-range').value).toFixed(1)} m`;
   });
   $(id).addEventListener('change', e => send({ type: 'limit', key, value: parseFloat(e.target.value) }));
 }

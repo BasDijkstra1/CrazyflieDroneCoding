@@ -19,7 +19,6 @@ from types import SimpleNamespace
 
 import config
 from core import decks as deck_info
-from core.safety import border_limit, border_rect
 from core.errors import explain
 from core.sensors import (RANGE_NAMES, decode_supervisor, mm_to_m, supervisor_problem,
                           supervisor_text, to_world)
@@ -486,8 +485,10 @@ class DroneLink:
 
     def limit(self, vx, vy):
         """
-        Haalt het deel van de beweging weg dat te dicht bij een obstakel komt, de kamer of de border uit
-        gaat, of naar een andere drone toe gaat. Geeft (vx, vy, reden) terug.
+        Haalt het deel van de beweging weg dat te dicht bij een obstakel komt (Multi-ranger) of naar een
+        andere drone toe gaat. Geeft (vx, vy, reden) terug.
+        Er zijn bewust geen muren op basis van de geschatte positie (kamerrand, border): die schatting
+        van het Flow deck loopt weg, en dan stopt de drone voor een muur die er niet is.
         """
         t = self.t
         if t["x"] is None:
@@ -525,18 +526,6 @@ class DroneLink:
         a = math.radians(t["yaw"])
         wx = vx * math.cos(a) - vy * math.sin(a)
         wy = vx * math.sin(a) + vy * math.cos(a)
-        m = config.ROOM_MARGIN
-        x0, y0, x1, y1 = config.ROOM
-        if (t["x"] <= x0 + m and wx < 0) or (t["x"] >= x1 - m and wx > 0):
-            wx, reason = 0.0, "rand van de kamer"
-        if (t["y"] <= y0 + m and wy < 0) or (t["y"] >= y1 - m and wy > 0):
-            wy, reason = 0.0, "rand van de kamer"
-
-        # De border: een vierkant rond de startplek. Op de rand alleen nog naar binnen sturen.
-        wx, wy, at_border = border_limit(wx, wy, t["x"], t["y"], border_rect(self.cfg))
-        if at_border:
-            reason = "rand van de border, stuur naar binnen"
-
         for other in self.hub.drones.values():
             if other is self or not other.live or other.t["x"] is None or other.t["z"] < 0.08:
                 continue

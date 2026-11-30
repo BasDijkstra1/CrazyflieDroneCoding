@@ -73,9 +73,8 @@ SCHEMA = [
         ["FORWARD_SPEED", "Snelheid", "m/s", 0.05, 0.5, 0.05],
         ["COVERAGE_TARGET", "Stoppen bij dekking", "%", 0, 100, 5],
     ]},
-    {"group": "Veiligheid en border", "fields": [
+    {"group": "Veiligheid", "fields": [
         ["MAX_HEIGHT", "Maximale hoogte", "m", 0.3, 1.2, 0.05],
-        ["BORDER_RANGE", "Bereik van de border rond de startplek", "m", 0.5, 10.0, 0.1],
         ["MAX_SPEED", "Maximale snelheid", "m/s", 0.05, 1.0, 0.05],
         ["OBSTACLE_MIN", "Niet dichter bij een obstakel dan", "m", 0.15, 1.0, 0.05],
         ["DRONE_MIN_DIST", "Afstand tussen drones", "m", 0.3, 3.0, 0.05],
@@ -346,7 +345,7 @@ def set_limits(new):
 
 def set_value(key, value):
     """Eén waarde wijzigen (schuifjes in het paneel). Geeft de lijst met fouten terug."""
-    if key not in ("MAX_HEIGHT", "BORDER_RANGE", "MAX_SPEED"):
+    if key not in ("MAX_HEIGHT", "MAX_SPEED"):
         return [f"{key} kan hier niet worden aangepast"]
     try:
         value = float(value)

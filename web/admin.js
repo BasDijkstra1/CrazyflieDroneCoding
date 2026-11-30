@@ -8,7 +8,7 @@ const post = (url, data) => fetch(url, { method: 'POST', headers: { 'Content-Typ
 
 const TEXT = ['manual_url', 'bind_host', 'scripts_dir', 'buzz_provider', 'buzz_model', 'buzz_ollama_url'];
 const NUM = ['port', 'script_max_seconds', 'limit_max_height', 'limit_max_speed',
-  'limit_border_range', 'limit_obstacle_min', 'limit_battery_min', 'limit_battery_takeoff_min'];
+  'limit_obstacle_min', 'limit_battery_min', 'limit_battery_takeoff_min'];
 const SWITCH = ['mapping_enabled', 'second_drone', 'buzz_enabled', 'auto_open_browser', 'fullscreen', 'clean_start'];
 
 function show(el, kind, text) {

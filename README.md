@@ -388,26 +388,24 @@ foutmelding in de console helpt hij met zoeken in plaats van het antwoord voor t
 - Admin, kaart "Buzz": aan of uit, bron (Ollama of vaste antwoorden om te testen), model en adres van
   Ollama. Met **Controleren** zie je of Ollama antwoordt en of het model op de laptop staat.
 
-## Grenzen en border
+## Grenzen
 
 Grenzen werken in drie lagen: een vaste grens in de code, een plafond van Admin en de waarde van de
-student (Instellingen en de schuifjes in het paneel). De student kan nooit voorbij het plafond, en het
+student (Instellingen en het schuifje in het paneel). De student kan nooit voorbij het plafond, en het
 plafond nooit voorbij de vaste grens. De hoogte kan nooit boven 1,2 m.
 
 | Grens | Standaard | Plafond (Admin) | Vaste grens |
 | --- | --- | --- | --- |
 | Maximale hoogte | 0,8 m | 1,0 m | 1,2 m |
 | Maximale snelheid | 0,3 m/s | 0,5 m/s | 1,0 m/s |
-| Border, bereik rond de startplek | 2,0 m | 3,0 m | 10 m |
 | Afstand tot obstakel (minimaal) | 0,3 m | 0,3 m | 0,15 m |
 | Automatisch landen onder | 3,4 V | 3,4 V | 3,0 V |
 | Opstijgen vanaf | 3,7 V | 3,7 V | 3,3 V |
 
-De **border** is een vierkant rond de startplek. Vlak bij de rand remt de drone af, op de rand kan hij
-alleen nog naar binnen. In de afstandsbalken en de 3D-weergave is de rand blauw als die dichterbij is
-dan wat de sensor ziet, en in de live kaart staat het vierkant als blauwe rand.
 Bij een **obstakel** (Multi-ranger) remt de drone af in de laatste 25 cm voor de ingestelde afstand en
-gaat hij niet verder dan die afstand.
+gaat hij niet verder dan die afstand. Bij handbesturing zijn er geen muren op basis van de geschatte
+positie (geen kamerrand en geen border): die schatting van het Flow deck loopt weg, en dan stopte de
+drone voor een muur die er niet was.
 
 ## Besturen: de stappen
 
