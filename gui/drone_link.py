@@ -439,8 +439,10 @@ class DroneLink:
             self.hub.log(f"{self.name}: kan nu niet opstijgen ({self.status})", "warn")
             return
         if self._preparing:
-            return                    # al bezig met voorbereiden
+            self.hub.log(f"{self.name}: is al bezig met voorbereiden voor het opstijgen")
+            return
         self._preparing = True
+        self.hub.log(f"{self.name}: opstijgen, eerst controle en stilstaan (kan tot 10 s duren)")
         asked = time.time()
         try:
             self._takeoff(asked)

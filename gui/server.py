@@ -13,6 +13,8 @@ Webserver voor de interface.
 import asyncio
 import json
 import os
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 from aiohttp import WSMsgType, web
 
@@ -32,13 +34,17 @@ async def handle_command(hub, ws, msg):
     loop = asyncio.get_running_loop()
 
     def background(func, *args):
-        """Langzame acties in een aparte thread, zodat de server blijft reageren."""
-        async def task():
+        """
+        Langzame acties in een eigen thread, zodat de server blijft reageren.
+        Elke actie krijgt een eigen thread. Een gedeelde pool kan vollopen als een radioverbinding
+        blijft hangen, en dan komen andere knoppen (zoals Opstijgen) nooit meer aan de beurt.
+        """
+        def run():
             try:
-                await loop.run_in_executor(None, func, *args)
+                func(*args)
             except Exception as e:
                 hub.log(explain(e), "error")
-        asyncio.create_task(task())
+        threading.Thread(target=run, daemon=True, name=getattr(func, "__name__", "actie")).start()
 
     if kind == "move" and drone:
         drone.move(float(msg.get("vx", 0)), float(msg.get("vy", 0)),
@@ -74,7 +80,7 @@ async def handle_command(hub, ws, msg):
     elif kind == "preflight":
         background(drone.preflight)
     elif kind == "takeoff":
-        drone.takeoff()
+        background(drone.takeoff)
     elif kind == "land":
         drone.land()
     elif kind == "kill":
@@ -216,6 +222,8 @@ async def no_cache(request, handler):
 
 
 async def on_startup(app):
+    # Ruime pool voor acties waar de server op wacht (bijv. parameter lezen), zodat die niet vastloopt
+    asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(max_workers=64))
     app["broadcaster"] = asyncio.create_task(broadcaster(app))
     # Meteen zoeken welke drones aan staan.
     asyncio.get_running_loop().run_in_executor(None, app["hub"].scan)
