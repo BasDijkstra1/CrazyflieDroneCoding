@@ -104,7 +104,11 @@ async def handle_command(hub, ws, msg):
     elif kind == "prop_test":
         background(drone.prop_test)
     elif kind == "reset_estimator":
-        background(drone.reset_estimator)
+        background(drone.reset_position)
+    elif kind == "arm":
+        background(drone.arm)
+    elif kind == "disarm":
+        background(drone.disarm)
     elif kind == "param_set":
         background(drone.param_set, msg["name"], msg["value"])
     elif kind == "param_get":

@@ -356,6 +356,21 @@ def zonder_drone_zoeken_voegt_nieuwe_drone_toe():
 
 
 @test
+def armen_apart_en_positie_terugzetten():
+    from gui.hub import Hub
+    hub = Hub(sim=True, echo=False)
+    a = hub.drones["A"]
+    assert a.connect()
+    time.sleep(1.0)
+    assert a.arm() is True
+    time.sleep(0.5)
+    assert "gearmd" in a.snapshot()["firmware"]
+    assert a.mode == "idle" and a.t["z"] < 0.05          # armen laat hem niet opstijgen
+    assert a.reset_position() is True
+    a.disconnect()
+
+
+@test
 def opstijgen_armt_de_drone_eerst():
     from gui.hub import Hub
     hub = Hub(sim=True, echo=False)

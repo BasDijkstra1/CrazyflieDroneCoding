@@ -713,6 +713,44 @@ class DroneLink:
         return False, ("De positieschatting wordt niet rustig. Heeft de drone een Flow deck, ligt er een "
                        "vloer met een patroon onder en is het licht genoeg?")
 
+    def arm(self):
+        """Alleen armen (motoren klaarzetten), zonder op te stijgen."""
+        if self.status != "connected" or self.mode != "idle":
+            self.hub.log(f"{self.name}: armen kan alleen als hij verbonden is en op de grond staat", "warn")
+            return False
+        ok, why = self.ensure_armed()
+        if ok:
+            self.hub.log(f"{self.name}: gearmd. Klik op Opstijgen als je klaar bent", "ok")
+        else:
+            self.hub.log(f"{self.name}: armen lukt niet. {why}", "error")
+        return ok
+
+    def disarm(self):
+        if self.status != "connected" or self.mode != "idle":
+            return False
+        platform = getattr(self.scf.cf, "platform", None) if self.scf else None
+        if platform is None or not hasattr(platform, "send_arming_request"):
+            self.hub.log(f"{self.name}: deze cflib-versie kan niet ontarmen", "warn")
+            return False
+        platform.send_arming_request(False)
+        self.hub.log(f"{self.name}: niet meer gearmd")
+        return True
+
+    def reset_position(self):
+        """
+        Positie terug naar het startpunt, met alle sensoren samen: wacht tot de IMU (gyroscoop en
+        versnellingsmeter) stilstaat, zet de Kalman-schatter aan (die combineert IMU, Flow deck en
+        hoogtemeter), reset en wacht tot de schatting rustig is.
+        """
+        if self.status != "connected" or self.mode != "idle" or self.t["z"] > 0.1:
+            self.hub.log(f"{self.name}: positie terugzetten kan alleen op de grond", "warn")
+            return False
+        self.hub.log(f"{self.name}: positie terugzetten, hou de drone stil op de startplek")
+        ok, why = self.settle_estimator()
+        if not ok:
+            self.hub.log(f"{self.name}: {why}", "warn")
+        return ok
+
     def reset_estimator(self):
         """Positie terug naar het startpunt. Zet de drone daarvoor eerst neer op de startplek."""
         if self.mode != "idle" or self.t["z"] > 0.1:

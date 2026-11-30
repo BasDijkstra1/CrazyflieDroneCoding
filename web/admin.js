@@ -1,5 +1,15 @@
 // Admin-pagina: inloggen, instellingen, radio-adressen, wachtwoord wijzigen.
 
+// Een fout in dit bestand moet zichtbaar zijn en geen wit scherm geven
+function showFail(text) {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;padding:10px;background:#7a1f1f;color:#fff;font:13px sans-serif;z-index:99';
+  d.textContent = text;
+  document.body.appendChild(d);
+}
+window.addEventListener('error', e => showFail('Fout op de pagina: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')'));
+window.addEventListener('unhandledrejection', e => showFail('Fout op de pagina: ' + (e.reason && e.reason.message || e.reason)));
+
 const $ = id => document.getElementById(id);
 const post = (url, data) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(data || {}) }).then(r => r.json().catch(() => ({ ok: false, error: 'Geen geldig antwoord van de server' })));
@@ -148,6 +158,6 @@ $('shutdown').addEventListener('click', async () => {
 
 init();
 
-$('theme-toggle').addEventListener('click', () => window.CFTheme.toggle());
+$('theme-toggle')?.addEventListener('click', () => window.CFTheme && window.CFTheme.toggle());
 
-window.CFVersion($('version-text'));
+try { window.CFVersion && window.CFVersion($('version-text')); } catch (e) { /* oude theme.js */ }

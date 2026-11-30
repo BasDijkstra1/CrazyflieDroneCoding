@@ -388,3 +388,9 @@ Meldt hij dat cflib niet kan armen: `python -m pip install -U cflib`.
 - "Positie terug naar startpunt" staat boven "Motoren uit". Zet de drone op de startplek en klik; werkt alleen op de grond. Doe dit ook nadat je de drone hebt opgepakt.
 - Opstijgen: eerst armen, dan 1 seconde wachten, dan pas stijgen.
 - Obstakels: binnen 0,35 m boven de ingestelde afstand remt de drone al af. Zit hij binnen de afstand (standaard 0,30 m), dan stuurt hij zelf rustig terug.
+
+## Wijzigingen in versie 0.6
+
+- Aparte knoppen Armen en Ontarmen in het vliegpaneel. Armen laat de drone niet opstijgen; daarna klik je op Opstijgen.
+- "Positie terug naar startpunt" wacht nu eerst tot de IMU stilstaat, zet de Kalman-schatter aan (IMU, Flow deck en hoogtemeter samen), reset en wacht tot de schatting rustig is. Zet de drone daarvoor stil op de startplek.
+- Instellingen en Admin vallen niet meer weg als de browser een oudere `theme.js` heeft. De Admin-pagina toont een foutmelding onderin in plaats van een wit scherm.

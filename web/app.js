@@ -326,6 +326,8 @@ function renderSelected() {
   $('btn-proptest').disabled = !(t.status === 'connected' && t.mode === 'idle');
   $('btn-motor').disabled = !(t.status === 'connected' && t.mode === 'idle');
   $('btn-reset').disabled = !(t.status === 'connected' && t.mode === 'idle');
+  $('btn-arm').disabled = $('btn-disarm').disabled = !(t.status === 'connected' && t.mode === 'idle');
+  $('btn-arm').textContent = /gearmd/.test(t.firmware || '') ? 'Gearmd ✓' : 'Armen';
   $('led-toggle').setAttribute('aria-checked', String(!!t.led));
 
   // Afstanden. De rand van de border telt als een muur: is die dichterbij dan wat de sensor ziet, dan is hij blauw.
@@ -548,6 +550,8 @@ document.addEventListener('click', e => {
 });
 $('btn-check').addEventListener('click', () => send({ type: 'preflight', drone: selected }));
 $('btn-proptest').addEventListener('click', () => send({ type: 'prop_test', drone: selected }));
+$('btn-arm').addEventListener('click', () => send({ type: 'arm', drone: selected }));
+$('btn-disarm').addEventListener('click', () => send({ type: 'disarm', drone: selected }));
 $('btn-reset').addEventListener('click', () => send({ type: 'reset_estimator', drone: selected }));
 $('led-toggle').addEventListener('click', () =>
   send({ type: 'led', drone: selected, on: !state?.drones[selected]?.led }));
