@@ -1,13 +1,13 @@
-// Admin-pagina: inloggen, instellingen, radio-adressen, wachtwoord wijzigen.
+// Admin-pagina: inloggen, instellingen, radio-adressen, assistent testen, wachtwoord wijzigen.
 
 const $ = id => document.getElementById(id);
 const post = (url, data) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(data || {}) }).then(r => r.json().catch(() => ({ ok: false, error: 'Geen geldig antwoord van de server' })));
 
-const TEXT = ['manual_url', 'bind_host', 'scripts_dir'];
-const NUM = ['port', 'script_max_seconds', 'limit_max_height', 'limit_max_speed',
-  'limit_border_range', 'limit_obstacle_min', 'limit_battery_min', 'limit_battery_takeoff_min'];
-const SWITCH = ['mapping_enabled', 'second_drone', 'auto_open_browser', 'fullscreen', 'clean_start'];
+const TEXT = ['manual_url', 'ollama_host', 'ollama_model', 'ollama_system_prompt', 'bind_host', 'scripts_dir'];
+const NUM = ['ollama_port', 'ollama_timeout', 'port', 'script_max_seconds'];
+const SWITCH = ['assistant_enabled', 'auto_open_browser', 'fullscreen', 'clean_start', 'assistant_use_knowledge'];
+let defaultPrompt = '';
 
 function show(el, kind, text) {
   el.textContent = text;
@@ -69,6 +69,7 @@ async function load() {
   const r = await fetch('/api/admin/settings');
   if (r.status === 401) return init();
   const data = await r.json();
+  defaultPrompt = data.defaults_prompt;
   const s = data.settings;
   [...TEXT, ...NUM].forEach(k => { $(k).value = s[k]; });
   SWITCH.forEach(k => setSwitch(k, !!s[k]));
@@ -86,6 +87,18 @@ $('save').addEventListener('click', async () => {
   const r = await post('/api/admin/settings', data);
   show($('save-msg'), r.ok ? 'ok' : 'err', r.ok ? 'Opgeslagen. Poort en luisteradres werken na een herstart.' : (r.errors || [r.error]).join('\n'));
   if (r.ok) setTimeout(() => show($('save-msg'), 'ok', ''), 4000);
+});
+
+$('prompt-reset').addEventListener('click', () => { $('ollama_system_prompt').value = defaultPrompt; });
+
+$('assistant-test').addEventListener('click', async () => {
+  const out = $('test-result');
+  out.className = 'small'; out.textContent = 'Testen…';
+  const r = await post('/api/admin/assistant-test', {
+    ollama_host: $('ollama_host').value.trim(), ollama_port: $('ollama_port').value, ollama_model: $('ollama_model').value.trim(),
+  });
+  out.className = 'small ' + (r.ok ? 'ok' : 'err');
+  out.textContent = r.message || r.error;
 });
 
 // ---------- drones
@@ -147,7 +160,3 @@ $('shutdown').addEventListener('click', async () => {
 });
 
 init();
-
-$('theme-toggle').addEventListener('click', () => window.CFTheme.toggle());
-
-window.CFVersion($('version-text'));

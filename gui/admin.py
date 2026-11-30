@@ -1,6 +1,6 @@
 """
 Admin: wachtwoord (alleen als hash opgeslagen), inlog-sessies en de systeeminstellingen
-die niet bij de drones zelf horen (handleiding-URL, poort, scriptmap).
+die niet bij de drones zelf horen (handleiding-URL, Ollama, poort, scriptmap).
 
 Opgeslagen in admin.json naast de app (alleen leesbaar voor de eigenaar).
 De drone-instellingen (radio-adres e.d.) blijven in settings.json staan.
@@ -32,10 +32,22 @@ MIN_PASSWORD = 8
 LOCK_AFTER = 5            # fout wachtwoord zo vaak achter elkaar...
 LOCK_SECONDS = 60         # ...dan zo lang geen nieuwe pogingen
 
+DEFAULT_PROMPT = (
+    "Je bent een behulpzame assistent die alleen vragen beantwoordt over de Crazyflie-drone "
+    "en dit control panel: verbinden, Crazyradio, sensoren, decks, vliegen, veiligheid, "
+    "de kaart en het schrijven van Python-scripts met cflib. "
+    "Gaat een vraag ergens anders over, zeg dan vriendelijk dat je alleen over de drone kunt helpen. "
+    "Antwoord in het Nederlands, kort en duidelijk. Verzin niets: weet je het niet, zeg dat dan."
+)
+
 DEFAULTS = {
     "manual_url": "https://www.bitcraze.io/documentation/tutorials/",
-    "mapping_enabled": False,
-    "second_drone": False,
+    "assistant_enabled": True,
+    "ollama_host": "127.0.0.1",
+    "ollama_port": 11434,
+    "ollama_model": "llama3.2:3b",
+    "ollama_system_prompt": DEFAULT_PROMPT,
+    "ollama_timeout": 120,
     "bind_host": "127.0.0.1",
     "port": 8080,
     "scripts_dir": "scripts",
@@ -43,29 +55,17 @@ DEFAULTS = {
     "auto_open_browser": True,
     "fullscreen": True,
     "clean_start": True,
-    # Plafonds voor wat studenten zelf mogen instellen (nooit voorbij de vaste grens in config.LIMITS)
-    "limit_max_height": 1.0,
-    "limit_max_speed": 0.5,
-    "limit_border_range": 3.0,
-    "limit_battery_min": 3.4,
-    "limit_battery_takeoff_min": 3.7,
-    "limit_obstacle_min": 0.3,
-}
-
-# admin-sleutel -> sleutel in config.LIMITS
-LIMIT_KEYS = {
-    "limit_max_height": "MAX_HEIGHT",
-    "limit_max_speed": "MAX_SPEED",
-    "limit_border_range": "BORDER_RANGE",
-    "limit_battery_min": "BATTERY_MIN",
-    "limit_battery_takeoff_min": "BATTERY_TAKEOFF_MIN",
-    "limit_obstacle_min": "OBSTACLE_MIN",
+    "assistant_use_knowledge": True,
 }
 
 LABELS = {
     "manual_url": "Handleiding (webadres)",
-    "mapping_enabled": "Tabblad Mapping (kamer in kaart brengen)",
-    "second_drone": "Tweede drone gebruiken",
+    "assistant_enabled": "Assistent aan",
+    "ollama_host": "Ollama-host",
+    "ollama_port": "Ollama-poort",
+    "ollama_model": "Modelnaam",
+    "ollama_system_prompt": "System prompt (houdt de assistent bij de drone)",
+    "ollama_timeout": "Time-out (s)",
     "bind_host": "Luister op adres (herstart nodig)",
     "port": "Poort (herstart nodig)",
     "scripts_dir": "Map met scripts",
@@ -73,12 +73,7 @@ LABELS = {
     "auto_open_browser": "Browser automatisch openen",
     "fullscreen": "Browser in volledig scherm openen",
     "clean_start": "Schoon starten na opstarten laptop",
-    "limit_max_height": "Plafond maximale hoogte (m)",
-    "limit_max_speed": "Plafond maximale snelheid (m/s)",
-    "limit_border_range": "Plafond bereik van de border (m)",
-    "limit_battery_min": "Laagste waarde voor 'automatisch landen onder' (V)",
-    "limit_battery_takeoff_min": "Laagste waarde voor 'opstijgen vanaf' (V)",
-    "limit_obstacle_min": "Kleinste afstand tot een obstakel (m)",
+    "assistant_use_knowledge": "Kennisbank over de drone meegeven aan de assistent",
 }
 
 _lock = threading.Lock()
@@ -86,7 +81,6 @@ _sessions = {}            # token -> verloopt op
 _fails = {"count": 0, "until": 0.0}
 _data = {}
 _managed = False
-limit_notes = []          # wat er door nieuwe plafonds is teruggezet (voor het logboek)
 
 
 # ------------------------------------------------------------ wachtwoord
@@ -146,14 +140,7 @@ def load():
     _data["password_hash"] = preset["password_hash"] if _managed else raw.get("password_hash", "")
     if not _data["password_hash"] and USE_DEFAULT_PASSWORD:
         _data["password_hash"] = DEFAULT_PASSWORD_HASH
-    _push_limits()
     return _data
-
-
-def _push_limits():
-    """Geeft de plafonds door aan config, dat ze afdwingt bij het opslaan van instellingen."""
-    limit_notes[:] = config.set_limits({LIMIT_KEYS[k]: _data[k] for k in LIMIT_KEYS})
-    config.set_drone_max(2 if _data.get("second_drone") else 1)
 
 
 def managed():
@@ -181,12 +168,6 @@ def validate(new):
         value = new.get(key, _data[key])
         if isinstance(default, bool):
             value = bool(value)
-        elif isinstance(default, float):
-            try:
-                value = float(value)
-            except (TypeError, ValueError):
-                errors.append(f"{LABELS[key]}: vul een getal in")
-                continue
         elif isinstance(default, int):
             try:
                 value = int(value)
@@ -194,26 +175,24 @@ def validate(new):
                 errors.append(f"{LABELS[key]}: vul een getal in")
                 continue
         else:
-            value = str(value).strip()
+            value = str(value).strip() if key != "ollama_system_prompt" else str(value)
         s[key] = value
     if errors:
         return None, errors
     if not re.match(r"^https?://\S+$", s["manual_url"]):
         errors.append("Handleiding: de URL moet beginnen met http:// of https://")
-    if not 1 <= s["port"] <= 65535:
+    if not 1 <= s["port"] <= 65535 or not 1 <= s["ollama_port"] <= 65535:
         errors.append("Poort: kies een getal tussen 1 en 65535")
+    if not s["ollama_host"] or re.search(r"[\s/]", s["ollama_host"]):
+        errors.append("Ollama-host: vul alleen een naam of IP-adres in, bijvoorbeeld 127.0.0.1")
+    if not 1 <= s["ollama_timeout"] <= 600:
+        errors.append("Time-out: kies tussen 1 en 600 seconden")
     if s["script_max_seconds"] < 0:
         errors.append("Maximale scripttijd: 0 of hoger")
+    if s["assistant_enabled"] and not s["ollama_model"]:
+        errors.append("Assistent aan: vul eerst een modelnaam in")
     if not s["bind_host"]:
         errors.append("Luister op adres: vul bijvoorbeeld 127.0.0.1 in")
-    for akey, ckey in LIMIT_KEYS.items():
-        kind, _, hard, _, unit = config.LIMITS[ckey]
-        ok_range = s[akey] <= hard if kind == "max" else s[akey] >= hard
-        if not ok_range:
-            errors.append(f"{LABELS[akey]}: dit mag niet {'hoger dan' if kind == 'max' else 'lager dan'} "
-                          f"{hard:g} {unit} zijn (vaste grens)")
-    if s["limit_battery_takeoff_min"] <= s["limit_battery_min"]:
-        errors.append("Opstijgen-vanaf moet hoger zijn dan landen-onder")
     if not re.match(r"^[\w.\-/]+$", s["scripts_dir"]) or ".." in s["scripts_dir"]:
         errors.append("Map met scripts: gebruik een gewone mapnaam zonder '..'")
     return (s, errors) if errors else (s, [])
@@ -226,7 +205,6 @@ def save(new):
     with _lock:
         _data.update(s)
         _write()
-        _push_limits()
     return []
 
 

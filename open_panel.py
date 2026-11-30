@@ -46,7 +46,7 @@ def service_installed():
 def notify(text):
     print(text)
     try:
-        subprocess.run(["notify-send", "Control Panel", text], timeout=5)
+        subprocess.run(["notify-send", "Crazyflie Control", text], timeout=5)
     except Exception:
         pass
 

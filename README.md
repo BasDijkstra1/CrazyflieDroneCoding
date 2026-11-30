@@ -1,4 +1,4 @@
-# Control Panel
+# Crazyflie Control Panel
 
 Eén centraal paneel voor de Crazyflie, draaiend op Ubuntu. In de browser (op dezelfde
 computer) bedien je de drones, breng je een kamer in kaart, schrijf je Python-scripts en
@@ -43,7 +43,7 @@ zoals `"manual_url"`, gelden als standaardwaarde op elke laptop.
 
 Wat de installatie met `--service` regelt:
 - het paneel start bij het opstarten van de laptop, en de browser opent bij het inloggen;
-- een icoon **Control Panel** op het bureaublad en in het programmamenu start het paneel
+- een icoon **Crazyflie Control** op het bureaublad en in het programmamenu start het paneel
   (of opent het, als het al draait);
 - afsluiten kan alleen via **Admin → Paneel afsluiten** (de drones moeten dan op de grond staan).
   Gewone gebruikers mogen de service wel starten maar niet stoppen. Iemand met sudo-rechten
@@ -60,14 +60,17 @@ cd crazyflie_mapping
 ```
 Later updaten gaat met `./update.sh`: het haalt de nieuwste versie op, werkt de Python-pakketten
 bij en herstart het paneel (dat vraagt om sudo en mag niet tijdens een vlucht). Per laptop blijven
-`settings.json`, `admin.json`, `data/`, `cache/` en eigen scripts (alles in `scripts/`) lokaal en worden niet overschreven.
+`settings.json`, `admin.json`, `data/`, `cache/` en eigen scripts (alles in `scripts/` dat niet met een
+cijfer begint) lokaal en worden niet overschreven.
 
 `deploy/admin_preset.json` (het gedeelde wachtwoord als hash) staat in `.gitignore`. Zet de repository
 op GitHub op **privé** als je het bestand toch via git wilt verspreiden, en haal dan die regel weg.
 
-### Kennisbank
+### Kennisbank voor de dronehulp
 
-De map `knowledge/` bevat korte .md-bestanden over de drone en het paneel (per kopje `##`). Het paneel gebruikt ze nu niet zelf; ze zijn bedoeld voor de AI-assistent die later wordt toegevoegd.
+De map `knowledge/` bevat korte .md-bestanden over de drone en het paneel. Bij elke vraag zoekt het
+paneel de passende stukjes (per kopje `##`) en geeft ze mee aan het model. Voeg zelf bestanden toe
+om de assistent meer te leren. Uitzetten kan op de admin-pagina.
 
 Test of de Crazyradio gezien wordt: `lsusb | grep -i 1915` (moet een regel geven).
 
@@ -78,14 +81,15 @@ Test of de Crazyradio gezien wordt: `lsusb | grep -i 1915` (moet een regel geven
 | Besturing, kaart, sensoren, decks, motortest, missie | tab **Panel** |
 | Python-editor met console en noodstop | tab **Scripts** |
 | Handleiding op GitHub | knop **Handleiding** bovenin |
-| Systeeminstellingen, wachtwoord, radio-adressen | knop **Admin** (`/admin`) |
+| Systeeminstellingen, wachtwoord, radio-adressen, assistent | knop **Admin** (`/admin`) |
+| Dronehulp (chat met een lokale LLM via Ollama) | het dronetje rechtsonder |
 
 ### Scripts schrijven en uitvoeren
 
 Kies in de tab **Scripts** een bestand of maak er een met **Nieuw**. `Ctrl+S` slaat op,
 `Ctrl+Enter` voert uit. De uitvoer staat in de console, foutmeldingen in het rood.
 
-- Standaard scripts staan in `standaard_scripts/`, eigen scripts in `scripts/`. Er zijn drie standaard scripts (accu lezen, 5 seconden hoveren, en
+- Scripts staan in `scripts/`. Er staan drie voorbeelden in (accu lezen, 5 seconden hoveren, en
   een voorbeeld dat ook zonder drone werkt).
 - `import cf_script` geeft de radio-adressen uit de instellingen: `cf_script.uri("A")`.
 - Gebruik `cflib` zoals in de Bitcraze-voorbeelden (`SyncCrazyflie`, `MotionCommander`).
@@ -105,15 +109,21 @@ alleen als hash (scrypt) bewaard in `admin.json`. Na 5 foute pogingen is inlogge
 geblokkeerd. Je vergeet het wachtwoord? Stop het paneel, verwijder `admin.json` en kies een nieuw
 wachtwoord (de overige admin-instellingen zijn dan ook weer standaard).
 
-Instelbaar: handleiding-URL, radio-adres per drone (radio, kanaal, snelheid, adres), poort
+Instelbaar: handleiding-URL, radio-adres per drone (radio, kanaal, snelheid, adres), de
+assistent (aan/uit, Ollama-host en poort, modelnaam, system prompt, time-out, testknop), poort
 en luisteradres, scriptmap, maximale scripttijd en automatisch openen van de browser.
 
-### Handleiding, volledig scherm en meer
+### Handleiding, volledig scherm en Ollama
 
 - **Handleiding:** de knop opent een zijpaneel rechts (geen nieuw tabblad). Standaard staan daar de
   Bitcraze-tutorials. Het webadres pas je aan op de admin-pagina. Pagina's van bitcraze.io gaan via
   het paneel zelf, in een afgeschermd venster; andere sites worden direct getoond en kunnen
   weigeren om ingesloten te worden. De laptop heeft internet nodig.
+- **Waypoints:** in het tabblad Waypoints pas je de route aan met een menu: punten toevoegen, X en Y typen,
+  omhoog/omlaag schuiven, verwijderen, opslaan. Rechts zie je de route. Kies daarna bij Missie het patroon
+  **Eigen route**. De drone vliegt de punten achter elkaar en blijft op het laatste punt hangen tot de missietijd
+  om is. Punten zijn in meters vanaf de startplek (X vooruit, Y links). De oude kaarteditor staat nog achter
+  de knop onderaan. De route staat in `data/route.json` en wordt bij schoon starten gewist.
 - **Positie en gyroscoop:** de drone bepaalt zijn positie met de Kalman-schatter in de firmware. Die
   combineert de gyroscoop en versnellingsmeter met het Flow deck (beweging over de vloer) en de
   hoogtemeter. Alleen met de gyroscoop kan een positie niet: die geeft draaisnelheid, en na een paar
@@ -124,33 +134,18 @@ en luisteradres, scriptmap, maximale scripttijd en automatisch openen van de bro
 - **Volledig scherm:** het icoon, de browser bij het inloggen en `start_interface.py` openen het paneel
   in volledig scherm (Chrome/Chromium: F11 om te stoppen; Firefox kioskmodus: Alt+F4 sluit het
   venster). Uitzetten kan op de admin-pagina. De knop ⛶ rechtsboven schakelt volledig scherm.
+- **Ollama:** `install_ubuntu.sh` installeert Ollama en het model `llama3.2:3b` (ongeveer 2 GB, internet
+  nodig). Overslaan kan met `--no-ollama`. De assistent staat standaard aan.
+- **Kennis voor de dronehulp:** de bestanden in `knowledge/` (gewone tekst, per kopje `## `). Nu is dat onder
+  andere een samenvatting van de Bitcraze-tutorials (`05_bitcraze_tutorials.md`). Aanpassen kan door
+  de bestanden te bewerken en het paneel opnieuw te starten.
 
-### Versienummer
+### Dronehulp met Ollama
 
-Bovenin Instellingen en op de admin-pagina staat `versie 0.4 · ebbc70a`: het versienummer uit `version.py` en de korte git-code van de bestanden op die laptop. Na `./update.sh` en een herstart moet de code op elke laptop gelijk zijn aan die op jouw computer (`git log --oneline -1`). Staat er dat een nieuwere versie klaarstaat, dan is het paneel na de update nog niet herstart. Verhoog `VERSION` in `version.py` als je iets wijzigt dat de laptops moeten krijgen.
-
-### Standaard scripts, lichte weergave
-
-De standaard scripts staan in de map `standaard_scripts/` (naast `main.py`). Elk `.py`-bestand daar staat in het tabblad Scripts op elke laptop. Voeg er een toe of pas er een aan met een gewone editor, ververs de pagina om het te zien, en verspreid het met `git push` en `./update.sh`. Past een student een standaard script aan, dan wordt dat een eigen kopie in `scripts/` (wordt bij schoon starten gewist); met *Terugzetten* komt het standaard script terug.
-
-De knop ◐ rechtsboven wisselt tussen donker en licht. De keuze wordt per browser onthouden.
-
-### Grenzen, border en het tabblad Mapping
-
-Studenten stellen zelf grenzen in (Instellingen of de schuifjes in het Panel), maar nooit voorbij het plafond dat Admin instelt (admin-pagina, kaart *Grenzen voor studenten*). De server controleert dit, niet alleen de pagina.
-
-| Grens | Standaard | Plafond (Admin) | Vaste grens |
-|---|---|---|---|
-| Maximale hoogte | 0,8 m | 1,0 m | 1,2 m |
-| Bereik van de border (vierkant rond de startplek) | 2,0 m | 3,0 m | 10 m |
-| Maximale snelheid | 0,3 m/s | 0,5 m/s | 1,0 m/s |
-| Afstand tot een obstakel (handbesturing) | 0,3 m | ondergrens 0,3 m | 0,15 m |
-| Automatisch landen onder | 3,4 V | ondergrens 3,4 V | 3,0 V |
-| Opstijgen vanaf | 3,7 V | ondergrens 3,7 V | 3,3 V |
-
-De border is een vierkant rond de startplek. De drone remt af vlak bij de rand en kan op de rand alleen naar binnen. De rand is blauw op de live kaart en telt in de afstandsbalken en het 3D-beeld als een blauwe muur. Het geldt voor handbesturing en voor de automatische kamerpatronen (muur volgen, raster, stuiteren) blijven binnen de kamer die je bij Mapping instelt. Scripts vliegen er buiten om.
-
-Op de admin-pagina (kaart *Functies*) zet je twee dingen aan of uit. **Tabblad Mapping** (missie en live kaart, met de instellingen voor kamer en missie) staat standaard uit. **Tweede drone gebruiken** staat standaard uit: het paneel werkt dan met één drone (A). Aan: drone B komt erbij, met kaart, kiezen en missie voor twee drones. Drone B blijft in `settings.json` bewaard als hij uit staat.
+Zet de assistent aan op de admin-pagina en vul host, poort en modelnaam in. Met **Verbinding
+testen** zie je meteen of Ollama bereikbaar is en of het model geïnstalleerd is
+(`ollama pull <model>`). Staat de assistent uit of is Ollama niet bereikbaar, dan zegt het
+dronetje dat gewoon in de chat. De system prompt beperkt het onderwerp tot de drone.
 
 ### Veiligheid van het paneel
 
@@ -192,7 +187,7 @@ een verslag.
 5. **Klaarzetten.** Zet elke drone plat op zijn startplek met de neus in de x-richting
    (of de richting die je bij "Richting" invulde). Zet de drones aan.
 6. **Starten.** Druk op **Start**. De rest gaat vanzelf: verbinden, controle, opstijgen,
-   verkennen, landen, kaart en verslag. **Noodstop** (of de spatiebalk) zet alle motoren direct uit.
+   verkennen, landen, kaart en verslag. **Noodstop** (of de spatiebalk) laat alles landen.
 
 De resultaten staan in `data/<datum_tijd>/` en onder **Eerdere vluchten** in de interface.
 
@@ -226,7 +221,7 @@ Kaart en verslag opnieuw maken: `python build_map.py data/<map>`.
 
 ## Veiligheid
 
-- **Noodstop** bovenaan (spatiebalk) zet bij alle drones direct de motoren uit en stopt de missie. Rustig landen doe je met Landen.
+- **Noodstop** bovenaan (spatiebalk) stopt de missie en laat alle drones landen.
   **Motoren uit** per drone zet de motoren direct uit; de drone valt dan.
 - **Controle voor de start:** accu, decks, sensordata, recht op de grond, niets boven de drone,
   radiokwaliteit. Een drone die niet door de controle komt, stijgt niet op.
@@ -278,10 +273,9 @@ crazyflie_mapping/
 ├── deploy/              udev-regels voor de Crazyradio en het sjabloon van de systemd-service
 ├── settings.json        jouw instellingen (wordt gemaakt bij Opslaan)
 ├── admin.json           admin-instellingen en de wachtwoordhash (alleen leesbaar voor jou)
-├── standaard_scripts/   standaard scripts voor het tabblad Scripts (te bewerken, wordt gedeeld)
-├── scripts/             eigen scripts per laptop (niet gedeeld)
+├── scripts/             jouw Python-scripts uit de tab Scripts
 ├── cf_script.py         hulpje voor scripts (radio-adressen uit de instellingen)
-├── test_panel.py        tests van scripts, admin en paneel
+├── test_panel.py        tests van scripts, admin en dronehulp
 ├── config.py            standaardwaarden en controle van de instellingen
 ├── start_interface.py   interface starten
 ├── main.py              missie zonder interface
@@ -380,15 +374,3 @@ Meldt hij dat cflib niet kan armen: `python -m pip install -U cflib`.
   korte vliegtijd (30 s), en houd de noodstop onder je vinger.
 - Kantelt de neus in het 3D-model de verkeerde kant op, zet dan `PITCH_SIGN` bovenaan
   `web/drone3d.js` op -1.
-
-## Besturen: de basis (versie 0.4.2)
-
-1. **Zoeken en verbinden** (links) zoekt de drones en verbindt. De motortest doe je los met de knop Motortest.
-2. **Controle voor de start** laat zien of alles klaar is.
-3. **Armen** zet de motoren klaar; de drone stijgt nog niet op. **Ontarmen** zet ze weer vast.
-4. **Opstijgen** (T). Is de drone net gearmd, dan wacht hij 1 seconde. Niet gearmd? Dan armt hij eerst zelf.
-5. Bewegen met W A S D, draaien met Q E, hoger en lager met R F. **Landen** met L.
-6. **Noodstop** (spatiebalk) zet alle motoren direct uit.
-
-Na het armen zet de firmware het bit "kan gearmd worden" uit. Dat werd eerder als fout gezien, waardoor
-opstijgen werd geweigerd. Gearmd telt nu als klaar.

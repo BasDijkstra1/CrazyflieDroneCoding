@@ -8,7 +8,7 @@ import time
 import config
 from core.commander import HoverCommander
 from core.explorer import make_explorer
-from core.safety import Action, allowed_rect, border_rect, check, intersect, is_alive, remove_approach
+from core.safety import Action, allowed_rect, check, is_alive, remove_approach
 
 
 def _takeoff(cmd, height, stop_event):

@@ -3,7 +3,7 @@ Schoon starten na elke keer opstarten van de laptop.
 
 Is de laptop opnieuw opgestart (nieuw 'boot id' van Linux), dan wordt alles wat tijdens het gebruik is
 opgeslagen weggehaald: instellingen (settings.json), eerdere vluchten (data), cache en eigen scripts.
-Wat blijft: het programma zelf, de standaard scripts (map standaard_scripts), en de admin-instellingen
+Wat blijft: het programma zelf, de voorbeeldscripts (beginnen met een cijfer), en de admin-instellingen
 met het wachtwoord (admin.json en deploy/admin_preset.json).
 
 Een herstart van alleen het paneel (update, service herstarten) wist niets: het boot id is dan gelijk.
@@ -52,7 +52,8 @@ def wipe():
             _remove(item)
     scripts = os.path.join(config.ROOT, admin.get("scripts_dir"))
     for item in glob.glob(os.path.join(scripts, "*")):
-        _remove(item)
+        if not os.path.basename(item)[:1].isdigit():
+            _remove(item)
 
 
 def run():

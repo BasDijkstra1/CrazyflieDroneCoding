@@ -26,8 +26,6 @@ from core.drone_state import DroneState  # noqa: E402
 from core.errors import explain  # noqa: E402
 from core.explorer import PATTERNS, make_explorer  # noqa: E402
 from core.safety import Action, allowed_rect, check, remove_approach  # noqa: E402
-from gui import admin  # noqa: E402,F401  (leest admin.json; hieronder gelden alle drones)
-config.set_drone_max(8)
 
 RESULTS = []
 
@@ -180,7 +178,7 @@ def foutmeldingen_in_gewone_taal():
 @test
 def simulatie_elk_patroon_zonder_botsing():
     import simulate
-    for p in list(PATTERNS):   # route heeft eigen punten nodig
+    for p in [k for k in PATTERNS if k != "route"]:   # route heeft eigen punten nodig
         summary, min_dist, _ = simulate.run(None, p, quiet=True, duration=90)
         assert summary["coverage"] >= 0.85, (p, summary["coverage"])
         assert min_dist is None or min_dist >= config.DRONE_MIN_DIST, (p, min_dist)
@@ -209,7 +207,7 @@ def simulatie_met_drie_drones():
     s["drones"][1]["start"] = [0.5, 1.75]
     assert config.save(s) == []
     try:
-        for p in list(PATTERNS):
+        for p in [k for k in PATTERNS if k != "route"]:
             summary, min_dist, _ = simulate.run(None, p, quiet=True, duration=90)
             assert min_dist >= config.DRONE_MIN_DIST, (p, min_dist)
             assert summary["coverage"] >= 0.85, (p, summary["coverage"])
@@ -339,70 +337,6 @@ def opstijgen_armt_de_drone_eerst():
     assert a.t["z"] > 0.25, a.t["z"]
     a.land()
     time.sleep(3.0)
-    a.disconnect()
-
-
-@test
-def armen_apart_daarna_opstijgen():
-    from core.sensors import decode_supervisor, supervisor_problem
-    assert supervisor_problem(decode_supervisor(0b1010)) is None    # gearmd: kan-armen-bit uit is geen fout
-    assert supervisor_problem(decode_supervisor(0)) is not None
-    from gui.hub import Hub
-    hub = Hub(sim=True, echo=False)
-    a = hub.drones["A"]
-    assert a.connect()
-    time.sleep(1.0)
-    assert a.arm() is True
-    time.sleep(0.5)
-    assert a.scf.body.armed and a.mode == "idle" and a.t["z"] < 0.05   # armen laat hem niet opstijgen
-    ok, items = a.preflight(log=False)
-    assert ok, [i["text"] for i in items if not i["ok"]]           # gearmd is geen firmwarefout
-    assert a.disarm() is True and a.scf.body.armed is False
-    assert a.arm() is True
-    a.takeoff()
-    time.sleep(3.5)
-    assert a.t["z"] > 0.25, a.t["z"]
-    a.land()
-    time.sleep(3.0)
-    assert a.mode == "idle"
-    a.disconnect()
-
-
-@test
-def noodstop_zet_motoren_direct_uit():
-    from gui.hub import Hub
-    hub = Hub(sim=True, echo=False)
-    a = hub.drones["A"]
-    assert a.connect()
-    time.sleep(1.0)
-    a.takeoff()
-    time.sleep(3.0)
-    assert a.t["z"] > 0.25, a.t["z"]
-    t0 = time.time()
-    hub.emergency()
-    assert time.time() - t0 < 0.2                        # de noodstop zelf wacht nergens op
-    time.sleep(0.5)
-    assert a.scf.body.armed is False                     # ontarmd: firmware voert niets meer uit
-    assert all(m == 0 for m in a.scf.body._motor_values()), a.scf.body._motor_values()
-    time.sleep(2.5)
-    assert a.mode == "idle"
-    a.disconnect()
-
-
-@test
-def noodstop_tijdens_voorbereiden_stijgt_niet_alsnog_op():
-    import threading
-    from gui.hub import Hub
-    hub = Hub(sim=True, echo=False)
-    a = hub.drones["A"]
-    assert a.connect()
-    time.sleep(1.0)
-    threading.Thread(target=a.takeoff, daemon=True).start()
-    time.sleep(0.3)                     # nog bezig met controle en stilstaan
-    assert a._preparing
-    hub.emergency()
-    time.sleep(4.0)
-    assert a.mode == "idle" and a.t["z"] < 0.05, (a.mode, a.t["z"])
     a.disconnect()
 
 

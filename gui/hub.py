@@ -9,13 +9,12 @@ import threading
 import time
 
 import config
-from gui import admin
 from core import decks as deck_info
 from core.errors import explain
 from drivers import scan as driver_scan
 from drivers.crazyflie import address_of, same_drone
 from core.data_logger import list_sessions, load_info, load_session
-from gui.drone_link import MAX_CLIMB, MAX_YAW_RATE, DroneLink
+from gui.drone_link import MAX_CLIMB, MAX_SPEED, MAX_YAW_RATE, DroneLink
 from gui.mission import Mission
 
 AUTO_DECK_TESTS = {"buzzer", "ring", "usd", "marker"}
@@ -72,11 +71,7 @@ class Hub:
             "room": config.ROOM,
             "margin": config.ROOM_MARGIN,
             "map": {"min": config.MAP_MIN, "max": config.MAP_MAX},
-            "limits": {"speed": config.MAX_SPEED, "yaw": MAX_YAW_RATE, "climb": MAX_CLIMB,
-                       "height": config.MAX_HEIGHT, "obstacle": config.OBSTACLE_MIN},
-            "border": {"range": config.BORDER_RANGE, "max": config.limits_info()["BORDER_RANGE"]["limit"],
-                     "height_max": config.limits_info()["MAX_HEIGHT"]["limit"]},
-            "mapping": bool(admin.get("mapping_enabled")),
+            "limits": {"speed": MAX_SPEED, "yaw": MAX_YAW_RATE, "climb": MAX_CLIMB},
             "flight_time": config.FLIGHT_TIME,
             "pattern": config.PATTERN,
             "patterns": config.PATTERNS,
@@ -106,12 +101,14 @@ class Hub:
             d.land()
 
     def emergency(self):
-        """Noodstop: bij alle drones die verbonden zijn direct de motoren uit, daarna de missie stoppen."""
-        for d in self.drones.values():
-            if d.guard is not None and d.scf is not None:
-                d.kill()
-        self.log("NOODSTOP: alle motoren uit", "error")
+        """Noodstop: missie stoppen en alle drones laten landen."""
+        self.log("NOODSTOP: alle drones landen", "error")
         self.mission.stop()
+        for d in self.drones.values():
+            if d.mode == "manual":
+                d.land()
+            elif d.mode == "test" and d.guard is not None:
+                d.guard.killed = True   # motortest direct stoppen
 
     # ------------------------------------------------------------ zoeken en testen
 
@@ -128,17 +125,9 @@ class Hub:
         thorough=True zoekt ook op alle adressen E7E7E7E7E0 t/m EF (duurt langer).
         """
         if self.scan_state["busy"]:
-            # Er loopt al een zoekactie (bijvoorbeeld die bij het opstarten): wacht op de uitkomst.
-            end = time.time() + 30
-            while self.scan_state["busy"] and time.time() < end:
-                time.sleep(0.2)
             return self.scan_state["found"]
         if self.mission.active or self.mission.busy:
             self.log("Zoeken kan niet tijdens een missie", "warn")
-            return self.scan_state["found"]
-        if any(d.mode != "idle" for d in self.drones.values()):
-            # Zoeken gebruikt dezelfde Crazyradio en zou de stuurcommando's ophouden.
-            self.log("Zoeken kan niet terwijl een drone vliegt of test", "warn")
             return self.scan_state["found"]
         self.scan_state = dict(self.scan_state, busy=True)
         self.log("Grondig zoeken naar drones… (dit duurt even)" if thorough else "Zoeken naar drones…")
@@ -174,10 +163,7 @@ class Hub:
     def add_found(self, uri):
         """Een gevonden drone toevoegen aan de instellingen, met een vrije naam en startplek."""
         s = config.current_settings()
-        if len(s["drones"]) >= config.drone_max():
-            self.log("Een tweede drone gebruiken staat uit. Een beheerder zet dat aan op de admin-pagina.", "warn")
-            return None
-        used = {d["name"] for d in config.all_drones()}
+        used = {d["name"] for d in s["drones"]}
         name = next(c for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if c not in used)
         # Startplek: de plek langs y die het verst van de andere startplekken ligt.
         ys = [d["start"][1] for d in s["drones"]]
@@ -269,40 +255,6 @@ class Hub:
         for n in [n for n in self.drones if n not in config.DRONES]:
             del self.drones[n]
         self.log("Instellingen opgeslagen", "ok")
-        return []
-
-    def check_drone_max(self, n):
-        """Mag het aantal drones naar n? Een drone die wegvalt moet eerst zijn losgekoppeld."""
-        keep = {d["name"] for d in config.all_drones()[:n]}
-        busy = [x for x, d in self.drones.items() if x not in keep and d.status not in ("offline", "error")]
-        if busy:
-            return f"Verbreek eerst drone {', '.join(busy)} voordat je het aantal drones verlaagt"
-        return None
-
-    def sync_drones(self):
-        """Na een wijziging van het aantal drones: de drones in de hub gelijk trekken met config."""
-        for n, cfg in config.DRONES.items():
-            if n in self.drones:
-                self.drones[n].cfg = cfg
-            else:
-                self.drones[n] = DroneLink(n, cfg, self)
-        for n in [n for n in self.drones if n not in config.DRONES]:
-            del self.drones[n]
-
-    def set_limit(self, key, value):
-        """
-        Snelle schuifjes in het paneel: maximale hoogte, bereik van de border of maximale snelheid.
-        Mag ook tijdens het vliegen (het plafond van Admin begrenst het toch). Geeft een lijst met fouten.
-        """
-        errors = config.set_value(key, value)
-        if errors:
-            for e in errors:
-                self.log(e, "warn")
-            return errors
-        if not self.mission.active:
-            for n, cfg in config.DRONES.items():
-                if n in self.drones:
-                    self.drones[n].cfg = cfg
         return []
 
     # ------------------------------------------------------------ eerdere vluchten

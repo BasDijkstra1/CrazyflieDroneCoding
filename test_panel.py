@@ -1,6 +1,6 @@
 """
 Test van de nieuwe onderdelen van het control panel (zonder drones, met nepdrones):
-scripts, noodstop, admin met wachtwoord, handleiding-URL.
+scripts, noodstop, admin met wachtwoord, handleiding-URL en de dronehulp (met een nep-Ollama).
 
     python test_panel.py
 """
@@ -18,7 +18,7 @@ import aiohttp
 from aiohttp import web
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-PORT = 8097
+PORT, OLLAMA_PORT = 8097, 11437
 BASE = f"http://localhost:{PORT}"
 RESULTS = []
 
@@ -28,16 +28,36 @@ def check(name, cond, extra=""):
     print(f"  {'OK  ' if cond else 'FOUT'}  {name}" + (f"  ({extra})" if extra and not cond else ""))
 
 
+async def fake_ollama():
+    async def tags(_):
+        return web.json_response({"models": [{"name": "dronehulp:latest"}]})
+
+    async def chat(request):
+        data = await request.json()
+        if data["model"] != "dronehulp":
+            return web.json_response({"error": "model not found"}, status=404)
+        sysmsg = data["messages"][0]["content"] if data["messages"][0]["role"] == "system" else ""
+        has_system = "drone" in sysmsg
+        know = "Elke Crazyradio" in sysmsg
+        return web.json_response({"message": {"role": "assistant",
+                                              "content": f"antwoord(system={has_system}, kennis={know}): {data['messages'][-1]['content']}"}})
+
+    app = web.Application()
+    app.router.add_get("/api/tags", tags)
+    app.router.add_post("/api/chat", chat)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    await web.TCPSite(runner, "127.0.0.1", OLLAMA_PORT).start()
+    return runner
+
+
 async def main():
     tmp = tempfile.mkdtemp(prefix="cf_panel_")
     env = dict(os.environ, CF_NO_DEFAULT_PASSWORD="1", CF_DATA_DIR=os.path.join(tmp, "data"), CF_ADMIN_FILE=os.path.join(tmp, "admin.json"),
                CF_SETTINGS_FILE=os.path.join(tmp, "settings.json"))     # jouw eigen instellingen blijven ongemoeid
-    std = os.path.join(tmp, "standaard")
-    os.makedirs(std)
-    open(os.path.join(std, "00_basis.py"), "w").write("print('standaard')\n")
-    env["CF_STANDARD_DIR"] = std
     proc = subprocess.Popen([sys.executable, "start_interface.py", "--sim", "--no-browser", "--port", str(PORT)],
                             cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    ollama = await fake_ollama()
     try:
         async with aiohttp.ClientSession() as http:
             for _ in range(50):
@@ -66,7 +86,7 @@ async def main():
             stored = open(env["CF_ADMIN_FILE"]).read()
             check("wachtwoord alleen als hash opgeslagen", "scrypt$" in stored and "testwachtwoord" not in stored)
             s, d = await j("GET", "/api/admin/settings")
-            check("admin-instellingen na inloggen", s == 200 and "manual_url" in d["settings"])
+            check("admin-instellingen na inloggen", s == 200 and "ollama_host" in d["settings"])
             s, d = await j("POST", "/api/admin/settings", {"manual_url": "https://github.com/bas/handleiding"})
             s, d = await j("GET", "/api/public")
             check("handleiding-URL aanpasbaar", d["manual_url"] == "https://github.com/bas/handleiding")
@@ -82,66 +102,48 @@ async def main():
             s, d = await j("POST", "/api/admin/password", {"old": "testwachtwoord", "new": "nieuwwachtwoord"})
             check("wachtwoord wijzigen", d["ok"])
 
-            print("Grenzen, border en Mapping")
+            print("Eigen route (waypoints)")
+            s_, d = await j("GET", "/api/route")
+            check("nog geen route", s_ == 200 and d["points"] == [])
+            s_, d = await j("POST", "/api/route", {"points": [{"x": 1, "y": 0}, {"x": 1.5, "y": -0.5}]})
+            check("route opslaan", d["ok"] and len(d["points"]) == 2)
+            s_, d = await j("GET", "/api/route")
+            check("route teruglezen", d["points"][1] == {"x": 1.5, "y": -0.5})
+            s_, d = await j("POST", "/api/route", {"points": [{"x": 99, "y": 0}]})
+            check("punt te ver weg geweigerd", not d["ok"])
+            s_, d = await j("POST", "/api/route", {"points": [{"x": "abc", "y": 0}]})
+            check("tekst als coordinaat geweigerd", not d["ok"])
             s_, d = await j("GET", "/api/settings")
-            lim = d["limits"]["MAX_HEIGHT"]
-            check("instellingen bevatten de grenzen met plafond", lim["limit"] == 1.0 and lim["hard"] == 1.2, lim)
-            check("Mapping staat standaard uit", d["mapping"] is False and "MAPPING_ENABLED" not in d["settings"])
-            check("standaard één drone", [x["name"] for x in d["settings"]["drones"]] == ["A"], d["settings"]["drones"])
-            new = d["settings"]
-            new["MAX_HEIGHT"] = 1.1
-            s_, d = await j("POST", "/api/settings", new)
-            check("hoogte boven het plafond geweigerd", not d["ok"] and any("hoogstens" in e for e in d["errors"]), d)
-            s_, d = await j("POST", "/api/admin/settings", {"limit_max_height": 1.2})
-            check("Admin zet het plafond op 1.2", d["ok"], d)
-            s_, d = await j("POST", "/api/settings", new)
-            check("met het hogere plafond mag 1.1", d["ok"], d)
-            s_, d = await j("POST", "/api/admin/settings", {"limit_max_height": 1.5})
-            check("Admin kan niet boven de vaste grens van 1.2 m", not d["ok"], d)
-            s_, d = await j("POST", "/api/admin/settings", {"limit_max_height": 1.0})
-            s_, d = await j("GET", "/api/settings")
-            check("lager plafond zet de hoogte van de student mee omlaag", d["settings"]["MAX_HEIGHT"] == 1.0, d["settings"]["MAX_HEIGHT"])
-            s_, d = await j("POST", "/api/admin/settings", {"mapping_enabled": True})
-            check("Admin zet Mapping aan", d["ok"], d)
-            s_, d = await j("GET", "/api/settings")
-            check("Mapping staat aan voor de pagina", d["mapping"] is True)
-            s_, d = await j("POST", "/api/admin/settings", {"second_drone": True})
-            check("Admin zet de tweede drone aan", d["ok"], d)
-            s_, d = await j("GET", "/api/settings")
-            check("tweede drone staat nu in de lijst", [x["name"] for x in d["settings"]["drones"]] == ["A", "B"], d["settings"]["drones"])
-            s_, d = await j("POST", "/api/admin/settings", {"second_drone": False})
-            s_, d = await j("GET", "/api/settings")
-            check("tweede drone weer uit: alleen A, B blijft bewaard", [x["name"] for x in d["settings"]["drones"]] == ["A"])
-            s_, d = await j("POST", "/api/settings", d["settings"])
-            check("opslaan met één drone werkt", d["ok"], d)
-            await j("POST", "/api/admin/settings", {"second_drone": True})
-            s_, d = await j("GET", "/api/settings")
-            check("B komt terug met zijn eigen instellingen", [x["name"] for x in d["settings"]["drones"]] == ["A", "B"])
-            await j("POST", "/api/admin/settings", {"second_drone": False})
+            check("patroon Eigen route staat in de lijst", s_ == 200 and "route" in json.dumps(d))
 
-            s_, d = await j("GET", "/api/version")
-            check("versienummer bekend", s_ == 200 and d["version"] and "restart_needed" in d, d)
-
-            print("Standaard scripts")
-            s, d = await j("GET", "/api/scripts")
-            item = [x for x in d["scripts"] if x["name"] == "00_basis.py"]
-            check("standaard script staat in de lijst", item and item[0]["standard"] and not item[0]["modified"], d)
-            s, d = await j("DELETE", "/api/scripts/00_basis.py")
-            check("standaard script kan niet verwijderd worden", not d["ok"])
-            s, d = await j("PUT", "/api/scripts/00_basis.py", {"code": "print('anders')\n"})
-            s, d = await j("GET", "/api/scripts")
-            item = [x for x in d["scripts"] if x["name"] == "00_basis.py"][0]
-            check("aangepast standaard script wordt een eigen kopie", item["modified"] and item["standard"])
-            s, d = await j("GET", "/api/scripts/00_basis.py")
-            check("aanpassing wordt teruggelezen", "anders" in d["code"])
-            s, d = await j("PUT", "/api/scripts/00_basis.py", {"code": "print('standaard')\n"})
-            s, d = await j("GET", "/api/scripts")
-            item = [x for x in d["scripts"] if x["name"] == "00_basis.py"][0]
-            check("weer gelijk aan het standaard script: geen kopie", not item["modified"])
-            await j("PUT", "/api/scripts/00_basis.py", {"code": "print('anders')\n"})
-            s, d = await j("DELETE", "/api/scripts/00_basis.py")
-            s, d = await j("GET", "/api/scripts/00_basis.py")
-            check("terugzetten geeft het standaard script terug", d["code"] == "print('standaard')\n")
+            print("Dronehulp")
+            await j("POST", "/api/admin/settings", {"assistant_enabled": False})
+            s, d = await j("POST", "/api/assistant/chat", {"messages": [{"role": "user", "content": "hoi"}]})
+            check("uit: nette melding, geen fout", s == 200 and d["notice"] == "off" and "uit" in d["message"])
+            s, d = await j("POST", "/api/admin/settings", {
+                "assistant_enabled": True, "ollama_port": OLLAMA_PORT, "ollama_model": "bestaat_niet"})
+            s, d = await j("POST", "/api/admin/assistant-test", {"ollama_port": OLLAMA_PORT, "ollama_model": "bestaat_niet"})
+            check("test: model ontbreekt wordt gemeld", not d["ok"] and "bestaat_niet" in d["message"])
+            s, d = await j("POST", "/api/admin/assistant-test", {"ollama_port": OLLAMA_PORT, "ollama_model": "dronehulp"})
+            check("test: verbinding goed", d["ok"], d)
+            s, d = await j("POST", "/api/admin/assistant-test", {"ollama_port": 1, "ollama_model": "dronehulp"})
+            check("test: niet bereikbaar wordt gemeld", not d["ok"] and "niet bereikbaar" in d["message"])
+            s, d = await j("POST", "/api/assistant/chat", {"messages": [{"role": "user", "content": "hoi"}]})
+            check("aan, model onbekend bij Ollama: nette melding", s == 200 and d["notice"] == "model_missing")
+            await j("POST", "/api/admin/settings", {"ollama_model": "dronehulp"})
+            s, d = await j("POST", "/api/assistant/chat", {"messages": [{"role": "user", "content": "hoi"}]})
+            check("aan en bereikbaar: antwoord met system prompt", d["ok"] and "system=True" in d["reply"] and "hoi" in d["reply"], d)
+            s, d = await j("POST", "/api/assistant/chat", {"messages": [{"role": "user", "content": "Hoe werken meerdere Crazyradio sticks?"}]})
+            check("kennisbank: passende kennis wordt meegegeven", "kennis=True" in d["reply"], d)
+            s, d = await j("POST", "/api/assistant/chat", {"messages": [{"role": "user", "content": "hoi"}]})
+            check("kennisbank: niets passends, dan geen kennis", "kennis=False" in d["reply"], d)
+            await j("POST", "/api/admin/settings", {"assistant_use_knowledge": False})
+            s, d = await j("POST", "/api/assistant/chat", {"messages": [{"role": "user", "content": "Hoe werken meerdere Crazyradio sticks?"}]})
+            check("kennisbank uit: geen kennis meegegeven", "kennis=False" in d["reply"], d)
+            await j("POST", "/api/admin/settings", {"assistant_use_knowledge": True})
+            await j("POST", "/api/admin/settings", {"ollama_port": 1})
+            s, d = await j("POST", "/api/assistant/chat", {"messages": [{"role": "user", "content": "hoi"}]})
+            check("aan, Ollama onbereikbaar: nette melding", s == 200 and d["notice"] == "unreachable")
 
             print("Scripts")
             msgs = []
@@ -175,7 +177,7 @@ async def main():
             ok = await collect(lambda m: m["kind"] == "exit")
             outs = [m["text"] for m in msgs if m["kind"] == "out"]
             errs = " ".join(m["text"] for m in msgs if m["kind"] == "err")
-            check("output in de console", ok and any(t.startswith("hallo 1") for t in outs), outs)
+            check("output in de console", ok and any(t.startswith("hallo 2") for t in outs), outs)
             check("foutmelding apart in de console", "ValueError: bewust" in errs, errs)
 
             msgs.clear()
@@ -213,6 +215,7 @@ async def main():
             proc.wait(5)
         except subprocess.TimeoutExpired:
             proc.kill()
+        await ollama.cleanup()
         shutil.rmtree(tmp, ignore_errors=True)
     await shared_password_and_shutdown()
     print(f"\n{sum(RESULTS)} van {len(RESULTS)} tests gelukt")
@@ -271,7 +274,7 @@ async def shared_password_and_shutdown():
             s_, d = await j("POST", "/api/admin/login", {"password": "nieuw-wachtwoord1"})
             check("nieuw wachtwoord werkt", d["ok"])
             check("nieuwe hash staat in het preset-bestand", json.load(open(env["CF_ADMIN_PRESET"]))["manual_url"].endswith("standaard-handleiding"))
-            s_, d = await j("POST", "/api/admin/settings", {"scripts_dir": "mijnscripts"})
+            s_, d = await j("POST", "/api/admin/settings", {"ollama_model": "xyz"})
             check("andere instellingen zijn wel lokaal te wijzigen", d["ok"])
             saved = json.load(open(env["CF_ADMIN_FILE"]))
             check("lokaal bestand bevat geen wachtwoordhash", "password_hash" not in saved)
@@ -343,7 +346,7 @@ def clean_start_checks():
         check("nieuwe boot: gegevens gewist", cleanstart.run() is True)
         check("instellingen, vluchten, cache en eigen script weg",
               not any(os.path.exists(f) for f in files[:4]))
-        check("ook een script met een cijfer ervoor is een eigen script en gaat weg", not os.path.exists(files[4]))
+        check("voorbeeldscript blijft", os.path.exists(files[4]))
         check("browser krijgt nieuw boot-id", cleanstart.token() == "boot-2")
     finally:
         (config.ROOT, config.SETTINGS_FILE, config.DATA_DIR, config.CACHE_DIR, cleanstart.STAMP,

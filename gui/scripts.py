@@ -39,36 +39,10 @@ def scripts_dir():
     return path
 
 
-def standard_dir():
-    """Map met de standaard scripts (in de repository, door jou te bewerken)."""
-    return os.environ.get("CF_STANDARD_DIR") or os.path.join(config.ROOT, "standaard_scripts")
-
-
-def _check(name):
+def _path(name):
     if not NAME_RE.match(name or ""):
         raise ScriptError("Ongeldige naam. Gebruik letters, cijfers, - en _, en eindig op .py")
-
-
-def _std_path(name):
-    _check(name)
-    return os.path.join(standard_dir(), name)
-
-
-def _path(name):
-    """Het eigen bestand van de student (een aangepaste kopie of een eigen script)."""
-    _check(name)
     return os.path.join(scripts_dir(), name)
-
-
-def _run_path(name):
-    """Waar een script echt staat: eigen kopie als die er is, anders het standaard script."""
-    p = _path(name)
-    return p if os.path.exists(p) else _std_path(name)
-
-
-def _read_file(p):
-    with open(p, encoding="utf-8") as f:
-        return f.read()
 
 
 class ScriptRunner:
@@ -85,53 +59,36 @@ class ScriptRunner:
     # ---- bestanden
 
     def list(self):
-        items = {}
-        if os.path.isdir(standard_dir()):
-            for f in os.listdir(standard_dir()):
-                if NAME_RE.match(f):
-                    st = os.stat(os.path.join(standard_dir(), f))
-                    items[f] = {"name": f, "size": st.st_size, "mtime": st.st_mtime, "standard": True, "modified": False}
-        for f in os.listdir(scripts_dir()):
+        out = []
+        for f in sorted(os.listdir(scripts_dir())):
             if NAME_RE.match(f):
                 st = os.stat(os.path.join(scripts_dir(), f))
-                std = items.get(f)
-                items[f] = {"name": f, "size": st.st_size, "mtime": st.st_mtime,
-                            "standard": bool(std), "modified": bool(std)}
-        return [items[k] for k in sorted(items)]
+                out.append({"name": f, "size": st.st_size, "mtime": st.st_mtime})
+        return out
 
     def read(self, name):
-        p = _run_path(name)
+        p = _path(name)
         if not os.path.exists(p):
             raise ScriptError("Dit script bestaat niet")
-        return _read_file(p)
+        with open(p, encoding="utf-8") as f:
+            return f.read()
 
     def save(self, name, code):
         if not isinstance(code, str) or len(code) > MAX_CODE:
             raise ScriptError("Het script is te groot")
         p = _path(name)
-        std = _std_path(name)
-        if os.path.exists(std) and _read_file(std) == code:
-            # Gelijk aan het standaard script: geen eigen kopie nodig
-            if os.path.exists(p):
-                os.remove(p)
-            return
         tmp = p + ".tmp"
         with open(tmp, "w", encoding="utf-8", newline="\n") as f:
             f.write(code)
         os.replace(tmp, p)
 
     def delete(self, name):
-        """Eigen script verwijderen, of bij een aangepast standaard script terugzetten naar het standaard script."""
         p = _path(name)
         if self.running() and self.name == name:
             raise ScriptError("Stop eerst het script dat nu draait")
-        if not os.path.exists(p):
-            if os.path.exists(_std_path(name)):
-                raise ScriptError("Dit is een standaard script en kan hier niet weg. "
-                                  "Haal het uit de map standaard_scripts als het weg moet.")
-            return
         try:
-            os.remove(p)
+            if os.path.exists(p):
+                os.remove(p)
         except OSError as e:
             raise ScriptError(f"Verwijderen mislukt: {e.strerror or e}")
 
@@ -156,7 +113,7 @@ class ScriptRunner:
         """Geeft {"ok": True} of {"ok": False, "error": ..., "needs_disconnect": [...]}."""
         if self.running():
             return {"ok": False, "error": f"{self.name} draait al. Stop dat script eerst."}
-        p = _run_path(name)
+        p = _path(name)
         if not os.path.exists(p):
             return {"ok": False, "error": "Sla het script eerst op"}
         connected, flying = self._busy_drones()

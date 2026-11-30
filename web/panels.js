@@ -34,38 +34,19 @@ async function openSettings() {
   schema = await (await fetch('/api/settings')).json();
   fillSettings(schema.settings);
   $('settings-errors').classList.add('hidden');
-  window.CFVersion($('version-text'));
   $('settings').classList.remove('hidden');
 }
 
 function fillSettings(s) {
   const { $ } = ctx;
-  const limits = schema.limits || {};
   $('settings-form').innerHTML = schema.schema.map(g => `
-    <div class="sgroup" ${g.mapping ? 'data-mapping="1"' : ''}><h4>${esc(g.group)}</h4><div class="sgrid">${g.fields.map(([key, label, unit, lo, hi, step]) => {
-      let input, hint = '';
-      if (typeof schema.defaults[key] === 'boolean') {
-        input = `<input data-key="${key}" type="checkbox" ${s[key] ? 'checked' : ''}>`;
-        return `<label class="check">${input}<span>${esc(label)}</span></label>`;
-      }
-      if (key === 'PATTERN') {
-        input = `<select data-key="${key}">${Object.entries(schema.patterns).map(([k, l]) =>
-            `<option value="${k}" ${k === s[key] ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
-      } else {
-        // Grenzen met een plafond van Admin: het veld kan niet verder dan dat plafond.
-        const lim = limits[key];
-        if (lim) {
-          if (lim.kind === 'max') { hi = Math.min(hi, lim.limit); hint = `hoogstens ${lim.limit} ${lim.unit} (Admin)`; }
-          else { lo = Math.max(lo, lim.limit); hint = `minstens ${lim.limit} ${lim.unit} (Admin)`; }
-        }
-        input = `<input data-key="${key}" type="number" min="${lo}" max="${hi}" step="${step}" value="${s[key]}">`;
-      }
-      return `<label>${esc(label)}${unit ? ` (${esc(unit)})` : ''}${input}${hint ? `<small class="lim">${esc(hint)}</small>` : ''}</label>`;
+    <div class="sgroup"><h4>${esc(g.group)}</h4><div class="sgrid">${g.fields.map(([key, label, unit, lo, hi, step]) => {
+      const input = key === 'PATTERN'
+        ? `<select data-key="${key}">${Object.entries(schema.patterns).map(([k, l]) =>
+            `<option value="${k}" ${k === s[key] ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`
+        : `<input data-key="${key}" type="number" min="${lo}" max="${hi}" step="${step}" value="${s[key]}">`;
+      return `<label>${esc(label)}${unit ? ` (${esc(unit)})` : ''}${input}</label>`;
     }).join('')}</div></div>`).join('');
-  const toggle = () => {
-    $('settings-form').querySelectorAll('[data-mapping]').forEach(g => g.classList.toggle('hidden', !schema.mapping));
-  };
-  toggle();
   $('settings-drones').innerHTML = '';
   s.drones.forEach(d => addDroneRow(d));
 }
@@ -96,7 +77,7 @@ function readSettings() {
   const { $ } = ctx;
   const s = {};
   $('settings-form').querySelectorAll('[data-key]').forEach(el => {
-    s[el.dataset.key] = el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' ? el.value : parseFloat(el.value);
+    s[el.dataset.key] = el.tagName === 'SELECT' ? el.value : parseFloat(el.value);
   });
   s.drones = [...$('settings-drones').children].map(tr => {
     const f = k => tr.querySelector(`[data-f=${k}]`).value.trim();

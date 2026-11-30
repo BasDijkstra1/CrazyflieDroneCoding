@@ -65,16 +65,7 @@ function setServer(ok) {
 function onConfig(msg) {
   const first = cfg === null;
   const oldNames = cfg ? Object.keys(cfg.drones).join() : '';
-  const hadMapping = !!cfg?.mapping;
-  // Een oudere server (nog niet herstart) kent de border-velden niet: dan veilige waarden gebruiken
-  msg.border = msg.border || { range: 2, max: 3, height_max: 1 };
-  msg.limits = msg.limits || { speed: 0.3, height: 0.8 };
   cfg = msg;
-  try { applyLimits(); } catch (e) { console.error('applyLimits', e); }
-  // Tabblad Mapping: alleen als het in Instellingen is aangezet. Net aangezet: meteen openen.
-  $('tab-mapping').classList.toggle('hidden', !cfg.mapping);
-  if (!cfg.mapping && !$('view-mapping').classList.contains('hidden')) showView('panel');
-  if (cfg.mapping && !hadMapping && !first) showView('mapping');
   Object.keys(cfg.drones).forEach((n, i) => { colors[n] = PALETTE[i % PALETTE.length]; });
   $('sim-badge').classList.toggle('hidden', !cfg.sim);
   $('param-list').innerHTML = cfg.params.map(p => `<option value="${p}">`).join('');
@@ -86,27 +77,11 @@ function onConfig(msg) {
   $('map-legend').innerHTML = Object.entries(cfg.drones).map(([n, d]) =>
     `<span><i class="swatch" style="background:${colors[n]}"></i>${n} · ${Math.round(d.height * 100)} cm</span>`).join('');
 
-  const count = Object.keys(cfg.drones).length;
-  $('drone-hint').textContent = count > 1 ? `1 – ${count} om te kiezen` : '';
   if (first || oldNames !== Object.keys(cfg.drones).join()) {
     buildCards();
     if (first) { buildBars(); buildMotors(); }
     select(cfg.drones[selected] ? selected : Object.keys(cfg.drones)[0]);
   }
-}
-
-// Schuifjes in het Panel: hun maximum is het plafond dat Admin heeft ingesteld.
-function applyLimits() {
-  const set = (id, labelId, max, value, text) => {
-    const el = $(id);
-    el.max = max;
-    if (document.activeElement !== el) el.value = value;
-    $(labelId).textContent = text(parseFloat(el.value));
-  };
-  set('speed', 'speed-val', cfg.limits.speed, Math.min(parseFloat($('speed').value), cfg.limits.speed),
-      v => `${v.toFixed(2)} m/s`);
-  set('max-height', 'height-val', cfg.border.height_max, cfg.limits.height, v => `${v.toFixed(2)} m`);
-  set('border-range', 'border-val', cfg.border.max, cfg.border.range, v => `${v.toFixed(1)} m`);
 }
 
 function buildCards() {
@@ -177,7 +152,7 @@ function onState(msg) {
   if (msg.scan) renderScan(msg.scan);
   const anyBusy = msg.check_busy || msg.mission.active || msg.mission.busy;
   $('check-all').disabled = anyBusy;
-  $('check-all').textContent = msg.check_busy ? 'Bezig met zoeken en verbinden…' : 'Zoeken en verbinden';
+  $('check-all').textContent = msg.check_busy ? 'Bezig met zoeken en testen…' : 'Zoeken, verbinden en motortest';
   $('scan').disabled = anyBusy || (msg.scan && msg.scan.busy);
   $('scan-deep').disabled = $('scan').disabled;
   for (const [name, t] of Object.entries(msg.drones)) {
@@ -260,24 +235,6 @@ function fmt(v, digits = 2, unit = '') {
   return v === null || v === undefined ? '–' : `${v.toFixed(digits)}${unit}`;
 }
 
-// Afstand van de drone tot de rand van de border (een vierkant rond zijn startplek), per richting.
-function borderDistances(t) {
-  const d = cfg.drones[selected];
-  if (!d || t.x === null || t.x === undefined) return {};
-  const R = cfg.border.range, [sx, sy] = d.start;
-  const x0 = sx - R, x1 = sx + R, y0 = sy - R, y1 = sy + R;
-  const out = {};
-  for (const [key, off] of [['front', 0], ['left', 90], ['back', 180], ['right', -90]]) {
-    const a = (t.yaw + off) * Math.PI / 180, dx = Math.cos(a), dy = Math.sin(a);
-    let best = Infinity;
-    if (dx > 1e-6) best = Math.min(best, (x1 - t.x) / dx); else if (dx < -1e-6) best = Math.min(best, (x0 - t.x) / dx);
-    if (dy > 1e-6) best = Math.min(best, (y1 - t.y) / dy); else if (dy < -1e-6) best = Math.min(best, (y0 - t.y) / dy);
-    out[key] = Math.max(0, best);
-  }
-  out.up = Math.max(0, cfg.limits.height - t.z);
-  return out;
-}
-
 function renderSelected() {
   if (!state || !selected) return;
   const t = state.drones[selected];
@@ -291,6 +248,7 @@ function renderSelected() {
   view.update({
     roll: t.roll, pitch: t.pitch, yaw: t.yaw, x: t.x ?? 0, y: t.y ?? 0, z: t.z,
     motors: t.motors, led: t.led, connected: live,
+    ranges: { ...t.ranges, down: t.zrange },
   });
 
   $('hud-roll').textContent = fmt(t.roll, 1, '°');
@@ -302,11 +260,6 @@ function renderSelected() {
 
   // Besturing
   $('btn-takeoff').disabled = !(t.status === 'connected' && t.mode === 'idle');
-  const ground = t.status === 'connected' && t.mode === 'idle';
-  const armed = /gearmd/.test(t.firmware || '');
-  $('btn-arm').disabled = !ground || armed;
-  $('btn-arm').textContent = armed ? 'Gearmd ✓' : 'Armen';
-  $('btn-disarm').disabled = !ground || !armed;
   $('btn-land').disabled = !['flying', 'mission'].includes(t.status);
   $('btn-kill').disabled = !live;
   $('btn-check').disabled = !(t.status === 'connected' && t.mode === 'idle');
@@ -326,24 +279,16 @@ function renderSelected() {
   $('btn-reset').disabled = !(t.status === 'connected' && t.mode === 'idle');
   $('led-toggle').setAttribute('aria-checked', String(!!t.led));
 
-  // Afstanden. De rand van de border telt als een muur: is die dichterbij dan wat de sensor ziet, dan is hij blauw.
-  const border = live ? borderDistances(t) : {};
-  const virtual = { ...t.ranges, down: t.zrange };
-  const borderd = {};
+  // Afstanden
   for (const [k] of RANGE_ROWS) {
-    let v = k === 'zrange' ? t.zrange : t.ranges[k];
-    const c = border[k];
-    const useBorder = c !== undefined && c <= cfg.max_range && (v === null || v === undefined || c < v);
-    if (useBorder) { v = c; borderd[k] = true; virtual[k] = c; }
+    const v = k === 'zrange' ? t.zrange : t.ranges[k];
     const bar = $(`bar-${k}`), val = $(`val-${k}`);
     const valid = live && v !== null && v !== undefined;
     bar.style.width = valid ? `${Math.min(v / cfg.max_range, 1) * 100}%` : '0';
-    bar.className = !valid ? '' : useBorder ? 'border' : v < 0.4 ? 'near' : v < 1.0 ? 'mid' : '';
-    bar.title = useBorder ? 'Rand van de border' : '';
+    bar.className = !valid ? '' : v < 0.4 ? 'near' : v < 1.0 ? 'mid' : '';
     val.textContent = valid ? `${v.toFixed(2)} m` : live ? 'vrij' : '–';
     val.className = valid ? '' : 'none';
   }
-  view.update({ ranges: virtual, border: borderd });
 
   // IMU
   const h = history[selected];
@@ -460,20 +405,10 @@ document.querySelectorAll('#pad button').forEach(b => {
 document.addEventListener('click', e => e.target.closest('button')?.blur());
 
 // Weergave wisselen (Panel / Scripts) en de handleiding-knop
-function showView(name) {
-  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('active', x.dataset.view === name));
-  document.querySelectorAll('main[id^="view-"]').forEach(m => m.classList.toggle('hidden', m.id !== 'view-' + name));
-}
-document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
-$('mapping-settings').addEventListener('click', () => $('open-settings').click());
-for (const [id, key] of [['max-height', 'MAX_HEIGHT'], ['border-range', 'BORDER_RANGE']]) {
-  $(id).addEventListener('input', () => applyLimitsLabels());
-  $(id).addEventListener('change', e => send({ type: 'limit', key, value: parseFloat(e.target.value) }));
-}
-function applyLimitsLabels() {
-  $('height-val').textContent = `${parseFloat($('max-height').value).toFixed(2)} m`;
-  $('border-val').textContent = `${parseFloat($('border-range').value).toFixed(1)} m`;
-}
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('main[id^="view-"]').forEach(m => m.classList.toggle('hidden', m.id !== 'view-' + b.dataset.view));
+}));
 initScripts({ send });
 // Lukt volledig scherm niet vanzelf, dan gaat het paneel erin bij de eerste klik of toets.
 fetch('/api/public').then(r => r.json()).then(p => {
@@ -519,7 +454,6 @@ $('manual-open').addEventListener('click', async () => {
 $('manual-home').addEventListener('click', () => { if (manualStart) $('manual-frame').src = manualStart; });
 $('manual-close').addEventListener('click', closeManual);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeManual(); });
-$('theme-toggle').addEventListener('click', () => window.CFTheme.toggle());
 $('fs-toggle').addEventListener('click', () => {
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen().catch(() => {});
@@ -528,8 +462,6 @@ $('fs-toggle').addEventListener('click', () => {
 $('speed').addEventListener('input', e => { $('speed-val').textContent = `${parseFloat(e.target.value).toFixed(2)} m/s`; });
 $('btn-takeoff').addEventListener('click', () => send({ type: 'takeoff', drone: selected }));
 $('btn-land').addEventListener('click', () => send({ type: 'land', drone: selected }));
-$('btn-arm').addEventListener('click', () => send({ type: 'arm', drone: selected }));
-$('btn-disarm').addEventListener('click', () => send({ type: 'disarm', drone: selected }));
 $('btn-kill').addEventListener('click', () => send({ type: 'kill', drone: selected }));
 $('emergency').addEventListener('click', () => send({ type: 'emergency' }));
 $('connect-all').addEventListener('click', () => send({ type: 'connect_all' }));
@@ -537,7 +469,7 @@ $('scan').addEventListener('click', () => send({ type: 'scan' }));
 $('scan-deep').addEventListener('click', () => send({ type: 'scan', thorough: true }));
 const MOTOR_WARNING = 'De motoren gaan één voor één kort draaien.\n\nStaan de drones plat op de grond en is er niets bij de propellers?';
 $('check-all').addEventListener('click', () => {
-  send({ type: 'check_all', motor_test: false });
+  if (confirm(MOTOR_WARNING)) send({ type: 'check_all', motor_test: true });
 });
 $('btn-motor').addEventListener('click', () => {
   if (confirm(MOTOR_WARNING)) send({ type: 'motor_test', drone: selected });
@@ -592,10 +524,3 @@ document.querySelectorAll('#cam-mode button').forEach(b => b.addEventListener('c
 initDecks({ $, send });
 initPanels({ $, map, colors, getCfg: () => cfg, setReplay: r => { replay = r; if (!r && cfg) map.configure(cfg, colors); } });
 connect();
-
-// Een fout in de pagina zelf zichtbaar maken (anders ziet niemand waarom iets ontbreekt)
-function showPageError(text) {
-  try { addLog({ t: Date.now() / 1000, level: 'error', text: `Fout in de pagina: ${text}` }); } catch (e) { /* ok */ }
-}
-window.addEventListener('error', e => showPageError(e.message));
-window.addEventListener('unhandledrejection', e => showPageError(String(e.reason)));

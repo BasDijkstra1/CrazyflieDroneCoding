@@ -19,7 +19,6 @@ from types import SimpleNamespace
 
 import config
 from core import decks as deck_info
-from core.safety import border_limit, border_rect
 from core.errors import explain
 from core.sensors import (RANGE_NAMES, decode_supervisor, mm_to_m, supervisor_problem,
                           supervisor_text, to_world)
@@ -27,12 +26,12 @@ from drivers import log_names, open_link, param_names, watch_log
 from gui.aideck import CameraStream
 
 GYRO_STILL = 4.0      # graden per seconde: daaronder staat de drone stil
+MAX_SPEED = 0.5       # m/s, hoogste snelheid bij handbesturing
 MAX_YAW_RATE = 90.0   # graden/s
 MAX_CLIMB = 0.5       # m/s
 MIN_HEIGHT = 0.15
 MOTOR_TEST_POWER = 12000   # van 65535, net genoeg om te draaien, niet om op te stijgen
 MOTOR_TEST_TIME = 0.8      # s per motor
-ARM_WAIT = 1.0        # s tussen armen en opstijgen
 DEADMAN = 0.5         # s zonder stuurcommando -> stil hangen
 
 
@@ -71,9 +70,6 @@ class DroneLink:
         # offline, connecting, reconnecting, connected, testing, flying, mission, error
         self.status = "offline"
         self.mode = "idle"        # idle, manual, mission, test
-        self._armed_at = 0.0      # wanneer de drone voor het laatst gearmd is
-        self._preparing = False   # bezig met controle voor het opstijgen
-        self._stop_at = 0.0       # laatste noodstop, motoren uit of landen
         self.scf = None
         self.guard = None
         self.led_on = False
@@ -154,11 +150,6 @@ class DroneLink:
             return self.live
         if self.status != "reconnecting":
             self._set_status("connecting")
-        # Loopt er nog een zoekactie (bijvoorbeeld die bij het opstarten), dan eerst die laten afmaken:
-        # zoeken en verbinden tegelijk op één Crazyradio gaat mis.
-        end = time.time() + 20
-        while self.hub.scan_state.get("busy") and time.time() < end:
-            time.sleep(0.2)
         self._closing = False
         if not quiet:
             self.hub.log(f"{self.name}: verbinden…")
@@ -436,7 +427,6 @@ class DroneLink:
             time.sleep(0.1)
             sv = decode_supervisor(self.t["supervisor"])
             if sv and sv["armed"]:
-                self._armed_at = time.time()
                 self.hub.log(f"{self.name}: gearmd", "ok")
                 return True, ""
         return False, ("Armen lukt niet. " + (supervisor_problem(sv) or
@@ -446,16 +436,6 @@ class DroneLink:
         if self.status != "connected" or self.mode != "idle":
             self.hub.log(f"{self.name}: kan nu niet opstijgen ({self.status})", "warn")
             return
-        if self._preparing:
-            return                    # al bezig met voorbereiden
-        self._preparing = True
-        asked = time.time()
-        try:
-            self._takeoff(asked)
-        finally:
-            self._preparing = False
-
-    def _takeoff(self, asked):
         ok, _ = self.preflight()
         if not ok:
             self.hub.log(f"{self.name}: opstijgen geweigerd, los eerst de punten hierboven op", "warn")
@@ -465,13 +445,9 @@ class DroneLink:
             if not ok:
                 self.hub.log(f"{self.name}: opstijgen geweigerd. {why}", "warn")
                 return
-        # Noodstop, motoren uit of landen tijdens de voorbereiding: niet alsnog opstijgen.
-        if self._stop_at >= asked or self.status != "connected" or self.mode != "idle":
-            self.hub.log(f"{self.name}: opstijgen afgebroken", "warn")
-            return
         self.guard.killed = False
         self._land_request.clear()
-        self.target_z = min(self.cfg["height"], config.MAX_HEIGHT)
+        self.target_z = self.cfg["height"]
         self._cmd_time = 0.0
         self.mode = "manual"
         self._set_status("flying")
@@ -481,53 +457,28 @@ class DroneLink:
     def move(self, vx, vy, yaw, dz):
         if self.mode != "manual":
             return
-        speed = config.MAX_SPEED
-        self._cmd = (_clamp(vx, -speed, speed), _clamp(vy, -speed, speed),
+        self._cmd = (_clamp(vx, -MAX_SPEED, MAX_SPEED), _clamp(vy, -MAX_SPEED, MAX_SPEED),
                      _clamp(yaw, -MAX_YAW_RATE, MAX_YAW_RATE), _clamp(dz, -MAX_CLIMB, MAX_CLIMB))
         self._cmd_time = time.time()
 
     def limit(self, vx, vy):
         """
-        Haalt het deel van de beweging weg dat te dicht bij een obstakel komt, de kamer of de border uit
-        gaat, of naar een andere drone toe gaat. Geeft (vx, vy, reden) terug.
+        Haalt het deel van de beweging weg dat de kamer uit gaat of naar een
+        andere drone toe. Geeft (vx, vy, reden) terug.
         """
         t = self.t
         if t["x"] is None:
             return vx, vy, ""
-        reason = ""
-
-        # Obstakels (Multi-ranger), in het assenstelsel van de drone: vx = vooruit, vy = links.
-        near = config.OBSTACLE_MIN
-        ranges = t["ranges"]
-
-        def close(side):
-            v = ranges.get(side)
-            return v is not None and v < near
-
-        if vx > 0 and close("front"):
-            vx, reason = 0.0, "obstakel voor de drone"
-        elif vx < 0 and close("back"):
-            vx, reason = 0.0, "obstakel achter de drone"
-        if vy > 0 and close("left"):
-            vy, reason = 0.0, "obstakel links van de drone"
-        elif vy < 0 and close("right"):
-            vy, reason = 0.0, "obstakel rechts van de drone"
-
         a = math.radians(t["yaw"])
         wx = vx * math.cos(a) - vy * math.sin(a)
         wy = vx * math.sin(a) + vy * math.cos(a)
+        reason = ""
         m = config.ROOM_MARGIN
         x0, y0, x1, y1 = config.ROOM
         if (t["x"] <= x0 + m and wx < 0) or (t["x"] >= x1 - m and wx > 0):
             wx, reason = 0.0, "rand van de kamer"
         if (t["y"] <= y0 + m and wy < 0) or (t["y"] >= y1 - m and wy > 0):
             wy, reason = 0.0, "rand van de kamer"
-
-        # De border: een vierkant rond de startplek. Alleen naar binnen sturen als je de rand raakt.
-        wx, wy, borderd = border_limit(wx, wy, t["x"], t["y"], border_rect(self.cfg))
-        if borderd:
-            reason = "border bereikt, stuur naar binnen"
-
         for other in self.hub.drones.values():
             if other is self or not other.live or other.t["x"] is None or other.t["z"] < 0.08:
                 continue
@@ -543,7 +494,6 @@ class DroneLink:
                 -wx * math.sin(a) + wy * math.cos(a), reason)
 
     def land(self):
-        self._stop_at = time.time()
         if self.mode == "manual":
             self._land_request.set()
             self.hub.log(f"{self.name}: landen")
@@ -558,56 +508,16 @@ class DroneLink:
         self.scf.body.fail()
         self._on_lost()
 
-    def arm(self):
-        """Alleen armen: de motoren zijn dan klaar, maar de drone stijgt nog niet op."""
-        if self.status != "connected" or self.mode != "idle":
-            self.hub.log(f"{self.name}: armen kan alleen als hij verbonden is en op de grond staat", "warn")
-            return False
-        ok, why = self.ensure_armed()
-        if ok:
-            self._armed_at = time.time()
-            self.hub.log(f"{self.name}: gearmd. Klik op Opstijgen als je klaar bent", "ok")
-        else:
-            self.hub.log(f"{self.name}: armen lukt niet. {why}", "error")
-        return ok
-
-    def disarm(self):
-        """Motoren weer vergrendelen (alleen op de grond)."""
-        if self.status != "connected" or self.mode != "idle":
-            return False
-        platform = getattr(self.scf.cf, "platform", None) if self.scf else None
-        if platform is None or not hasattr(platform, "send_arming_request"):
-            self.hub.log(f"{self.name}: deze cflib-versie kan niet ontarmen", "warn")
-            return False
-        platform.send_arming_request(False)
-        self.hub.log(f"{self.name}: niet meer gearmd")
-        return True
-
     def kill(self):
-        """
-        Motoren direct uit. De drone valt naar beneden.
-        Eerst de stopcommando's, dan pas de rest: zo snel mogelijk de lucht in.
-        Drie keer stop (een los pakketje kan verloren gaan) en daarna ontarmen, zodat de firmware zelf
-        ook geen stuurcommando's meer uitvoert tot er opnieuw gearmd wordt.
-        """
-        self._stop_at = time.time()
+        """Motoren direct uit. De drone valt naar beneden."""
         if self.guard is None:
             return
         self.guard.killed = True
         self._land_request.set()
-        cf = self.scf.cf if self.scf else None
-        if cf is not None:
-            for _ in range(3):
-                try:
-                    cf.commander.send_stop_setpoint()
-                except Exception:
-                    pass
-            platform = getattr(cf, "platform", None)
-            if platform is not None and hasattr(platform, "send_arming_request"):
-                try:
-                    platform.send_arming_request(False)
-                except Exception:
-                    pass
+        try:
+            self.scf.cf.commander.send_stop_setpoint()
+        except Exception:
+            pass
         if self.mode == "mission":
             self.hub.mission.stop_drone(self.name)
         self.hub.log(f"{self.name}: motoren uit", "error")
@@ -622,13 +532,6 @@ class DroneLink:
             if not ok:
                 self.hub.log(f"{self.name}: kan niet opstijgen. {why}", "error")
                 return
-            # Net gearmd: de firmware heeft even nodig voordat de motoren reageren.
-            wait = ARM_WAIT - (time.time() - self._armed_at)
-            if wait > 0:
-                self.hub.log(f"{self.name}: gearmd, opstijgen over {wait:.1f} s")
-                end = time.time() + wait
-                while time.time() < end and not self._land_request.is_set():
-                    time.sleep(0.05)
             steps = int(config.TAKEOFF_TIME * config.LOOP_HZ)
             for i in range(1, steps + 1):
                 if self._land_request.is_set():

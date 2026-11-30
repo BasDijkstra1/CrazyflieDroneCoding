@@ -55,8 +55,6 @@ def supervisor_text(sv):
         return "gearmd, klaar"
     if sv["can_be_armed"]:
         return "klaar om te armen"
-    if sv["can_fly"]:
-        return "klaar"
     return "controle niet gehaald"
 
 
@@ -72,8 +70,7 @@ def supervisor_problem(sv):
                 "dan nog niet, zet hem uit en weer aan")
     if sv["tumbled"]:
         return "De drone ligt scheef of op zijn kop. Zet hem plat en recht neer"
-    # Na het armen zet de firmware "kan gearmd worden" uit. Dat is dan geen fout.
-    if not sv["can_be_armed"] and not (sv["armed"] or sv["can_fly"] or sv["flying"]):
+    if not sv["can_be_armed"]:
         return ("De firmware-controle is niet gehaald, bijvoorbeeld door een deckfout. "
                 "Controleer of de decks goed vastzitten en zet de drone uit en aan")
     return None

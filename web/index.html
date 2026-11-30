@@ -3,9 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Control Panel</title>
+  <title>Crazyflie Control</title>
   <link rel="icon" href="data:,">
-  <script src="/web/theme.js"></script>
   <link rel="stylesheet" href="/web/style.css">
   <script type="importmap">
     { "imports": {
@@ -22,12 +21,12 @@
         <circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/>
         <path d="M7 7l10 10M17 7L7 17"/>
       </svg>
-      <span>Control</span><span class="muted">Panel</span>
+      <span>Crazyflie</span><span class="muted">Control</span>
     </div>
     <nav class="tabs" aria-label="Weergave">
       <button data-view="panel" class="active">Panel</button>
-      <button data-view="mapping" id="tab-mapping" class="hidden">Mapping</button>
       <button data-view="scripts">Scripts</button>
+      <button data-view="waypoints">Waypoints</button>
     </nav>
     <div class="top-status">
       <span id="server-dot" class="dot"></span>
@@ -35,27 +34,49 @@
       <span id="sim-badge" class="badge hidden">Simulatie</span>
     </div>
     <button id="manual-open" class="btn btn-ghost btn-manual" title="Handleiding in een zijpaneel">Handleiding</button>
-    <button id="theme-toggle" class="btn btn-ghost theme-toggle" title="Licht of donker">◐</button>
     <button id="fs-toggle" class="btn btn-ghost" title="Volledig scherm aan of uit (F11)">⛶</button>
     <button id="open-sessions" class="btn btn-ghost">Eerdere vluchten</button>
     <button id="open-settings" class="btn btn-ghost">Instellingen</button>
     <button id="admin-open" class="btn btn-ghost" title="Systeeminstellingen (wachtwoord nodig)">Admin</button>
-    <button id="emergency" class="btn btn-stop" title="Alle motoren direct uit. De drones vallen naar beneden.">Noodstop <kbd>Space</kbd></button>
+    <button id="emergency" class="btn btn-stop" title="Missie stoppen en alle drones laten landen">Noodstop <kbd>Space</kbd></button>
   </header>
 
   <main class="layout" id="view-panel">
     <!-- Links: drones, missie, logboek -->
     <aside class="sidebar">
       <section class="section">
-        <div class="section-title">Drones <span id="drone-hint" class="hint"></span></div>
+        <div class="section-title">Drones <span class="hint">1 / 2 om te kiezen</span></div>
         <div id="drone-list" class="drone-list"></div>
-        <button id="check-all" class="btn btn-primary block-sm">Zoeken en verbinden</button>
-        <div class="btn-row three mt-sm">
+        <button id="check-all" class="btn btn-primary block-sm">Zoeken, verbinden en motortest</button>
+        <div class="btn-row mt-sm">
           <button id="scan" class="btn btn-sm">Alleen zoeken</button>
           <button id="scan-deep" class="btn btn-sm" title="Zoekt ook op alle adressen E7E7E7E7E0 t/m EF. Duurt langer.">Grondig zoeken</button>
           <button id="connect-all" class="btn btn-sm">Alles verbinden</button>
         </div>
         <div id="scan-box" class="scan hidden"></div>
+      </section>
+
+      <section class="section">
+        <div class="section-title">Missie: kamer in kaart brengen</div>
+        <div class="mission">
+          <label class="field">
+            <span>Zoekpatroon</span>
+            <select id="mission-pattern" class="select"></select>
+          </label>
+          <label class="field">
+            <span>Maximale vliegtijd</span>
+            <span class="input-unit"><input id="mission-time" type="number" min="10" max="600" step="5" value="90"><em>s</em></span>
+          </label>
+          <div class="cov-row"><span>Dekking</span><div class="progress grow-1"><div id="cov-bar" class="cov"></div></div><b id="cov-text">–</b></div>
+          <div class="cov-row"><span>Tijd</span><div class="progress grow-1"><div id="mission-bar"></div></div><b id="time-text">–</b></div>
+          <span id="mission-text" class="muted small">Klaar om te starten</span>
+          <div class="btn-row">
+            <button id="mission-start" class="btn btn-primary">Start</button>
+            <button id="mission-stop" class="btn">Stop</button>
+          </div>
+          <div id="mission-result" class="result hidden"></div>
+          <p class="note">Zet de drones op hun startplek en druk op Start. De rest gaat vanzelf: verbinden, controle, vliegen, landen, kaart en verslag.</p>
+        </div>
       </section>
 
       <section class="section grow">
@@ -89,18 +110,32 @@
         </div>
         <div id="scene-empty" class="scene-empty">Niet verbonden</div>
       </div>
+
+      <div class="panel mapview">
+        <div class="panel-head">
+          <div class="panel-title">Live kaart <span id="map-mode" class="pill hidden">afspelen</span></div>
+          <div class="legend" id="map-legend"></div>
+          <button id="map-clear" class="btn btn-ghost btn-sm">Wissen</button>
+        </div>
+        <div class="map-wrap"><canvas id="map"></canvas></div>
+        <div id="replay-bar" class="replay hidden">
+          <button id="replay-play" class="btn btn-sm">Pauze</button>
+          <input id="replay-pos" type="range" min="0" max="100" step="0.1" value="0">
+          <b id="replay-time" class="mono">0 s</b>
+          <div class="seg" id="replay-speed">
+            <button data-speed="1" class="active">1x</button><button data-speed="4">4x</button><button data-speed="10">10x</button>
+          </div>
+          <button id="replay-close" class="btn btn-sm btn-ghost">Stoppen</button>
+        </div>
+      </div>
     </section>
 
     <!-- Rechts: besturing en sensoren van de gekozen drone -->
     <aside class="inspector">
       <section class="section">
-        <div class="section-title">Besturing <span class="hint">controle, armen, opstijgen</span></div>
+        <div class="section-title">Besturing <span class="hint">eerst Controle, dan opstijgen</span></div>
         <div id="checks" class="checks"></div>
         <button id="btn-check" class="btn btn-sm block-sm">Controle voor de start</button>
-        <div class="btn-row">
-          <button id="btn-arm" class="btn" title="Motoren klaarzetten. De drone stijgt nog niet op.">Armen</button>
-          <button id="btn-disarm" class="btn" title="Motoren weer vergrendelen">Ontarmen</button>
-        </div>
         <div class="btn-row">
           <button id="btn-takeoff" class="btn btn-primary">Opstijgen <kbd>T</kbd></button>
           <button id="btn-land" class="btn">Landen <kbd>L</kbd></button>
@@ -121,14 +156,6 @@
             <label class="field col">
               <span>Snelheid <b id="speed-val">0.20 m/s</b></span>
               <input id="speed" type="range" min="0.05" max="0.5" step="0.05" value="0.2">
-            </label>
-            <label class="field col">
-              <span>Maximale hoogte <b id="height-val">0.80 m</b></span>
-              <input id="max-height" type="range" min="0.3" max="1.0" step="0.05" value="0.8">
-            </label>
-            <label class="field col">
-              <span title="De drone blijft binnen dit vierkant rond zijn startplek">Border, bereik <b id="border-val">2.0 m</b></span>
-              <input id="border-range" type="range" min="0.5" max="3" step="0.1" value="2">
             </label>
             <div class="kv"><span>Doelhoogte</span><b id="target-z">–</b></div>
             <div class="kv"><span>Modus</span><b id="mode">–</b></div>
@@ -230,53 +257,6 @@
     </aside>
   </main>
 
-  <main class="mapping hidden" id="view-mapping">
-    <aside class="map-side">
-      <section class="section">
-        <div class="section-title">Missie: kamer in kaart brengen</div>
-        <div class="mission">
-          <label class="field">
-            <span>Zoekpatroon</span>
-            <select id="mission-pattern" class="select"></select>
-          </label>
-          <label class="field">
-            <span>Duur van de missie</span>
-            <span class="input-unit"><input id="mission-time" type="number" min="10" max="600" step="5" value="90"><em>s</em></span>
-          </label>
-          <div class="cov-row"><span>Dekking</span><div class="progress grow-1"><div id="cov-bar" class="cov"></div></div><b id="cov-text">–</b></div>
-          <div class="cov-row"><span>Tijd</span><div class="progress grow-1"><div id="mission-bar"></div></div><b id="time-text">–</b></div>
-          <span id="mission-text" class="muted small">Klaar om te starten</span>
-          <div class="btn-row">
-            <button id="mission-start" class="btn btn-primary">Start</button>
-            <button id="mission-stop" class="btn">Stop</button>
-          </div>
-          <div id="mission-result" class="result hidden"></div>
-          <p class="note">Zet de drones op hun startplek en druk op Start. De rest gaat vanzelf: verbinden, controle, vliegen, landen, kaart en verslag.</p>
-          <button id="mapping-settings" class="btn btn-sm">Instellingen voor mapping…</button>
-        </div>
-      </section>
-    </aside>
-    <section class="map-main">
-    <div class="panel mapview">
-      <div class="panel-head">
-        <div class="panel-title">Live kaart <span id="map-mode" class="pill hidden">afspelen</span></div>
-        <div class="legend" id="map-legend"></div>
-        <button id="map-clear" class="btn btn-ghost btn-sm">Wissen</button>
-      </div>
-      <div class="map-wrap"><canvas id="map"></canvas></div>
-      <div id="replay-bar" class="replay hidden">
-        <button id="replay-play" class="btn btn-sm">Pauze</button>
-        <input id="replay-pos" type="range" min="0" max="100" step="0.1" value="0">
-        <b id="replay-time" class="mono">0 s</b>
-        <div class="seg" id="replay-speed">
-          <button data-speed="1" class="active">1x</button><button data-speed="4">4x</button><button data-speed="10">10x</button>
-        </div>
-        <button id="replay-close" class="btn btn-sm btn-ghost">Stoppen</button>
-      </div>
-    </div>
-    </section>
-  </main>
-
   <main class="scripts hidden" id="view-scripts">
     <aside class="sc-side">
       <div class="section-title">Scripts <button id="sc-new" class="btn btn-sm">Nieuw</button></div>
@@ -311,9 +291,37 @@
     </section>
   </main>
 
+  <main class="waypoints hidden" id="view-waypoints">
+    <div id="wp-menu" class="wp-menu">
+      <section class="wp-list">
+        <h2>Waypoints</h2>
+        <p class="muted small">De route voor de drone, in meters vanaf de startplek. X is vooruit, Y is naar links. Kies daarna bij Missie het patroon <b>Eigen route</b>.</p>
+        <table class="wp-table">
+          <thead><tr><th>#</th><th>X (m)</th><th>Y (m)</th><th></th></tr></thead>
+          <tbody id="wp-rows"></tbody>
+        </table>
+        <div class="wp-buttons">
+          <button id="wp-add" class="btn btn-sm">+ Punt toevoegen</button>
+          <button id="wp-square" class="btn btn-sm btn-ghost">Voorbeeld: vierkant</button>
+          <button id="wp-clear" class="btn btn-sm btn-ghost">Alles wissen</button>
+          <span class="spacer"></span>
+          <button id="wp-save" class="btn btn-sm btn-primary">Opslaan</button>
+        </div>
+        <div id="wp-msg" class="msg hidden"></div>
+        <button id="wp-studio" class="btn btn-sm btn-ghost wp-studio">Kaarteditor (Waypoint Studio) openen</button>
+      </section>
+      <section class="wp-map">
+        <svg id="wp-svg" viewBox="-1 -1 8 8" preserveAspectRatio="xMidYMid meet"></svg>
+        <p class="muted small">De drone start op het groene punt. De lijn laat de volgorde zien.</p>
+      </section>
+    </div>
+    <button id="wp-back" class="btn btn-sm hidden">← Terug naar het menu</button>
+    <iframe id="wp-frame" class="hidden" title="Waypoint Studio" data-src="/web/waypoints.html"></iframe>
+  </main>
+
   <div id="settings" class="modal hidden">
     <div class="modal-card wide">
-      <div class="panel-head"><div class="panel-title">Instellingen <span id="version-text" class="muted small mono"></span></div>
+      <div class="panel-head"><div class="panel-title">Instellingen</div>
         <button class="btn btn-ghost btn-sm" data-close>Sluiten <kbd>Esc</kbd></button></div>
       <div class="modal-body">
         <p class="note">Meet alles vanaf de hoek van de kamer linksonder: x langs de lengte, y langs de breedte.
@@ -365,5 +373,7 @@
     <iframe id="manual-frame" title="Handleiding" sandbox="allow-scripts allow-popups"></iframe>
   </aside>
   <script type="module" src="/web/app.js"></script>
+  <script type="module" src="/web/waypoints.js"></script>
+  <script type="module" src="/web/helper.js"></script>
 </body>
 </html>

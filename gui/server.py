@@ -18,7 +18,7 @@ from aiohttp import WSMsgType, web
 
 import config
 from core.errors import explain
-from gui import admin, api
+from gui import admin, api, assistant
 from gui import scripts as scripts_mod
 from gui.hub import Hub
 
@@ -65,11 +65,6 @@ async def handle_command(hub, ws, msg):
             await loop.run_in_executor(None, hub.add_found, msg["uri"])
             await broadcast(hub.app, json.dumps(hub.config_message()))
         asyncio.create_task(add())
-    elif kind == "limit":
-        async def limit():
-            await loop.run_in_executor(None, hub.set_limit, str(msg.get("key", "")), msg.get("value"))
-            await broadcast(hub.app, json.dumps(hub.config_message()))
-        asyncio.create_task(limit())
     elif drone is None:
         hub.log(f"Onbekend commando of drone: {msg}", "warn")
     elif kind == "connect":
@@ -79,15 +74,9 @@ async def handle_command(hub, ws, msg):
     elif kind == "preflight":
         background(drone.preflight)
     elif kind == "takeoff":
-        # Controle en stilstaan wachten kan seconden duren: niet in de server-lus, anders
-        # komen noodstop, motoren uit en de telemetrie pas daarna aan.
-        background(drone.takeoff)
+        drone.takeoff()
     elif kind == "land":
         drone.land()
-    elif kind == "arm":
-        background(drone.arm)
-    elif kind == "disarm":
-        background(drone.disarm)
     elif kind == "kill":
         drone.kill()
     elif kind == "sim_fail":
@@ -176,8 +165,6 @@ async def get_settings(request):
         "schema": config.SCHEMA,
         "patterns": config.PATTERNS,
         "defaults": config.DEFAULTS,
-        "limits": config.limits_info(),
-        "mapping": bool(admin.get("mapping_enabled")),
     })
 
 
@@ -231,6 +218,7 @@ async def on_startup(app):
     app["broadcaster"] = asyncio.create_task(broadcaster(app))
     # Meteen zoeken welke drones aan staan.
     asyncio.get_running_loop().run_in_executor(None, app["hub"].scan)
+    app["warm_up"] = asyncio.create_task(assistant.warm_up())
 
 
 async def on_shutdown(app):

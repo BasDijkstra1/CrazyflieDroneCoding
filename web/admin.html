@@ -3,9 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Admin · Control Panel</title>
+  <title>Admin · Crazyflie Control</title>
   <link rel="icon" href="data:,">
-  <script src="/web/theme.js"></script>
   <link rel="stylesheet" href="/web/style.css">
   <link rel="stylesheet" href="/web/admin.css">
 </head>
@@ -14,9 +13,7 @@
   <header class="adm-top">
     <a id="back" class="btn btn-ghost" href="/">← Terug naar het panel</a>
     <b>Admin</b>
-    <span id="version-text" class="muted small mono"></span>
     <span class="grow-1"></span>
-    <button id="theme-toggle" class="btn btn-ghost theme-toggle" title="Licht of donker">◐</button>
     <button id="logout" class="btn btn-sm hidden">Uitloggen</button>
   </header>
 
@@ -50,31 +47,29 @@
       </section>
 
       <section class="card">
-        <h2>Grenzen voor studenten</h2>
-        <p class="muted">Studenten stellen deze waarden zelf in (Instellingen en de schuifjes in het panel), maar nooit voorbij het plafond hieronder. De maximale hoogte kan niet boven 1,2 m, wat je hier ook invult.</p>
+        <h2>Assistent (dronetje)</h2>
+        <div class="f row">
+          <span>Assistent aan</span>
+          <button id="assistant_enabled" class="switch" role="switch" aria-checked="false"><i></i></button>
+        </div>
+        <p class="muted small">Uit: het dronetje blijft zichtbaar, maar zegt netjes dat het slaapt.</p>
+        <div class="f row">
+          <span>Kennisbank over de drone meegeven</span>
+          <button id="assistant_use_knowledge" class="switch" role="switch" aria-checked="false"><i></i></button>
+        </div>
+        <p class="muted small">Bij elke vraag zoekt het paneel de passende stukjes uit de map <span class="mono">knowledge/</span> en geeft ze mee aan het model. Je kunt daar zelf .md-bestanden bijzetten.</p>
         <div class="grid2">
-          <label class="f"><span>Maximale hoogte, plafond (m, hoogstens 1.2)</span><input id="limit_max_height" type="number" min="0.3" max="1.2" step="0.05"></label>
-          <label class="f"><span>Maximale snelheid, plafond (m/s, hoogstens 1.0)</span><input id="limit_max_speed" type="number" min="0.05" max="1" step="0.05"></label>
-          <label class="f"><span>Bereik van de border, plafond (m, hoogstens 10)</span><input id="limit_border_range" type="number" min="0.5" max="10" step="0.1"></label>
-          <label class="f"><span>Afstand tot een obstakel, kleinste waarde (m, minstens 0.15)</span><input id="limit_obstacle_min" type="number" min="0.15" max="1" step="0.05"></label>
-          <label class="f"><span>Automatisch landen onder, laagste waarde (V, minstens 3.0)</span><input id="limit_battery_min" type="number" min="3" max="3.8" step="0.05"></label>
-          <label class="f"><span>Opstijgen vanaf, laagste waarde (V, minstens 3.3)</span><input id="limit_battery_takeoff_min" type="number" min="3.3" max="4.2" step="0.05"></label>
+          <label class="f"><span>Ollama-host</span><input id="ollama_host" spellcheck="false"></label>
+          <label class="f"><span>Ollama-poort</span><input id="ollama_port" type="number" min="1" max="65535"></label>
+          <label class="f"><span>Modelnaam</span><input id="ollama_model" spellcheck="false" placeholder="bijv. llama3.2"></label>
+          <label class="f"><span>Time-out (s)</span><input id="ollama_timeout" type="number" min="1" max="600"></label>
         </div>
-        <p class="muted small">Wordt een plafond lager gezet dan wat een student al had ingesteld, dan zakt die waarde automatisch mee.</p>
-      </section>
-
-      <section class="card">
-        <h2>Functies</h2>
-        <div class="f row">
-          <span>Tabblad Mapping</span>
-          <button id="mapping_enabled" class="switch" role="switch" aria-checked="false"><i></i></button>
+        <label class="f"><span>System prompt <button id="prompt-reset" type="button" class="link">standaardtekst terugzetten</button></span>
+          <textarea id="ollama_system_prompt" rows="6"></textarea></label>
+        <div class="btn-row-inline">
+          <button id="assistant-test" class="btn btn-sm">Verbinding testen</button>
+          <span id="test-result" class="small"></span>
         </div>
-        <p class="muted small">Aan: het tabblad Mapping (kamer in kaart brengen met een missie en live kaart) verschijnt naast Panel en Scripts, met de bijbehorende instellingen.</p>
-        <div class="f row">
-          <span>Tweede drone gebruiken</span>
-          <button id="second_drone" class="switch" role="switch" aria-checked="false"><i></i></button>
-        </div>
-        <p class="muted small">Standaard werkt het paneel met één drone. Aan: er komt een tweede drone bij (kaart, kiezen, missie met twee drones). Vooraf moet de tweede drone zijn losgekoppeld als je dit uitzet.</p>
       </section>
 
       <section class="card">

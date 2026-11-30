@@ -61,6 +61,10 @@ if ! command -v wmctrl >/dev/null 2>&1; then
     sudo apt-get install -y wmctrl || echo "wmctrl installeren mislukt; het paneel gaat dan in kioskmodus of op de eerste klik naar volledig scherm."
 fi
 
+if ! command -v ollama >/dev/null 2>&1; then
+    echo "Let op: Ollama (voor de dronehulp) staat nog niet op deze laptop. Draai ./install_ubuntu.sh --service om dat te installeren."
+fi
+
 if systemctl list-unit-files crazyflie-panel.service 2>/dev/null | grep -q crazyflie-panel; then
     echo "==> Paneel herstarten (vraagt om sudo)"
     sudo systemctl restart crazyflie-panel
