@@ -68,7 +68,7 @@
     <section class="center">
       <div class="panel view3d">
         <div class="panel-head">
-          <div class="panel-title"><span id="view-swatch" class="swatch"></span><span id="view-title">Drone A</span>
+          <div class="panel-title"><span id="view-swatch" class="swatch"></span><span id="view-title">Geen drone</span>
             <span id="view-status" class="pill">offline</span></div>
           <div class="seg" id="cam-mode">
             <button data-mode="orbit" class="active">Vrij</button>
@@ -133,6 +133,7 @@
           </div>
         </div>
         <div id="blocked" class="warnline hidden"></div>
+        <button id="btn-reset" class="btn block" title="Zet de drone neer op zijn startplek en klik hier. De drone start dan weer vanaf het startpunt.">Positie terug naar startpunt</button>
         <button id="btn-kill" class="btn btn-danger block">Motoren uit</button>
       </section>
 
@@ -164,7 +165,6 @@
         <div class="btn-row">
           <button id="btn-motor" class="btn">Motortest</button>
           <button id="btn-proptest" class="btn">Propellertest</button>
-          <button id="btn-reset" class="btn">Reset positie</button>
         </div>
         <div class="param">
           <input id="param-name" list="param-list" placeholder="parameter, bijv. led.bitmask" spellcheck="false">

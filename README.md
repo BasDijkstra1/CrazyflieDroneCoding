@@ -380,3 +380,11 @@ Meldt hij dat cflib niet kan armen: `python -m pip install -U cflib`.
   korte vliegtijd (30 s), en houd de noodstop onder je vinger.
 - Kantelt de neus in het 3D-model de verkeerde kant op, zet dan `PITCH_SIGN` bovenaan
   `web/drone3d.js` op -1.
+
+## Wijzigingen in versie 0.5
+
+- Standaard is er geen drone ingesteld. Zet de drone aan en klik op "Zoeken, verbinden en motortest": gevonden drones worden toegevoegd (maximaal het aantal dat de beheerder toestaat), verbonden en getest.
+- Motorvolgorde zoals bij de Crazyflie: M1 rechtsvoor, M2 rechtsachter, M3 linksachter, M4 linksvoor. Voor is dus M4 en M1. De 3D-weergave klopt hier nu mee.
+- "Positie terug naar startpunt" staat boven "Motoren uit". Zet de drone op de startplek en klik; werkt alleen op de grond. Doe dit ook nadat je de drone hebt opgepakt.
+- Opstijgen: eerst armen, dan 1 seconde wachten, dan pas stijgen.
+- Obstakels: binnen 0,35 m boven de ingestelde afstand remt de drone al af. Zit hij binnen de afstand (standaard 0,30 m), dan stuurt hij zelf rustig terug.

@@ -32,6 +32,7 @@ MAX_CLIMB = 0.5       # m/s
 MIN_HEIGHT = 0.15
 MOTOR_TEST_POWER = 12000   # van 65535, net genoeg om te draaien, niet om op te stijgen
 MOTOR_TEST_TIME = 0.8      # s per motor
+ARM_WAIT = 1.0     # s wachten na het armen, voor het opstijgen
 DEADMAN = 0.5         # s zonder stuurcommando -> stil hangen
 
 
@@ -475,19 +476,33 @@ class DroneLink:
         # Obstakels (Multi-ranger), in het assenstelsel van de drone: vx = vooruit, vy = links.
         near = config.OBSTACLE_MIN
         ranges = t["ranges"]
+        SLOW_ZONE = 0.35     # m: vanaf near + dit gaat de drone langzamer naar een obstakel toe
+        PUSH_BACK = 0.12     # m/s: zit hij binnen near, dan stuurt hij zelf een stukje terug
 
-        def close(side):
-            v = ranges.get(side)
-            return v is not None and v < near
+        def toward(side, v, sign):
+            """Snelheid in deze richting aanpassen aan de afstand tot het obstakel. Geeft (v, ingegrepen)."""
+            d = ranges.get(side)
+            if d is None or d >= near + SLOW_ZONE:
+                return v, False
+            if d < near:
+                # te dichtbij: niet verder naar toe en rustig weg van het obstakel
+                return (-sign * PUSH_BACK if v * sign > 0 or abs(v) < 1e-9 else v), True
+            if v * sign > 0:
+                return v * (d - near) / SLOW_ZONE, True
+            return v, False
 
-        if vx > 0 and close("front"):
-            vx, reason = 0.0, "obstakel voor de drone"
-        elif vx < 0 and close("back"):
-            vx, reason = 0.0, "obstakel achter de drone"
-        if vy > 0 and close("left"):
-            vy, reason = 0.0, "obstakel links van de drone"
-        elif vy < 0 and close("right"):
-            vy, reason = 0.0, "obstakel rechts van de drone"
+        vx, hit = toward("front", vx, 1)
+        if hit and ranges["front"] < near + 0.05:
+            reason = "obstakel voor de drone"
+        vx, hit = toward("back", vx, -1)
+        if hit and ranges["back"] < near + 0.05:
+            reason = "obstakel achter de drone"
+        vy, hit = toward("left", vy, 1)
+        if hit and ranges["left"] < near + 0.05:
+            reason = "obstakel links van de drone"
+        vy, hit = toward("right", vy, -1)
+        if hit and ranges["right"] < near + 0.05:
+            reason = "obstakel rechts van de drone"
 
         a = math.radians(t["yaw"])
         wx = vx * math.cos(a) - vy * math.sin(a)
@@ -557,6 +572,12 @@ class DroneLink:
             if not ok:
                 self.hub.log(f"{self.name}: kan niet opstijgen. {why}", "error")
                 return
+            # Na het armen even wachten, zodat de motoren echt klaar zijn voor het opstijgen
+            self.hub.log(f"{self.name}: gearmd, wacht even voor het opstijgen")
+            wait_end = time.time() + ARM_WAIT
+            while time.time() < wait_end and not self._land_request.is_set():
+                cmd.send_hover_setpoint(0, 0, 0, 0.0)
+                time.sleep(dt)
             steps = int(config.TAKEOFF_TIME * config.LOOP_HZ)
             for i in range(1, steps + 1):
                 if self._land_request.is_set():
@@ -693,10 +714,14 @@ class DroneLink:
                        "vloer met een patroon onder en is het licht genoeg?")
 
     def reset_estimator(self):
+        """Positie terug naar het startpunt. Zet de drone daarvoor eerst neer op de startplek."""
+        if self.mode != "idle" or self.t["z"] > 0.1:
+            self.hub.log(f"{self.name}: positie terugzetten kan alleen op de grond", "warn")
+            return
         self.param_set("kalman.resetEstimation", 1, quiet=True)
         time.sleep(0.1)
         self.param_set("kalman.resetEstimation", 0, quiet=True)
-        self.hub.log(f"{self.name}: positie op nul gezet")
+        self.hub.log(f"{self.name}: positie teruggezet naar het startpunt (zet hem daarvoor wel op de startplek)")
 
     def set_led(self, on):
         # Bit 7 zet de handmatige LED-besturing aan, bits 0-6 zijn de LED's.
