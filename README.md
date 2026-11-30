@@ -1,4 +1,4 @@
-# Crazyflie Control Panel
+# Control Panel (Crazyflie)
 
 Eén centraal paneel voor de Crazyflie, draaiend op Ubuntu. In de browser (op dezelfde
 computer) bedien je de drones, breng je een kamer in kaart, schrijf je Python-scripts en
