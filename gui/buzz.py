@@ -63,15 +63,24 @@ def status():
         return out
     try:
         brain, _ = _get_brain()
-        out["models"] = list(brain.providers["ollama"].models())
+        # Ollama geeft per model een dict met o.a. "name", bijv. "qwen3.5:2b"
+        out["models"] = [m["name"] if isinstance(m, dict) else str(m) for m in brain.providers["ollama"].models()]
         out["ollama"] = True
-        if out["model"] not in out["models"]:
+        if not has_model(out["model"], out["models"]):
             out["error"] = (f"Het model {out['model']} staat niet op deze laptop. "
                             f"Installeer het met: ollama pull {out['model']}")
     except Exception as e:
         out["ollama"] = False
         out["error"] = f"Ollama antwoordt niet ({e}). Staat Ollama aan op deze laptop?"
     return out
+
+
+def has_model(wanted, names):
+    """Staat het model erbij? "qwen3.5" zonder tag is hetzelfde als "qwen3.5:latest"."""
+    def norm(n):
+        n = (n or "").strip().lower()
+        return n if ":" in n else n + ":latest"
+    return norm(wanted) in {norm(n) for n in names}
 
 
 def _clean_context(raw):
