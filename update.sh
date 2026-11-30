@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 REPO="https://github.com/BasDijkstra1/CrazyflieDroneCoding.git"
-BRANCH="main"
+BRANCH="${1:-main}"     # ./update.sh dev haalt de branch dev op
 
 if ! command -v git >/dev/null 2>&1; then
     echo "==> git installeren"
