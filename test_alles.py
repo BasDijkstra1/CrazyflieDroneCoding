@@ -390,6 +390,23 @@ def noodstop_zet_motoren_direct_uit():
 
 
 @test
+def noodstop_tijdens_voorbereiden_stijgt_niet_alsnog_op():
+    import threading
+    from gui.hub import Hub
+    hub = Hub(sim=True, echo=False)
+    a = hub.drones["A"]
+    assert a.connect()
+    time.sleep(1.0)
+    threading.Thread(target=a.takeoff, daemon=True).start()
+    time.sleep(0.3)                     # nog bezig met controle en stilstaan
+    assert a._preparing
+    hub.emergency()
+    time.sleep(4.0)
+    assert a.mode == "idle" and a.t["z"] < 0.05, (a.mode, a.t["z"])
+    a.disconnect()
+
+
+@test
 def vergrendelde_drone_geeft_duidelijke_uitleg():
     from gui.hub import Hub
     hub = Hub(sim=True, echo=True)

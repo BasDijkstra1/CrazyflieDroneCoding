@@ -72,6 +72,8 @@ class DroneLink:
         self.status = "offline"
         self.mode = "idle"        # idle, manual, mission, test
         self._armed_at = 0.0      # wanneer de drone voor het laatst gearmd is
+        self._preparing = False   # bezig met controle voor het opstijgen
+        self._stop_at = 0.0       # laatste noodstop, motoren uit of landen
         self.scf = None
         self.guard = None
         self.led_on = False
@@ -439,6 +441,16 @@ class DroneLink:
         if self.status != "connected" or self.mode != "idle":
             self.hub.log(f"{self.name}: kan nu niet opstijgen ({self.status})", "warn")
             return
+        if self._preparing:
+            return                    # al bezig met voorbereiden
+        self._preparing = True
+        asked = time.time()
+        try:
+            self._takeoff(asked)
+        finally:
+            self._preparing = False
+
+    def _takeoff(self, asked):
         ok, _ = self.preflight()
         if not ok:
             self.hub.log(f"{self.name}: opstijgen geweigerd, los eerst de punten hierboven op", "warn")
@@ -448,6 +460,10 @@ class DroneLink:
             if not ok:
                 self.hub.log(f"{self.name}: opstijgen geweigerd. {why}", "warn")
                 return
+        # Noodstop, motoren uit of landen tijdens de voorbereiding: niet alsnog opstijgen.
+        if self._stop_at >= asked or self.status != "connected" or self.mode != "idle":
+            self.hub.log(f"{self.name}: opstijgen afgebroken", "warn")
+            return
         self.guard.killed = False
         self._land_request.clear()
         self.target_z = min(self.cfg["height"], config.MAX_HEIGHT)
@@ -522,6 +538,7 @@ class DroneLink:
                 -wx * math.sin(a) + wy * math.cos(a), reason)
 
     def land(self):
+        self._stop_at = time.time()
         if self.mode == "manual":
             self._land_request.set()
             self.hub.log(f"{self.name}: landen")
@@ -568,6 +585,7 @@ class DroneLink:
         Drie keer stop (een los pakketje kan verloren gaan) en daarna ontarmen, zodat de firmware zelf
         ook geen stuurcommando's meer uitvoert tot er opnieuw gearmd wordt.
         """
+        self._stop_at = time.time()
         if self.guard is None:
             return
         self.guard.killed = True
