@@ -198,7 +198,7 @@ class Hub:
         if self.check_busy:
             return {}
         if self.busy():
-            self.log("Land eerst alle drones", "warn")
+            self.log(f"Kan nu niet zoeken: {self.busy_reason()}", "warn")
             return {}
         self.check_busy = True
         results = {}
@@ -239,14 +239,30 @@ class Hub:
         finally:
             self.check_busy = False
 
+    def busy_reason(self):
+        """Waarom er nu niets aangepast mag worden. Leeg = niets bezig."""
+        if self.mission.active or self.mission.busy:
+            return "er loopt een missie"
+        if self.check_busy:
+            return "zoeken, verbinden en motortest is nog bezig"
+        for d in self.drones.values():
+            if d.mode == "idle":
+                continue
+            if not d.live and d.scf is None:
+                d.mode = "idle"        # niet verbonden: kan ook niet vliegen
+                continue
+            what = {"manual": "vliegt", "mission": "doet een missie", "test": "doet een test"}.get(d.mode, d.mode)
+            return f"drone {d.name} {what}"
+        return ""
+
     def busy(self):
-        return (self.mission.active or self.mission.busy or self.check_busy
-                or any(d.mode != "idle" for d in self.drones.values()))
+        return bool(self.busy_reason())
 
     def save_settings(self, new, force=False):
         """Instellingen opslaan. Geeft een lijst met fouten terug (leeg = gelukt). force: ook tijdens zoeken en testen."""
-        if self.busy() and not force:
-            return ["Instellingen kun je pas aanpassen als alle drones op de grond staan"]
+        why = self.busy_reason()
+        if why and not force:
+            return [f"Instellingen kun je nu niet aanpassen: {why}. Wacht tot dat klaar is of land eerst."]
         new_names = [d.get("name") for d in new.get("drones", [])]
         connected = [n for n, d in self.drones.items() if d.status not in ("offline", "error")]
         removed = [n for n in connected if n not in new_names]

@@ -496,7 +496,13 @@ def andere_drone_zonder_flow_deck_verbinden_en_testen():
 def main():
     ok = 0
     start = time.time()
-    for func in RESULTS:
+    # Optioneel een deel draaien: python test_alles.py 1/2  (eerste helft) of 2/2 (tweede helft)
+    todo = RESULTS
+    if len(sys.argv) > 1 and "/" in sys.argv[1]:
+        part, parts = (int(x) for x in sys.argv[1].split("/"))
+        size = -(-len(RESULTS) // parts)
+        todo = RESULTS[(part - 1) * size: part * size]
+    for func in todo:
         name = func.__name__.replace("_", " ")
         t0 = time.time()
         try:
@@ -507,8 +513,8 @@ def main():
             print(f"  FOUT  {name}")
             traceback.print_exc()
     shutil.rmtree(TMP, ignore_errors=True)
-    print(f"\n{ok} van {len(RESULTS)} tests gelukt in {time.time() - start:.0f} s")
-    return 0 if ok == len(RESULTS) else 1
+    print(f"\n{ok} van {len(todo)} tests gelukt in {time.time() - start:.0f} s")
+    return 0 if ok == len(todo) else 1
 
 
 if __name__ == "__main__":

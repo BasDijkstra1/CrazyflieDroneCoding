@@ -32,6 +32,16 @@ const pressed = new Set();
 
 const view = new Drone3D($('scene'));
 const map = new LiveMap($('map'));
+// Afstanden rustig tonen: de Multi-ranger springt een paar centimeter per meting.
+// Alleen voor de weergave; de beveiliging gebruikt de echte metingen.
+const calmed = {};
+function calm(k, v) {
+  if (v === null || v === undefined) { delete calmed[k]; return v; }
+  const old = calmed[k];
+  calmed[k] = old === undefined || Math.abs(v - old) > 0.25 ? v : old + (v - old) * 0.25;
+  return calmed[k];
+}
+
 const sparkGyro = new Spark($('spark-gyro'), 20);
 const sparkAcc = new Spark($('spark-acc'), 0.25);
 
@@ -335,7 +345,8 @@ function renderSelected() {
   const virtual = { ...t.ranges, down: t.zrange };
   const borderd = {};
   for (const [k] of RANGE_ROWS) {
-    let v = k === 'zrange' ? t.zrange : t.ranges[k];
+    let v = calm(k, k === 'zrange' ? t.zrange : t.ranges[k]);
+    if (v !== null && v !== undefined) virtual[k === 'zrange' ? 'down' : k] = v;
     const c = border[k];
     const useBorder = c !== undefined && c <= cfg.max_range && (v === null || v === undefined || c < v);
     if (useBorder) { v = c; borderd[k] = true; virtual[k] = c; }

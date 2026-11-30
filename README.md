@@ -394,3 +394,10 @@ Meldt hij dat cflib niet kan armen: `python -m pip install -U cflib`.
 - Aparte knoppen Armen en Ontarmen in het vliegpaneel. Armen laat de drone niet opstijgen; daarna klik je op Opstijgen.
 - "Positie terug naar startpunt" wacht nu eerst tot de IMU stilstaat, zet de Kalman-schatter aan (IMU, Flow deck en hoogtemeter samen), reset en wacht tot de schatting rustig is. Zet de drone daarvoor stil op de startplek.
 - Instellingen en Admin vallen niet meer weg als de browser een oudere `theme.js` heeft. De Admin-pagina toont een foutmelding onderin in plaats van een wit scherm.
+
+## Wijzigingen in versie 0.7
+
+- Op de grond houdt het paneel x en y vast. De Flow deck ziet de vloer dan te dichtbij en de schatting loopt weg, terwijl de drone stilstaat. Zodra hij vliegt, telt de echte schatting weer.
+- De afstanden van de Multi-ranger worden rustiger getoond. De beveiliging gebruikt nog steeds de echte metingen.
+- De melding "kan nu niet aanpassen" zegt nu waarom (welke drone vliegt of test, of dat zoeken nog bezig is). Een drone die niet verbonden is, telt niet meer als bezig.
+- `python3 test_alles.py 1/2` en `2/2` draaien de tests in twee helften.

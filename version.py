@@ -9,7 +9,7 @@ Is de code op schijf nieuwer dan wat de server heeft opgestart, dan staat er dat
 import os
 import subprocess
 
-VERSION = "0.6"
+VERSION = "0.7"
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 

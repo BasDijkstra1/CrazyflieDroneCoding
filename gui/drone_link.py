@@ -32,6 +32,7 @@ MAX_CLIMB = 0.5       # m/s
 MIN_HEIGHT = 0.15
 MOTOR_TEST_POWER = 12000   # van 65535, net genoeg om te draaien, niet om op te stijgen
 MOTOR_TEST_TIME = 0.8      # s per motor
+GROUND_Z = 0.08    # m: lager dan dit en niet aan het vliegen = op de grond
 ARM_WAIT = 1.0     # s wachten na het armen, voor het opstijgen
 DEADMAN = 0.5         # s zonder stuurcommando -> stil hangen
 
@@ -71,6 +72,7 @@ class DroneLink:
         # offline, connecting, reconnecting, connected, testing, flying, mission, error
         self.status = "offline"
         self.mode = "idle"        # idle, manual, mission, test
+        self._ground_xy = None    # vaste plek zolang de drone op de grond staat
         self.scf = None
         self.guard = None
         self.led_on = False
@@ -309,6 +311,14 @@ class DroneLink:
                 wx, wy, wyaw = to_world(data["stateEstimate.x"], data["stateEstimate.y"],
                                         data.get("stabilizer.yaw", 0.0),
                                         self.cfg["start"], self.cfg["start_yaw"])
+                # Op de grond ziet de Flow deck de vloer te dichtbij en meet hij ruis: de positieschatting
+                # loopt dan weg terwijl de drone stilstaat. Zolang hij niet vliegt, houden we x en y vast.
+                if self.mode not in ("manual", "mission") and data["stateEstimate.z"] < GROUND_Z:
+                    if self._ground_xy is None:
+                        self._ground_xy = (tuple(self.cfg["start"]) if t["x"] is None else (t["x"], t["y"]))
+                    wx, wy = self._ground_xy
+                else:
+                    self._ground_xy = None
                 t.update(x=wx, y=wy, z=data["stateEstimate.z"], yaw=wyaw,
                          roll=data.get("stabilizer.roll", 0.0),
                          pitch=data.get("stabilizer.pitch", 0.0))
@@ -756,6 +766,7 @@ class DroneLink:
         if self.mode != "idle" or self.t["z"] > 0.1:
             self.hub.log(f"{self.name}: positie terugzetten kan alleen op de grond", "warn")
             return
+        self._ground_xy = tuple(self.cfg["start"])   # op de grond: weer op het startpunt
         self.param_set("kalman.resetEstimation", 1, quiet=True)
         time.sleep(0.1)
         self.param_set("kalman.resetEstimation", 0, quiet=True)
