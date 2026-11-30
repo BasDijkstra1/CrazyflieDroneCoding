@@ -60,8 +60,8 @@ cd crazyflie_mapping
 ```
 Later updaten gaat met `./update.sh`: het haalt de nieuwste versie op, werkt de Python-pakketten
 bij en herstart het paneel (dat vraagt om sudo en mag niet tijdens een vlucht). Per laptop blijven
-`settings.json`, `admin.json`, `data/`, `cache/` en eigen scripts (alles in `scripts/` dat niet met een
-cijfer begint) lokaal en worden niet overschreven.
+`settings.json`, `admin.json`, `data/`, `cache/` en eigen scripts (alles in `scripts/`) lokaal en
+worden niet overschreven.
 
 `deploy/admin_preset.json` (het gedeelde wachtwoord als hash) staat in `.gitignore`. Zet de repository
 op GitHub op **privé** als je het bestand toch via git wilt verspreiden, en haal dan die regel weg.
@@ -86,8 +86,12 @@ Test of de Crazyradio gezien wordt: `lsusb | grep -i 1915` (moet een regel geven
 Kies in de tab **Scripts** een bestand of maak er een met **Nieuw**. `Ctrl+S` slaat op,
 `Ctrl+Enter` voert uit. De uitvoer staat in de console, foutmeldingen in het rood.
 
-- Scripts staan in `scripts/`. Er staan drie voorbeelden in (accu lezen, 5 seconden hoveren, en
-  een voorbeeld dat ook zonder drone werkt).
+- De standaard scripts staan in `standaard_scripts/` (in git, dus op elke laptop). Er staan drie
+  voorbeelden in (accu lezen, 5 seconden hoveren, en een voorbeeld dat ook zonder drone werkt).
+  Een script toevoegen of aanpassen: zet het in die map op `D:\crazyflie_mapping`, push, en draai
+  `./update.sh` op de laptops.
+- Past een student een standaard script aan, dan wordt dat een eigen kopie in `scripts/`. Met
+  Terugzetten komt het standaard script terug. Eigen scripts en kopieën staan in `scripts/`.
 - `import cf_script` geeft de radio-adressen uit de instellingen: `cf_script.uri("A")`.
 - Gebruik `cflib` zoals in de Bitcraze-voorbeelden (`SyncCrazyflie`, `MotionCommander`).
 - De Crazyradio kan maar door één programma tegelijk gebruikt worden. Is een drone verbonden
@@ -252,7 +256,8 @@ crazyflie_mapping/
 ├── deploy/              udev-regels voor de Crazyradio en het sjabloon van de systemd-service
 ├── settings.json        jouw instellingen (wordt gemaakt bij Opslaan)
 ├── admin.json           admin-instellingen en de wachtwoordhash (alleen leesbaar voor jou)
-├── scripts/             jouw Python-scripts uit de tab Scripts
+├── standaard_scripts/   standaard scripts voor alle laptops (in git)
+├── scripts/             eigen scripts en aangepaste kopieën (alleen op deze laptop)
 ├── cf_script.py         hulpje voor scripts (radio-adressen uit de instellingen)
 ├── test_panel.py        tests van scripts, admin en paneel
 ├── config.py            standaardwaarden en controle van de instellingen

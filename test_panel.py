@@ -32,6 +32,10 @@ async def main():
     tmp = tempfile.mkdtemp(prefix="cf_panel_")
     env = dict(os.environ, CF_NO_DEFAULT_PASSWORD="1", CF_DATA_DIR=os.path.join(tmp, "data"), CF_ADMIN_FILE=os.path.join(tmp, "admin.json"),
                CF_SETTINGS_FILE=os.path.join(tmp, "settings.json"))     # jouw eigen instellingen blijven ongemoeid
+    std = os.path.join(tmp, "standaard")
+    os.makedirs(std)
+    open(os.path.join(std, "00_basis.py"), "w").write("print('standaard')\n")
+    env["CF_STANDARD_DIR"] = std
     proc = subprocess.Popen([sys.executable, "start_interface.py", "--sim", "--no-browser", "--port", str(PORT)],
                             cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     try:
@@ -85,6 +89,27 @@ async def main():
             check("geen patroon Eigen route meer", s_ == 200 and "route" not in d["patterns"], d["patterns"])
             r = await http.get(BASE + "/web/waypoints.html")
             check("Waypoint Studio-pagina is weg", r.status == 404, r.status)
+
+            print("Standaard scripts")
+            s, d = await j("GET", "/api/scripts")
+            item = [x for x in d["scripts"] if x["name"] == "00_basis.py"]
+            check("standaard script staat in de lijst", item and item[0]["standard"] and not item[0]["modified"], d)
+            s, d = await j("DELETE", "/api/scripts/00_basis.py")
+            check("standaard script kan niet verwijderd worden", not d["ok"])
+            s, d = await j("PUT", "/api/scripts/00_basis.py", {"code": "print('anders')\n"})
+            s, d = await j("GET", "/api/scripts")
+            item = [x for x in d["scripts"] if x["name"] == "00_basis.py"][0]
+            check("aangepast standaard script wordt een eigen kopie", item["modified"] and item["standard"])
+            s, d = await j("GET", "/api/scripts/00_basis.py")
+            check("aanpassing wordt teruggelezen", "anders" in d["code"])
+            s, d = await j("PUT", "/api/scripts/00_basis.py", {"code": "print('standaard')\n"})
+            s, d = await j("GET", "/api/scripts")
+            item = [x for x in d["scripts"] if x["name"] == "00_basis.py"][0]
+            check("weer gelijk aan het standaard script: geen kopie", not item["modified"])
+            await j("PUT", "/api/scripts/00_basis.py", {"code": "print('anders')\n"})
+            s, d = await j("DELETE", "/api/scripts/00_basis.py")
+            s, d = await j("GET", "/api/scripts/00_basis.py")
+            check("terugzetten geeft het standaard script terug", d["code"] == "print('standaard')\n")
 
             print("Scripts")
             msgs = []
@@ -286,7 +311,7 @@ def clean_start_checks():
         check("nieuwe boot: gegevens gewist", cleanstart.run() is True)
         check("instellingen, vluchten, cache en eigen script weg",
               not any(os.path.exists(f) for f in files[:4]))
-        check("voorbeeldscript blijft", os.path.exists(files[4]))
+        check("ook een script met een cijfer ervoor is een eigen script en gaat weg", not os.path.exists(files[4]))
         check("browser krijgt nieuw boot-id", cleanstart.token() == "boot-2")
     finally:
         (config.ROOT, config.SETTINGS_FILE, config.DATA_DIR, config.CACHE_DIR, cleanstart.STAMP,
