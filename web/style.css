@@ -483,6 +483,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .buzz-dock { position: fixed; right: 14px; bottom: 10px; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
 .buzz-dock > * { pointer-events: auto; }
 .buzz-dock buzz-assistant { width: 112px; }
-.buzz-form { display: flex; gap: 6px; align-items: center; padding: 6px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--border-strong); box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
+.buzz-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: 360px; padding: 6px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--border-strong); box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
 .buzz-form input { width: 240px; height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--panel-2); outline: none; }
 .buzz-form input:focus { border-color: var(--accent-hi); }
+.buzz-log { flex-basis: 100%; max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 2px 2px 6px; }
+.buzz-msg { padding: 6px 9px; border-radius: 8px; font-size: 12.5px; line-height: 1.45; white-space: pre-wrap; max-width: 92%; }
+.buzz-msg.jij { align-self: flex-end; background: var(--accent); color: #fff; }
+.buzz-msg.buzz { align-self: flex-start; background: var(--panel-2); border: 1px solid var(--border); }
+.buzz-msg.fout { align-self: flex-start; color: var(--danger-text); border: 1px solid rgba(235, 87, 87, .35); }

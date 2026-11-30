@@ -22,6 +22,26 @@ function context() {
   };
 }
 
+// Gesprek van deze sessie, zodat een student een antwoord later nog kan teruglezen
+const history = [];
+function addHistory(who, text) {
+  history.push({ who, text });
+  while (history.length > 30) history.shift();
+  const log = $('buzz-log');
+  log.innerHTML = '';
+  for (const h of history) {
+    const el = document.createElement('div');
+    el.className = 'buzz-msg ' + h.who;
+    el.textContent = h.text;             // als tekst, nooit als HTML
+    log.appendChild(el);
+  }
+  log.classList.toggle('hidden', !history.length);
+  log.scrollTop = log.scrollHeight;
+}
+
+// Leestijd van de tekstballon: minstens 15 s, langere antwoorden langer (hoogstens 60 s)
+const readTime = text => Math.min(60000, 15000 + 60 * (text || '').length);
+
 function openForm(open) {
   $('buzz-form').classList.toggle('hidden', !open);
   if (open) $('buzz-input').focus();
@@ -37,8 +57,14 @@ async function ask(question) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: question, context: context() }),
     })).json();
-    if (r.ok) bridge.speak(ticket, r);
-    else { bridge.stop(); $('buzz').speak(r.error, { duration: 6000 }); }
+    if (r.ok) {
+      addHistory('buzz', r.reply.message);
+      bridge.speak(ticket, r);
+    } else {
+      bridge.stop();
+      addHistory('fout', r.error);
+      $('buzz').speak(r.error, { duration: readTime(r.error) });
+    }
   } catch (e) {
     bridge.stop();
     $('buzz').speak('Ik kan de server nu niet bereiken.', { duration: 5000 });
@@ -63,6 +89,7 @@ export function initBuzz() {
     log: () => {},
   });
   bridge.setPreset('calm');
+  bridge.readTime = readTime;
   buzz.addEventListener(BUZZ_EVENTS.interact, () => openForm($('buzz-form').classList.contains('hidden')));
   $('buzz-close').addEventListener('click', () => openForm(false));
   $('buzz-form').addEventListener('submit', e => {
@@ -70,6 +97,7 @@ export function initBuzz() {
     const q = $('buzz-input').value.trim();
     if (!q) return;
     $('buzz-input').value = '';
+    addHistory('jij', q);
     ask(q);
   });
   $('buzz-input').addEventListener('keydown', e => { if (e.key === 'Escape') openForm(false); });

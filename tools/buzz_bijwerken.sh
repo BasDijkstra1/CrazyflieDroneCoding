@@ -26,6 +26,8 @@ cp "$TMP/dcc-buzz/src/"* "$APP/web/vendor/buzz/"
   done )
 cp "$TMP/dcc-buzz-brain/buzz_brain/lab/character-bridge.js" "$APP/web/buzz-bridge.js"
 sed -i "s#'/character/src/buzz.js'#'/web/vendor/buzz/buzz.js'#" "$APP/web/buzz-bridge.js"
+# Leestijd van de tekstballon instelbaar maken (het paneel geeft langere teksten meer tijd)
+sed -i "s#duration: 6100,#duration: this.readTime ? this.readTime(result.reply.message) : 6100,#" "$APP/web/buzz-bridge.js"
 
 BUZZ=$(git -C "$TMP/dcc-buzz" rev-parse --short HEAD)
 BRAIN=$(git -C "$TMP/dcc-buzz-brain" rev-parse --short HEAD)

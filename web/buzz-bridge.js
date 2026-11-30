@@ -101,7 +101,7 @@ export class CharacterBridge {
     };
     buzz.addEventListener(BUZZ_EVENTS.speechEnd, ticket.onEnd, { once: true });
     const spoken = buzz.speak(result.reply.message, {
-      duration: 6100, typing: decision.typing, avoid: this.avoid, signal: ticket.motion.signal,
+      duration: this.readTime ? this.readTime(result.reply.message) : 6100, typing: decision.typing, avoid: this.avoid, signal: ticket.motion.signal,
     });
     if (!spoken) {
       this.stop();
