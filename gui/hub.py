@@ -128,9 +128,17 @@ class Hub:
         thorough=True zoekt ook op alle adressen E7E7E7E7E0 t/m EF (duurt langer).
         """
         if self.scan_state["busy"]:
+            # Er loopt al een zoekactie (bijvoorbeeld die bij het opstarten): wacht op de uitkomst.
+            end = time.time() + 30
+            while self.scan_state["busy"] and time.time() < end:
+                time.sleep(0.2)
             return self.scan_state["found"]
         if self.mission.active or self.mission.busy:
             self.log("Zoeken kan niet tijdens een missie", "warn")
+            return self.scan_state["found"]
+        if any(d.mode != "idle" for d in self.drones.values()):
+            # Zoeken gebruikt dezelfde Crazyradio en zou de stuurcommando's ophouden.
+            self.log("Zoeken kan niet terwijl een drone vliegt of test", "warn")
             return self.scan_state["found"]
         self.scan_state = dict(self.scan_state, busy=True)
         self.log("Grondig zoeken naar drones… (dit duurt even)" if thorough else "Zoeken naar drones…")

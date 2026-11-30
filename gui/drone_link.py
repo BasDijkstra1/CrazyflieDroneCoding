@@ -154,6 +154,11 @@ class DroneLink:
             return self.live
         if self.status != "reconnecting":
             self._set_status("connecting")
+        # Loopt er nog een zoekactie (bijvoorbeeld die bij het opstarten), dan eerst die laten afmaken:
+        # zoeken en verbinden tegelijk op één Crazyradio gaat mis.
+        end = time.time() + 20
+        while self.hub.scan_state.get("busy") and time.time() < end:
+            time.sleep(0.2)
         self._closing = False
         if not quiet:
             self.hub.log(f"{self.name}: verbinden…")
