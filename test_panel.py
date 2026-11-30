@@ -87,6 +87,8 @@ async def main():
             check("wachtwoord alleen als hash opgeslagen", "scrypt$" in stored and "testwachtwoord" not in stored)
             s, d = await j("GET", "/api/admin/settings")
             check("admin-instellingen na inloggen", s == 200 and "ollama_host" in d["settings"])
+            s_, d = await j("GET", "/api/version")
+            check("versienummer bekend", s_ == 200 and d["version"] and "restart_needed" in d, d)
             s, d = await j("POST", "/api/admin/settings", {"manual_url": "https://github.com/bas/handleiding"})
             s, d = await j("GET", "/api/public")
             check("handleiding-URL aanpasbaar", d["manual_url"] == "https://github.com/bas/handleiding")

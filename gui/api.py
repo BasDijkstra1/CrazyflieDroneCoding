@@ -80,6 +80,11 @@ def require_admin(request):
 
 # ------------------------------------------------------------ openbaar
 
+async def version_info(request):
+    import version
+    return web.json_response(version.info())
+
+
 async def public(request):
     return web.json_response({
         "manual_url": admin.get("manual_url"),
@@ -329,6 +334,7 @@ async def admin_assistant_test(request):
 def setup_routes(app):
     r = app.router
     r.add_get("/api/public", public)
+    r.add_get("/api/version", version_info)
     r.add_get("/manual-proxy", manual_proxy)
     r.add_get("/api/route", route_get)
     r.add_post("/api/route", route_post)

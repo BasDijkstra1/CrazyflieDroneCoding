@@ -1,5 +1,7 @@
 // Admin-pagina: inloggen, instellingen, radio-adressen, assistent testen, wachtwoord wijzigen.
 
+import { showVersion } from './version.js';
+
 const $ = id => document.getElementById(id);
 const post = (url, data) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(data || {}) }).then(r => r.json().catch(() => ({ ok: false, error: 'Geen geldig antwoord van de server' })));
@@ -160,3 +162,5 @@ $('shutdown').addEventListener('click', async () => {
 });
 
 init();
+
+showVersion($('version-text'));

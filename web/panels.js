@@ -1,5 +1,7 @@
 // Instellingen, eerdere vluchten en het afspelen van een vlucht op de live kaart.
 
+import { showVersion } from './version.js';
+
 let ctx = null;
 let schema = null;
 let player = null;
@@ -34,6 +36,7 @@ async function openSettings() {
   schema = await (await fetch('/api/settings')).json();
   fillSettings(schema.settings);
   $('settings-errors').classList.add('hidden');
+  showVersion($('version-text'));
   $('settings').classList.remove('hidden');
 }
 

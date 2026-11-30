@@ -7,6 +7,8 @@ settings.json
 data/
 cache/
 _to_delete/
+# Boot-stempel voor schoon starten: per laptop, anders blokkeert hij update.sh
+.last_boot
 .cf_test/
 
 # Eigen scripts blijven lokaal; alleen de voorbeelden (beginnen met een cijfer) worden gedeeld
