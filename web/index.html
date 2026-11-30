@@ -33,6 +33,7 @@
       <span id="server-text">Verbinden met server…</span>
       <span id="sim-badge" class="badge hidden">Simulatie</span>
     </div>
+    <button id="buzz-chat-open" class="btn btn-ghost hidden" title="Chat met Buzz, de AI-assistent">Chat met Buzz</button>
     <button id="manual-open" class="btn btn-ghost btn-manual" title="Handleiding in een zijpaneel">Handleiding</button>
     <button id="fs-toggle" class="btn btn-ghost" title="Volledig scherm aan of uit (F11)">⛶</button>
     <button id="open-sessions" class="btn btn-ghost">Eerdere vluchten</button>
@@ -358,15 +359,30 @@
     <iframe id="manual-frame" title="Handleiding" sandbox="allow-scripts allow-popups"></iframe>
   </aside>
   <!-- Buzz, de AI-assistent: rechtsonder, klik erop om een vraag te stellen -->
+  <!-- Buzz voor snelle vragen: klik op Buzz rechtsonder, het antwoord komt in de tekstballon -->
   <div id="buzz-dock" class="buzz-dock hidden">
-    <form id="buzz-form" class="buzz-form hidden" autocomplete="off">
-      <div id="buzz-log" class="buzz-log hidden" aria-live="polite"></div>
-      <input id="buzz-input" maxlength="500" placeholder="Vraag het Buzz…" aria-label="Vraag aan Buzz">
-      <button id="buzz-send" class="btn btn-sm btn-primary">Vraag</button>
-      <button type="button" id="buzz-close" class="btn btn-sm btn-ghost" aria-label="Sluiten">✕</button>
+    <form id="buzz-quick" class="buzz-quick hidden" autocomplete="off">
+      <input id="buzz-quick-input" maxlength="500" placeholder="Snelle vraag aan Buzz…" aria-label="Snelle vraag aan Buzz">
+      <button id="buzz-quick-send" class="btn btn-sm btn-primary">Vraag</button>
+      <button type="button" id="buzz-quick-close" class="btn btn-sm btn-ghost" aria-label="Sluiten">✕</button>
     </form>
     <buzz-assistant id="buzz"></buzz-assistant>
   </div>
+
+  <!-- Chat met Buzz: apart venster, het hele gesprek is terug te lezen -->
+  <aside id="buzz-chat" class="buzz-side hidden" aria-label="Chat met Buzz">
+    <div class="manual-head">
+      <strong>Chat met Buzz</strong>
+      <span class="spacer"></span>
+      <button type="button" id="buzz-new" class="btn btn-ghost btn-sm" title="Gesprek wissen en opnieuw beginnen">Nieuw gesprek</button>
+      <button type="button" id="buzz-chat-close" class="btn btn-ghost btn-sm" title="Sluiten">Sluiten ✕</button>
+    </div>
+    <div id="buzz-log" class="buzz-log" aria-live="polite"></div>
+    <form id="buzz-form" class="buzz-form" autocomplete="off">
+      <input id="buzz-input" maxlength="500" placeholder="Stel een vraag aan Buzz…" aria-label="Vraag aan Buzz">
+      <button id="buzz-send" class="btn btn-sm btn-primary">Stuur</button>
+    </form>
+  </aside>
   <script type="module" src="/web/app.js"></script>
   <script type="module" src="/web/buzz-panel.js"></script>
 </body>

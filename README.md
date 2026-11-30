@@ -373,7 +373,10 @@ andere snelheid antwoordt, telt maar één keer. Later kan een laptop een vaste 
 
 ## Buzz, de AI-assistent
 
-Buzz staat rechtsonder in het paneel. Klik erop, typ een vraag en Buzz antwoordt in een tekstballon.
+Buzz staat rechtsonder in het paneel. Voor een **snelle vraag** klik je op Buzz, typ je de vraag en
+antwoordt Buzz in een tekstballon. **Chat met Buzz** (knop bovenin, links naast Handleiding) opent een
+apart chatvenster met het hele gesprek, ook de snelle vragen. Staat de handleiding open, dan staat de chat
+ernaast. Met **Nieuw gesprek** begin je opnieuw.
 Hij krijgt het script en de console uit het tabblad Scripts mee, en de status van de drone. Bij een
 foutmelding in de console helpt hij met zoeken in plaats van het antwoord voor te zeggen.
 
