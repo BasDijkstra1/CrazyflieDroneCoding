@@ -343,6 +343,27 @@ def opstijgen_armt_de_drone_eerst():
 
 
 @test
+def noodstop_zet_motoren_direct_uit():
+    from gui.hub import Hub
+    hub = Hub(sim=True, echo=False)
+    a = hub.drones["A"]
+    assert a.connect()
+    time.sleep(1.0)
+    a.takeoff()
+    time.sleep(3.0)
+    assert a.t["z"] > 0.25, a.t["z"]
+    t0 = time.time()
+    hub.emergency()
+    assert time.time() - t0 < 0.2                        # de noodstop zelf wacht nergens op
+    time.sleep(0.5)
+    assert a.scf.body.armed is False                     # ontarmd: firmware voert niets meer uit
+    assert all(m == 0 for m in a.scf.body._motor_values()), a.scf.body._motor_values()
+    time.sleep(2.5)
+    assert a.mode == "idle"
+    a.disconnect()
+
+
+@test
 def vergrendelde_drone_geeft_duidelijke_uitleg():
     from gui.hub import Hub
     hub = Hub(sim=True, echo=True)

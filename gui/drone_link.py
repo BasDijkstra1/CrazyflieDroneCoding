@@ -534,15 +534,29 @@ class DroneLink:
         self._on_lost()
 
     def kill(self):
-        """Motoren direct uit. De drone valt naar beneden."""
+        """
+        Motoren direct uit. De drone valt naar beneden.
+        Eerst de stopcommando's, dan pas de rest: zo snel mogelijk de lucht in.
+        Drie keer stop (een los pakketje kan verloren gaan) en daarna ontarmen, zodat de firmware zelf
+        ook geen stuurcommando's meer uitvoert tot er opnieuw gearmd wordt.
+        """
         if self.guard is None:
             return
         self.guard.killed = True
         self._land_request.set()
-        try:
-            self.scf.cf.commander.send_stop_setpoint()
-        except Exception:
-            pass
+        cf = self.scf.cf if self.scf else None
+        if cf is not None:
+            for _ in range(3):
+                try:
+                    cf.commander.send_stop_setpoint()
+                except Exception:
+                    pass
+            platform = getattr(cf, "platform", None)
+            if platform is not None and hasattr(platform, "send_arming_request"):
+                try:
+                    platform.send_arming_request(False)
+                except Exception:
+                    pass
         if self.mode == "mission":
             self.hub.mission.stop_drone(self.name)
         self.hub.log(f"{self.name}: motoren uit", "error")

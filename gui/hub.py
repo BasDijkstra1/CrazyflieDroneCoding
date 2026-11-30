@@ -106,14 +106,12 @@ class Hub:
             d.land()
 
     def emergency(self):
-        """Noodstop: missie stoppen en alle drones laten landen."""
-        self.log("NOODSTOP: alle drones landen", "error")
-        self.mission.stop()
+        """Noodstop: bij alle drones die verbonden zijn direct de motoren uit, daarna de missie stoppen."""
         for d in self.drones.values():
-            if d.mode == "manual":
-                d.land()
-            elif d.mode == "test" and d.guard is not None:
-                d.guard.killed = True   # motortest direct stoppen
+            if d.guard is not None and d.scf is not None:
+                d.kill()
+        self.log("NOODSTOP: alle motoren uit", "error")
+        self.mission.stop()
 
     # ------------------------------------------------------------ zoeken en testen
 
