@@ -23,3 +23,14 @@
     toggle() { this.set(theme === 'light' ? 'dark' : 'light'); },
   };
 })();
+
+// Versienummer tonen (Instellingen en Admin) en melden als de server oudere code draait
+window.CFVersion = async function (el) {
+  try {
+    const v = await (await fetch('/api/version')).json();
+    el.textContent = `versie ${v.version}` + (v.commit ? ` · ${v.commit}` : '') +
+      (v.restart_needed ? ` · nieuwere versie (${v.on_disk}) staat klaar: herstart het paneel` : '');
+    el.style.color = v.restart_needed ? 'var(--warn)' : '';
+    return v;
+  } catch (e) { el.textContent = ''; return null; }
+};

@@ -119,6 +119,9 @@ async def main():
             check("B komt terug met zijn eigen instellingen", [x["name"] for x in d["settings"]["drones"]] == ["A", "B"])
             await j("POST", "/api/admin/settings", {"second_drone": False})
 
+            s_, d = await j("GET", "/api/version")
+            check("versienummer bekend", s_ == 200 and d["version"] and "restart_needed" in d, d)
+
             print("Standaard scripts")
             s, d = await j("GET", "/api/scripts")
             item = [x for x in d["scripts"] if x["name"] == "00_basis.py"]

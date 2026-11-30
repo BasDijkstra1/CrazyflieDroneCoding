@@ -125,6 +125,10 @@ en luisteradres, scriptmap, maximale scripttijd en automatisch openen van de bro
   in volledig scherm (Chrome/Chromium: F11 om te stoppen; Firefox kioskmodus: Alt+F4 sluit het
   venster). Uitzetten kan op de admin-pagina. De knop ⛶ rechtsboven schakelt volledig scherm.
 
+### Versienummer
+
+Bovenin Instellingen en op de admin-pagina staat `versie 0.4 · ebbc70a`: het versienummer uit `version.py` en de korte git-code van de bestanden op die laptop. Na `./update.sh` en een herstart moet de code op elke laptop gelijk zijn aan die op jouw computer (`git log --oneline -1`). Staat er dat een nieuwere versie klaarstaat, dan is het paneel na de update nog niet herstart. Verhoog `VERSION` in `version.py` als je iets wijzigt dat de laptops moeten krijgen.
+
 ### Standaard scripts, lichte weergave
 
 De standaard scripts staan in de map `standaard_scripts/` (naast `main.py`). Elk `.py`-bestand daar staat in het tabblad Scripts op elke laptop. Voeg er een toe of pas er een aan met een gewone editor, ververs de pagina om het te zien, en verspreid het met `git push` en `./update.sh`. Past een student een standaard script aan, dan wordt dat een eigen kopie in `scripts/` (wordt bij schoon starten gewist); met *Terugzetten* komt het standaard script terug.

@@ -149,3 +149,5 @@ $('shutdown').addEventListener('click', async () => {
 init();
 
 $('theme-toggle').addEventListener('click', () => window.CFTheme.toggle());
+
+window.CFVersion($('version-text'));

@@ -34,6 +34,7 @@ async function openSettings() {
   schema = await (await fetch('/api/settings')).json();
   fillSettings(schema.settings);
   $('settings-errors').classList.add('hidden');
+  window.CFVersion($('version-text'));
   $('settings').classList.remove('hidden');
 }
 
