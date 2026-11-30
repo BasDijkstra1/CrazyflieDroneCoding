@@ -77,6 +77,16 @@ function onConfig(msg) {
   $('map-legend').innerHTML = Object.entries(cfg.drones).map(([n, d]) =>
     `<span><i class="swatch" style="background:${colors[n]}"></i>${n} · ${Math.round(d.height * 100)} cm</span>`).join('');
 
+  // Mapping (missie en live kaart) staat aan of uit via Admin
+  const mapping = !!cfg.mapping;
+  $('mission-section').classList.toggle('hidden', !mapping);
+  $('map-panel').classList.toggle('hidden', !mapping);
+  $('center').classList.toggle('no-map', !mapping);
+  $('open-sessions').classList.toggle('hidden', !mapping);   // eerdere vluchten horen bij Mapping
+  if (mapping) requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));   // kaart en 3D opnieuw schalen
+  const count = Object.keys(cfg.drones).length;
+  $('drone-hint').textContent = count > 1 ? `1 – ${count} om te kiezen` : '';
+
   if (first || oldNames !== Object.keys(cfg.drones).join()) {
     buildCards();
     if (first) { buildBars(); buildMotors(); }

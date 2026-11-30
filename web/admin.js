@@ -8,7 +8,7 @@ const post = (url, data) => fetch(url, { method: 'POST', headers: { 'Content-Typ
 
 const TEXT = ['manual_url', 'bind_host', 'scripts_dir'];
 const NUM = ['port', 'script_max_seconds'];
-const SWITCH = ['auto_open_browser', 'fullscreen', 'clean_start'];
+const SWITCH = ['mapping_enabled', 'second_drone', 'auto_open_browser', 'fullscreen', 'clean_start'];
 
 function show(el, kind, text) {
   el.textContent = text;

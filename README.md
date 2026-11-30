@@ -110,6 +110,10 @@ alleen als hash (scrypt) bewaard in `admin.json`. Na 5 foute pogingen is inlogge
 geblokkeerd. Je vergeet het wachtwoord? Stop het paneel, verwijder `admin.json` en kies een nieuw
 wachtwoord (de overige admin-instellingen zijn dan ook weer standaard).
 
+Functies (Admin): **Mapping** zet de missie, de live kaart en Eerdere vluchten in het paneel aan
+(standaard uit). **Tweede drone gebruiken** laat drone B meedoen (standaard alleen A). B blijft in
+`settings.json` bewaard als hij uit staat.
+
 Instelbaar: handleiding-URL, radio-adres per drone (radio, kanaal, snelheid, adres), poort
 en luisteradres, scriptmap, maximale scripttijd en automatisch openen van de browser.
 

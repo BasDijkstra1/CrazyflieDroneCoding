@@ -108,8 +108,30 @@ CACHE_DIR = os.path.join(ROOT, "cache")
 _settings = {}
 
 
+_drone_max = 99     # hoeveel drones meedoen (Admin: 1, of 2 met "Tweede drone gebruiken"); de rest blijft bewaard
+
+
+def set_drone_max(n):
+    """Admin bepaalt hoeveel drones meedoen. De overige drones blijven in settings.json staan."""
+    global _drone_max
+    _drone_max = max(1, int(n))
+    if _settings:
+        _apply(_settings)
+
+
+def drone_max():
+    return _drone_max
+
+
+def all_drones():
+    """Alle drones uit de instellingen, ook die nu niet meedoen."""
+    return copy.deepcopy(_settings["drones"])
+
+
 def current_settings():
-    return copy.deepcopy(_settings)
+    s = copy.deepcopy(_settings)
+    s["drones"] = s["drones"][:_drone_max]
+    return s
 
 
 def resolve_drones(drone_list, room_width):
@@ -213,7 +235,7 @@ def _apply(s):
     ROOM = (0.0, 0.0, float(s["ROOM_LENGTH"]), float(s["ROOM_WIDTH"]))
     MAP_MIN = (ROOM[0] - MAP_PADDING, ROOM[1] - MAP_PADDING)
     MAP_MAX = (ROOM[2] + MAP_PADDING, ROOM[3] + MAP_PADDING)
-    DRONES = resolve_drones(s["drones"], ROOM[3])
+    DRONES = resolve_drones(s["drones"][:_drone_max], ROOM[3])
 
 
 def _normalize(raw):
@@ -255,6 +277,10 @@ def save(new):
     errors = validate(s)
     if errors:
         return errors
+    if _settings:
+        # Drones die nu niet meedoen blijven bewaard
+        names = {d["name"] for d in s["drones"]}
+        s["drones"] += [d for d in _settings["drones"][_drone_max:] if d["name"] not in names]
     with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
         json.dump(s, f, indent=2, ensure_ascii=False)
     _apply(s)

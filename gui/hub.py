@@ -9,6 +9,7 @@ import threading
 import time
 
 import config
+from gui import admin
 from core import decks as deck_info
 from core.errors import explain
 from drivers import scan as driver_scan
@@ -72,6 +73,7 @@ class Hub:
             "margin": config.ROOM_MARGIN,
             "map": {"min": config.MAP_MIN, "max": config.MAP_MAX},
             "limits": {"speed": MAX_SPEED, "yaw": MAX_YAW_RATE, "climb": MAX_CLIMB},
+            "mapping": bool(admin.get("mapping_enabled")),
             "flight_time": config.FLIGHT_TIME,
             "pattern": config.PATTERN,
             "patterns": config.PATTERNS,
@@ -161,7 +163,10 @@ class Hub:
     def add_found(self, uri):
         """Een gevonden drone toevoegen aan de instellingen, met een vrije naam en startplek."""
         s = config.current_settings()
-        used = {d["name"] for d in s["drones"]}
+        if len(s["drones"]) >= config.drone_max():
+            self.log("Een tweede drone gebruiken staat uit. Een beheerder zet dat aan op de admin-pagina.", "warn")
+            return None
+        used = {d["name"] for d in config.all_drones()}
         name = next(c for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if c not in used)
         # Startplek: de plek langs y die het verst van de andere startplekken ligt.
         ys = [d["start"][1] for d in s["drones"]]
@@ -256,6 +261,24 @@ class Hub:
         return []
 
     # ------------------------------------------------------------ eerdere vluchten
+
+    def check_drone_max(self, n):
+        """Mag het aantal drones naar n? Een drone die wegvalt moet eerst zijn losgekoppeld."""
+        keep = {d["name"] for d in config.all_drones()[:n]}
+        busy = [x for x, d in self.drones.items() if x not in keep and d.status not in ("offline", "error")]
+        if busy:
+            return f"Verbreek eerst drone {', '.join(busy)} voordat je het aantal drones verlaagt"
+        return None
+
+    def sync_drones(self):
+        """Na een wijziging van het aantal drones: de drones in de hub gelijk trekken met config."""
+        for n, cfg in config.DRONES.items():
+            if n in self.drones:
+                self.drones[n].cfg = cfg
+            else:
+                self.drones[n] = DroneLink(n, cfg, self)
+        for n in [n for n in self.drones if n not in config.DRONES]:
+            del self.drones[n]
 
     def sessions(self):
         out = []

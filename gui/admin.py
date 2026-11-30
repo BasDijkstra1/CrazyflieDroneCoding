@@ -34,6 +34,8 @@ LOCK_SECONDS = 60         # ...dan zo lang geen nieuwe pogingen
 
 DEFAULTS = {
     "manual_url": "https://www.bitcraze.io/documentation/tutorials/",
+    "mapping_enabled": False,     # missie en live kaart (kamer in kaart brengen) tonen
+    "second_drone": False,        # tweede drone gebruiken (standaard één drone per laptop)
     "bind_host": "127.0.0.1",
     "port": 8080,
     "scripts_dir": "scripts",
@@ -45,6 +47,8 @@ DEFAULTS = {
 
 LABELS = {
     "manual_url": "Handleiding (webadres)",
+    "mapping_enabled": "Mapping (missie en live kaart)",
+    "second_drone": "Tweede drone gebruiken",
     "bind_host": "Luister op adres (herstart nodig)",
     "port": "Poort (herstart nodig)",
     "scripts_dir": "Map met scripts",
@@ -118,7 +122,13 @@ def load():
     _data["password_hash"] = preset["password_hash"] if _managed else raw.get("password_hash", "")
     if not _data["password_hash"] and USE_DEFAULT_PASSWORD:
         _data["password_hash"] = DEFAULT_PASSWORD_HASH
+    _push()
     return _data
+
+
+def _push():
+    """Instellingen van Admin die de rest van het programma moet weten."""
+    config.set_drone_max(2 if _data.get("second_drone") else 1)
 
 
 def managed():
@@ -177,6 +187,7 @@ def save(new):
     with _lock:
         _data.update(s)
         _write()
+    _push()
     return []
 
 

@@ -26,6 +26,8 @@ from core.drone_state import DroneState  # noqa: E402
 from core.errors import explain  # noqa: E402
 from core.explorer import PATTERNS, make_explorer  # noqa: E402
 from core.safety import Action, allowed_rect, check, remove_approach  # noqa: E402
+from gui import admin  # noqa: E402,F401  (leest admin.json; in de tests doen alle drones mee)
+config.set_drone_max(8)
 
 RESULTS = []
 

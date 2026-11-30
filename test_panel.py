@@ -84,6 +84,24 @@ async def main():
             s, d = await j("POST", "/api/admin/password", {"old": "testwachtwoord", "new": "nieuwwachtwoord"})
             check("wachtwoord wijzigen", d["ok"])
 
+            print("Functies via Admin")
+            s_, d = await j("GET", "/api/settings")
+            check("standaard Mapping uit en één drone", d["mapping"] is False and [x["name"] for x in d["settings"]["drones"]] == ["A"], d["settings"]["drones"])
+            s_, d = await j("POST", "/api/admin/settings", {"mapping_enabled": True, "second_drone": True})
+            check("Mapping en tweede drone aanzetten", d["ok"], d)
+            s_, d = await j("GET", "/api/settings")
+            check("nu Mapping aan en drones A en B", d["mapping"] is True and [x["name"] for x in d["settings"]["drones"]] == ["A", "B"])
+            seed = d["settings"]; seed["drones"][1]["height"] = 0.7
+            s_, d = await j("POST", "/api/settings", seed)
+            await j("POST", "/api/admin/settings", {"mapping_enabled": False, "second_drone": False})
+            s_, d = await j("GET", "/api/settings")
+            check("weer één drone", [x["name"] for x in d["settings"]["drones"]] == ["A"])
+            s_, d = await j("POST", "/api/settings", d["settings"])
+            await j("POST", "/api/admin/settings", {"second_drone": True})
+            s_, d = await j("GET", "/api/settings")
+            check("B komt terug met zijn eigen instellingen", d["settings"]["drones"][1]["height"] == 0.7, d["settings"]["drones"])
+            await j("POST", "/api/admin/settings", {"second_drone": False})
+
             print("Lichte weergave")
             r = await http.get(BASE + "/web/theme.js")
             check("theme.js wordt geserveerd", r.status == 200)
@@ -150,7 +168,7 @@ async def main():
             ok = await collect(lambda m: m["kind"] == "exit")
             outs = [m["text"] for m in msgs if m["kind"] == "out"]
             errs = " ".join(m["text"] for m in msgs if m["kind"] == "err")
-            check("output in de console", ok and any(t.startswith("hallo 2") for t in outs), outs)
+            check("output in de console", ok and any(t.startswith("hallo 1") for t in outs), outs)
             check("foutmelding apart in de console", "ValueError: bewust" in errs, errs)
 
             msgs.clear()

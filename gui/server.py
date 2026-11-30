@@ -165,6 +165,7 @@ async def get_settings(request):
         "schema": config.SCHEMA,
         "patterns": config.PATTERNS,
         "defaults": config.DEFAULTS,
+        "mapping": bool(admin.get("mapping_enabled")),
     })
 
 
