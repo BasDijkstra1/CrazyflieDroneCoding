@@ -478,3 +478,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 /* Instellingen: hint bij een grens van Admin */
 .lim { display: block; color: var(--faint); font-size: 11px; margin-top: 2px; }
 .empty-drones { padding: 4px 0 10px; }
+
+/* ---------- Buzz ---------- */
+.buzz-dock { position: fixed; right: 14px; bottom: 10px; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
+.buzz-dock > * { pointer-events: auto; }
+.buzz-dock buzz-assistant { width: 112px; }
+.buzz-form { display: flex; gap: 6px; align-items: center; padding: 6px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--border-strong); box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
+.buzz-form input { width: 240px; height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--panel-2); outline: none; }
+.buzz-form input:focus { border-color: var(--accent-hi); }

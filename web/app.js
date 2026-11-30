@@ -67,6 +67,7 @@ function onConfig(msg) {
   const first = cfg === null;
   const oldNames = cfg ? Object.keys(cfg.drones).join() : '';
   cfg = msg;
+  window.dispatchEvent(new CustomEvent('cf-config', { detail: cfg }));
   try { applyLimits(); } catch (e) { console.error(e); }
   Object.keys(cfg.drones).forEach((n, i) => { colors[n] = PALETTE[i % PALETTE.length]; });
   $('sim-badge').classList.toggle('hidden', !cfg.sim);

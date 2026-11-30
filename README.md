@@ -371,6 +371,20 @@ wordt hij verbonden en worden de motoren getest. Staan er meer drones aan in het
 eigen drone met **Toevoegen** in de lijst onder de zoekknoppen. Eén drone die op buurkanalen of een
 andere snelheid antwoordt, telt maar één keer. Later kan een laptop een vaste drone krijgen.
 
+## Buzz, de AI-assistent
+
+Buzz staat rechtsonder in het paneel. Klik erop, typ een vraag en Buzz antwoordt in een tekstballon.
+Hij krijgt het script en de console uit het tabblad Scripts mee, en de status van de drone. Bij een
+foutmelding in de console helpt hij met zoeken in plaats van het antwoord voor te zeggen.
+
+- Het figuurtje komt uit `dhrzwakenberg/dcc-buzz`, het brein uit `dhrzwakenberg/dcc-buzz-brain`. Ze staan
+  als kopie in `web/vendor/buzz/` en `vendor/buzz_brain/` (zie `vendor/LEESMIJ.txt`). Bijwerken:
+  `bash tools/buzz_bijwerken.sh`, daarna testen en pushen.
+- Het brein draait in het paneel zelf; er is geen aparte server nodig. Het taalmodel komt van Ollama op
+  de laptop (standaard `qwen3.5:2b`). `./update.sh` haalt het model op als het er nog niet staat.
+- Admin, kaart "Buzz": aan of uit, bron (Ollama of vaste antwoorden om te testen), model en adres van
+  Ollama. Met **Controleren** zie je of Ollama antwoordt en of het model op de laptop staat.
+
 ## Grenzen en border
 
 Grenzen werken in drie lagen: een vaste grens in de code, een plafond van Admin en de waarde van de

@@ -1,0 +1,9 @@
+Buzz, de AI-assistent, komt uit twee repositories van de Drone Coding Challenge:
+Figuurtje: dcc-buzz 1d77b64
+Brein: dcc-buzz-brain d3fcf8b
+
+De bestanden staan hier als kopie (web/vendor/buzz/ en vendor/buzz_brain/), zodat elke laptop ze
+met een gewone update krijgt, ook zonder extra installatie. Bijwerken naar een nieuwere versie:
+    bash tools/buzz_bijwerken.sh
+Daarna testen, committen en pushen. Pas de bestanden hier niet met de hand aan; doe dat in de
+repositories van Buzz zelf.
