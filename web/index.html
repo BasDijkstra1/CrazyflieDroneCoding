@@ -26,7 +26,6 @@
     <nav class="tabs" aria-label="Weergave">
       <button data-view="panel" class="active">Panel</button>
       <button data-view="scripts">Scripts</button>
-      <button data-view="waypoints">Waypoints</button>
     </nav>
     <div class="top-status">
       <span id="server-dot" class="dot"></span>
@@ -291,34 +290,6 @@
     </section>
   </main>
 
-  <main class="waypoints hidden" id="view-waypoints">
-    <div id="wp-menu" class="wp-menu">
-      <section class="wp-list">
-        <h2>Waypoints</h2>
-        <p class="muted small">De route voor de drone, in meters vanaf de startplek. X is vooruit, Y is naar links. Kies daarna bij Missie het patroon <b>Eigen route</b>.</p>
-        <table class="wp-table">
-          <thead><tr><th>#</th><th>X (m)</th><th>Y (m)</th><th></th></tr></thead>
-          <tbody id="wp-rows"></tbody>
-        </table>
-        <div class="wp-buttons">
-          <button id="wp-add" class="btn btn-sm">+ Punt toevoegen</button>
-          <button id="wp-square" class="btn btn-sm btn-ghost">Voorbeeld: vierkant</button>
-          <button id="wp-clear" class="btn btn-sm btn-ghost">Alles wissen</button>
-          <span class="spacer"></span>
-          <button id="wp-save" class="btn btn-sm btn-primary">Opslaan</button>
-        </div>
-        <div id="wp-msg" class="msg hidden"></div>
-        <button id="wp-studio" class="btn btn-sm btn-ghost wp-studio">Kaarteditor (Waypoint Studio) openen</button>
-      </section>
-      <section class="wp-map">
-        <svg id="wp-svg" viewBox="-1 -1 8 8" preserveAspectRatio="xMidYMid meet"></svg>
-        <p class="muted small">De drone start op het groene punt. De lijn laat de volgorde zien.</p>
-      </section>
-    </div>
-    <button id="wp-back" class="btn btn-sm hidden">← Terug naar het menu</button>
-    <iframe id="wp-frame" class="hidden" title="Waypoint Studio" data-src="/web/waypoints.html"></iframe>
-  </main>
-
   <div id="settings" class="modal hidden">
     <div class="modal-card wide">
       <div class="panel-head"><div class="panel-title">Instellingen <span id="version-text" class="muted small mono"></span></div>
@@ -373,7 +344,6 @@
     <iframe id="manual-frame" title="Handleiding" sandbox="allow-scripts allow-popups"></iframe>
   </aside>
   <script type="module" src="/web/app.js"></script>
-  <script type="module" src="/web/waypoints.js"></script>
   <script type="module" src="/web/helper.js"></script>
 </body>
 </html>

@@ -65,7 +65,6 @@ PATTERNS = {
     "wall": "Muur volgen",
     "grid": "Raster (heen en weer)",
     "bounce": "Willekeurig stuiteren",
-    "route": "Eigen route (menu Waypoints)",
 }
 
 # ---------------------------------------------------------------------------
@@ -222,6 +221,8 @@ def _normalize(raw):
     for key in DEFAULTS:
         if key in raw:
             s[key] = raw[key]
+    if s["PATTERN"] not in PATTERNS:
+        s["PATTERN"] = DEFAULTS["PATTERN"]     # bijv. het oude patroon 'route' (Waypoints bestaat niet meer)
     for d in s["drones"]:
         d.setdefault("start_yaw", 0.0)
         if isinstance(d.get("start"), tuple):
