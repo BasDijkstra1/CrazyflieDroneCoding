@@ -53,6 +53,9 @@ r = merge_duplicates(["radio://0/79/2M/E7E7E7E7E7", "radio://0/80/2M/E7E7E7E7E7"
 check("bekende uri wint", r == ["radio://0/80/2M/E7E7E7E7E7"], r)
 r = merge_duplicates(["radio://0/20/2M/E7E7E7E7E7", "radio://0/80/2M/E7E7E7E7E7", "radio://0/80/2M/E7E7E7E7E8"])
 check("ver uit elkaar of ander adres blijven apart", len(r) == 3, r)
+from core.sensors import decode_supervisor, supervisor_problem
+check("gearmd is geen firmwarefout (kan-armen-bit staat dan uit)", supervisor_problem(decode_supervisor(0b1010)) is None)
+check("niet armbaar en niet gearmd is wel een fout", supervisor_problem(decode_supervisor(0)) is not None)
 print("Grenzen en plafonds")
 config.set_limits({"MAX_HEIGHT": 1.0, "MAX_SPEED": 0.5, "BORDER_RANGE": 3.0, "BATTERY_MIN": 3.4,
                    "BATTERY_TAKEOFF_MIN": 3.7, "OBSTACLE_MIN": 0.3})

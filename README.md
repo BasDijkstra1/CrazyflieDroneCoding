@@ -401,3 +401,9 @@ Meldt hij dat cflib niet kan armen: `python -m pip install -U cflib`.
 - De afstanden van de Multi-ranger worden rustiger getoond. De beveiliging gebruikt nog steeds de echte metingen.
 - De melding "kan nu niet aanpassen" zegt nu waarom (welke drone vliegt of test, of dat zoeken nog bezig is). Een drone die niet verbonden is, telt niet meer als bezig.
 - `python3 test_alles.py 1/2` en `2/2` draaien de tests in twee helften.
+
+## Wijzigingen in versie 0.8
+
+- Firmwarefout na armen opgelost. Na het armen zet de firmware het bit "kan gearmd worden" uit; het paneel zag dat als een fout en weigerde op te stijgen. Gearmd telt nu als klaar.
+- Stil op de grond en niet gearmd: gyroscoop op nul, hoek, versnelling en afstanden worden rustig getoond. Pak je hem op, arm je hem of vliegt hij, dan zie je meteen de echte metingen.
+- Zoeken: één drone die op buurkanalen of een andere snelheid antwoordt, telt maar één keer.

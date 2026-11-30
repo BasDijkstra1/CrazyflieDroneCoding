@@ -73,6 +73,7 @@ class DroneLink:
         self.status = "offline"
         self.mode = "idle"        # idle, manual, mission, test
         self._ground_xy = None    # vaste plek zolang de drone op de grond staat
+        self._held = None         # rustige waarden zolang hij stil op de grond staat
         self.scf = None
         self.guard = None
         self.led_on = False
@@ -291,6 +292,41 @@ class DroneLink:
         except Exception as e:
             self.hub.log(f"{self.name}: landen mislukt ({explain(e)})", "error")
 
+    def _steady_at_rest(self, t):
+        """
+        Staat de drone stil op de grond en is hij niet gearmd, dan is elke beweging in de metingen ruis
+        (trilling van de IMU, de Multi-ranger springt een paar centimeter). Dan tonen we hem ook stil:
+        gyroscoop op nul, hoek, versnelling en afstanden rustig. Pakt iemand hem op (gyroscoop boven de
+        drempel), armt hij of vliegt hij, dan gelden meteen weer de echte metingen.
+        """
+        sv = decode_supervisor(t["supervisor"])
+        armed = bool(sv and (sv["armed"] or sv["flying"]))
+        gyro = [self.raw.get("gyro.x", 0.0), self.raw.get("gyro.y", 0.0), self.raw.get("gyro.z", 0.0)]
+        rest = (self.mode not in ("manual", "mission") and not armed and t["z"] < GROUND_Z
+                and all(abs(g) < GYRO_STILL for g in gyro))
+        if not rest:
+            self._held = None
+            return
+        raw = {"roll": self.raw.get("stabilizer.roll", t["roll"]), "pitch": self.raw.get("stabilizer.pitch", t["pitch"]),
+               "yaw": t["yaw"], "acc": list(t["acc"]), "ranges": dict(t["ranges"]), "zrange": t["zrange"]}
+        h = self._held
+        if h is None:
+            self._held = h = raw
+        else:
+            def follow(old, new, k=0.05, jump=None):
+                if new is None or old is None or (jump is not None and abs(new - old) > jump):
+                    return new
+                return old + (new - old) * k
+            h["roll"] = follow(h["roll"], raw["roll"], 0.02)
+            h["pitch"] = follow(h["pitch"], raw["pitch"], 0.02)
+            h["yaw"] = h["yaw"] + ((raw["yaw"] - h["yaw"] + 540) % 360 - 180) * 0.02
+            h["acc"] = [follow(a, b, 0.1) for a, b in zip(h["acc"], raw["acc"])]
+            h["ranges"] = {k: follow(h["ranges"].get(k), v, 0.15, jump=0.15) for k, v in raw["ranges"].items()}
+            h["zrange"] = follow(h["zrange"], raw["zrange"], 0.15, jump=0.15)
+        t.update(roll=h["roll"], pitch=h["pitch"], yaw=h["yaw"], gyro=[0.0, 0.0, 0.0], acc=list(h["acc"]),
+                 zrange=h["zrange"])
+        t["ranges"].update(h["ranges"])
+
     def _on_link_quality(self, quality):
         with self._lock:
             self.t["link"] = quality
@@ -343,6 +379,7 @@ class DroneLink:
             if "motor.m1" in data:
                 t["motor_log"] = True
                 t["motors"] = [data.get(f"motor.m{i}", 0) for i in range(1, 5)]
+            self._steady_at_rest(t)
             t["updated"] = time.time()
             ranges = dict(t["ranges"])
             vbat = t["vbat"]
