@@ -32,6 +32,7 @@ MAX_CLIMB = 0.5       # m/s
 MIN_HEIGHT = 0.15
 MOTOR_TEST_POWER = 12000   # van 65535, net genoeg om te draaien, niet om op te stijgen
 MOTOR_TEST_TIME = 0.8      # s per motor
+ARM_WAIT = 1.0        # s tussen armen en opstijgen
 DEADMAN = 0.5         # s zonder stuurcommando -> stil hangen
 
 
@@ -70,6 +71,7 @@ class DroneLink:
         # offline, connecting, reconnecting, connected, testing, flying, mission, error
         self.status = "offline"
         self.mode = "idle"        # idle, manual, mission, test
+        self._armed_at = 0.0      # wanneer de drone voor het laatst gearmd is
         self.scf = None
         self.guard = None
         self.led_on = False
@@ -427,6 +429,7 @@ class DroneLink:
             time.sleep(0.1)
             sv = decode_supervisor(self.t["supervisor"])
             if sv and sv["armed"]:
+                self._armed_at = time.time()
                 self.hub.log(f"{self.name}: gearmd", "ok")
                 return True, ""
         return False, ("Armen lukt niet. " + (supervisor_problem(sv) or
@@ -533,6 +536,31 @@ class DroneLink:
         self.scf.body.fail()
         self._on_lost()
 
+    def arm(self):
+        """Alleen armen: de motoren zijn dan klaar, maar de drone stijgt nog niet op."""
+        if self.status != "connected" or self.mode != "idle":
+            self.hub.log(f"{self.name}: armen kan alleen als hij verbonden is en op de grond staat", "warn")
+            return False
+        ok, why = self.ensure_armed()
+        if ok:
+            self._armed_at = time.time()
+            self.hub.log(f"{self.name}: gearmd. Klik op Opstijgen als je klaar bent", "ok")
+        else:
+            self.hub.log(f"{self.name}: armen lukt niet. {why}", "error")
+        return ok
+
+    def disarm(self):
+        """Motoren weer vergrendelen (alleen op de grond)."""
+        if self.status != "connected" or self.mode != "idle":
+            return False
+        platform = getattr(self.scf.cf, "platform", None) if self.scf else None
+        if platform is None or not hasattr(platform, "send_arming_request"):
+            self.hub.log(f"{self.name}: deze cflib-versie kan niet ontarmen", "warn")
+            return False
+        platform.send_arming_request(False)
+        self.hub.log(f"{self.name}: niet meer gearmd")
+        return True
+
     def kill(self):
         """
         Motoren direct uit. De drone valt naar beneden.
@@ -571,6 +599,13 @@ class DroneLink:
             if not ok:
                 self.hub.log(f"{self.name}: kan niet opstijgen. {why}", "error")
                 return
+            # Net gearmd: de firmware heeft even nodig voordat de motoren reageren.
+            wait = ARM_WAIT - (time.time() - self._armed_at)
+            if wait > 0:
+                self.hub.log(f"{self.name}: gearmd, opstijgen over {wait:.1f} s")
+                end = time.time() + wait
+                while time.time() < end and not self._land_request.is_set():
+                    time.sleep(0.05)
             steps = int(config.TAKEOFF_TIME * config.LOOP_HZ)
             for i in range(1, steps + 1):
                 if self._land_request.is_set():

@@ -49,7 +49,7 @@
       <section class="section">
         <div class="section-title">Drones <span id="drone-hint" class="hint"></span></div>
         <div id="drone-list" class="drone-list"></div>
-        <button id="check-all" class="btn btn-primary block-sm">Zoeken, verbinden en motortest</button>
+        <button id="check-all" class="btn btn-primary block-sm">Zoeken en verbinden</button>
         <div class="btn-row three mt-sm">
           <button id="scan" class="btn btn-sm">Alleen zoeken</button>
           <button id="scan-deep" class="btn btn-sm" title="Zoekt ook op alle adressen E7E7E7E7E0 t/m EF. Duurt langer.">Grondig zoeken</button>
@@ -94,9 +94,13 @@
     <!-- Rechts: besturing en sensoren van de gekozen drone -->
     <aside class="inspector">
       <section class="section">
-        <div class="section-title">Besturing <span class="hint">eerst Controle, dan opstijgen</span></div>
+        <div class="section-title">Besturing <span class="hint">controle, armen, opstijgen</span></div>
         <div id="checks" class="checks"></div>
         <button id="btn-check" class="btn btn-sm block-sm">Controle voor de start</button>
+        <div class="btn-row">
+          <button id="btn-arm" class="btn" title="Motoren klaarzetten. De drone stijgt nog niet op.">Armen</button>
+          <button id="btn-disarm" class="btn" title="Motoren weer vergrendelen">Ontarmen</button>
+        </div>
         <div class="btn-row">
           <button id="btn-takeoff" class="btn btn-primary">Opstijgen <kbd>T</kbd></button>
           <button id="btn-land" class="btn">Landen <kbd>L</kbd></button>

@@ -242,7 +242,8 @@ class SimBody:
         return self.armed and not self.locked and not self.crashed
 
     def supervisor_info(self):
-        bits = [not self.locked, self.armed, AUTO_ARM, self.can_fly(),
+        # Zoals de echte firmware: na het armen staat 'kan gearmd worden' uit.
+        bits = [not self.locked and not self.armed, self.armed, AUTO_ARM, self.can_fly(),
                 self.active and self.z > 0.05, False, self.locked, self.crashed]
         return sum(1 << i for i, on in enumerate(bits) if on)
 

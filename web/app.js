@@ -177,7 +177,7 @@ function onState(msg) {
   if (msg.scan) renderScan(msg.scan);
   const anyBusy = msg.check_busy || msg.mission.active || msg.mission.busy;
   $('check-all').disabled = anyBusy;
-  $('check-all').textContent = msg.check_busy ? 'Bezig met zoeken en testen…' : 'Zoeken, verbinden en motortest';
+  $('check-all').textContent = msg.check_busy ? 'Bezig met zoeken en verbinden…' : 'Zoeken en verbinden';
   $('scan').disabled = anyBusy || (msg.scan && msg.scan.busy);
   $('scan-deep').disabled = $('scan').disabled;
   for (const [name, t] of Object.entries(msg.drones)) {
@@ -302,6 +302,11 @@ function renderSelected() {
 
   // Besturing
   $('btn-takeoff').disabled = !(t.status === 'connected' && t.mode === 'idle');
+  const ground = t.status === 'connected' && t.mode === 'idle';
+  const armed = /gearmd/.test(t.firmware || '');
+  $('btn-arm').disabled = !ground || armed;
+  $('btn-arm').textContent = armed ? 'Gearmd ✓' : 'Armen';
+  $('btn-disarm').disabled = !ground || !armed;
   $('btn-land').disabled = !['flying', 'mission'].includes(t.status);
   $('btn-kill').disabled = !live;
   $('btn-check').disabled = !(t.status === 'connected' && t.mode === 'idle');
@@ -523,6 +528,8 @@ $('fs-toggle').addEventListener('click', () => {
 $('speed').addEventListener('input', e => { $('speed-val').textContent = `${parseFloat(e.target.value).toFixed(2)} m/s`; });
 $('btn-takeoff').addEventListener('click', () => send({ type: 'takeoff', drone: selected }));
 $('btn-land').addEventListener('click', () => send({ type: 'land', drone: selected }));
+$('btn-arm').addEventListener('click', () => send({ type: 'arm', drone: selected }));
+$('btn-disarm').addEventListener('click', () => send({ type: 'disarm', drone: selected }));
 $('btn-kill').addEventListener('click', () => send({ type: 'kill', drone: selected }));
 $('emergency').addEventListener('click', () => send({ type: 'emergency' }));
 $('connect-all').addEventListener('click', () => send({ type: 'connect_all' }));
@@ -530,7 +537,7 @@ $('scan').addEventListener('click', () => send({ type: 'scan' }));
 $('scan-deep').addEventListener('click', () => send({ type: 'scan', thorough: true }));
 const MOTOR_WARNING = 'De motoren gaan één voor één kort draaien.\n\nStaan de drones plat op de grond en is er niets bij de propellers?';
 $('check-all').addEventListener('click', () => {
-  if (confirm(MOTOR_WARNING)) send({ type: 'check_all', motor_test: true });
+  send({ type: 'check_all', motor_test: false });
 });
 $('btn-motor').addEventListener('click', () => {
   if (confirm(MOTOR_WARNING)) send({ type: 'motor_test', drone: selected });
