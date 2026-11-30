@@ -31,7 +31,9 @@ MAX_CLIMB = 0.5       # m/s
 MIN_HEIGHT = 0.15
 MOTOR_TEST_POWER = 12000   # van 65535, net genoeg om te draaien, niet om op te stijgen
 MOTOR_TEST_TIME = 0.8      # s per motor
-OBSTACLE_SLOW = 0.25  # m: zo ver voor de obstakelgrens begint de drone af te remmen
+OBSTACLE_SLOW = 0.25  # m: zo ver voor de obstakelgrens begint de drone (bij stilstand) af te remmen
+OBSTACLE_REACT = 0.6  # s: per m/s snelheid begint het afremmen zoveel eerder (reactietijd + uitrollen)
+OBSTACLE_PUSH = 0.15  # m/s: zo hard duwt de drone zich terug als hij binnen de grens komt
 ARM_WAIT = 1.0        # s tussen armen en opstijgen
 DEADMAN = 0.5         # s zonder stuurcommando -> stil hangen
 
@@ -496,32 +498,40 @@ class DroneLink:
         reason = ""
 
         # Obstakels (Multi-ranger), in het assenstelsel van de drone: vx = vooruit, vy = links.
-        # Binnen OBSTACLE_MIN niet verder die kant op; in de zone daarvoor al rustig afremmen,
-        # zodat de drone niet doorschiet tot binnen de grens.
+        # Voor de grens remt de drone af; hoe harder hij vliegt, hoe eerder dat begint. Is hij toch
+        # binnen de grens gekomen (doorschieten, wegdrijven), dan duwt hij zich rustig terug, ook
+        # als niemand stuurt. Zo stopt hij echt op de ingestelde afstand.
         near = config.OBSTACLE_MIN
         ranges = t["ranges"]
+        blocked = []
 
         def toward_obstacle(v, side):
+            """
+            v is de snelheid richting dit obstakel (positief = ernaartoe). Geeft de toegestane snelheid
+            en hoe hard de drone zich van dit obstakel af moet duwen.
+            """
             d = ranges.get(side)
-            if d is None or d >= near + OBSTACLE_SLOW:
-                return v, False
-            if d <= near:
-                return 0.0, True
-            return v * (d - near) / OBSTACLE_SLOW, False
+            if d is None:
+                return v, 0.0
+            if d < near:
+                blocked.append(side)
+                return min(v, 0.0), OBSTACLE_PUSH * min(1.0, (near - d) / 0.10)
+            zone = OBSTACLE_SLOW + max(v, 0.0) * OBSTACLE_REACT
+            if v <= 0 or d >= near + zone:
+                return v, 0.0
+            return v * (d - near) / zone, 0.0
 
-        hit = False
-        if vx > 0:
-            vx, hit = toward_obstacle(vx, "front")
-            reason = "obstakel voor de drone" if hit else reason
-        elif vx < 0:
-            vx, hit = toward_obstacle(vx, "back")
-            reason = "obstakel achter de drone" if hit else reason
-        if vy > 0:
-            vy, hit = toward_obstacle(vy, "left")
-            reason = "obstakel links van de drone" if hit else reason
-        elif vy < 0:
-            vy, hit = toward_obstacle(vy, "right")
-            reason = "obstakel rechts van de drone" if hit else reason
+        vx, push_front = toward_obstacle(vx, "front")
+        vx, push_back = toward_obstacle(-vx, "back")
+        vx = -vx + push_back - push_front
+        vy, push_left = toward_obstacle(vy, "left")
+        vy, push_right = toward_obstacle(-vy, "right")
+        vy = -vy + push_right - push_left
+        top = config.MAX_SPEED
+        vx, vy = _clamp(vx, -top, top), _clamp(vy, -top, top)
+        if blocked:
+            nl = {"front": "voor", "back": "achter", "left": "links van", "right": "rechts van"}
+            reason = "obstakel " + nl[blocked[0]] + " de drone"
 
         a = math.radians(t["yaw"])
         wx = vx * math.cos(a) - vy * math.sin(a)
