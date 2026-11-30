@@ -477,7 +477,22 @@ window.addEventListener('message', e => {
 
 // ---------- handleiding in een zijpaneel (geen nieuw tabblad)
 let manualStart = '';
+// Eigen handleiding: in hetzelfde thema (licht/donker) als het paneel
+const manualTheme = () => (window.CFTheme ? window.CFTheme.get() : 'dark');
+const localManual = url => /^\/handleiding(\/|$)/.test(url || '');
+let manualPage = '';          // pagina die nu open staat in de eigen handleiding
+window.addEventListener('message', e => {
+  if (e.source === $('manual-frame').contentWindow && e.data && typeof e.data.manualPage === 'string'
+      && localManual(e.data.manualPage)) manualPage = e.data.manualPage;
+});
+window.addEventListener('themechange', () => {
+  if (manualStart && localManual(manualStart)) {
+    manualStart = manualStart.split('?')[0] + '?thema=' + manualTheme();
+    $('manual-frame').src = (manualPage || manualStart.split('?')[0]) + '?thema=' + manualTheme();
+  }
+});
 function manualSrc(p) {
+  if (localManual(p.manual_url)) return p.manual_url.split('?')[0] + '?thema=' + manualTheme();
   return p.manual_proxied ? '/manual-proxy?url=' + encodeURIComponent(p.manual_url) : p.manual_url;
 }
 function closeManual() { $('manual-panel').classList.add('hidden'); }

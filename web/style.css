@@ -421,7 +421,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .manual.hidden { display: none; }
 .manual-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
 .manual-head .spacer { flex: 1; }
-.manual iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+.manual iframe { flex: 1; width: 100%; border: 0; background: var(--bg); }
 
 /* Admin als laag over het paneel */
 .admin-overlay { position: fixed; inset: 0; z-index: 80; background: var(--bg); }

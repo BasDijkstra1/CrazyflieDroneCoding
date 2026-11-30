@@ -21,21 +21,57 @@ IMAGE_TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "g
                "svg": "image/svg+xml"}
 
 STYLE = """
-:root { color-scheme: light; }
-body { margin: 0; font: 15px/1.6 -apple-system, "Segoe UI", system-ui, sans-serif; color: #1a1d23; background: #fff; }
-main { max-width: 760px; margin: 0 auto; padding: 18px 22px 40px; }
-nav { display: flex; gap: 12px; font-size: 13px; padding: 10px 22px; border-bottom: 1px solid #e3e5e9; background: #f6f7f9; position: sticky; top: 0; }
-nav .grow { flex: 1; }
-a { color: #3f4bc0; }
-h1 { font-size: 24px; margin: 6px 0 14px; } h2 { font-size: 19px; margin: 26px 0 8px; } h3 { font-size: 16px; margin: 20px 0 6px; }
-table { border-collapse: collapse; margin: 10px 0 16px; width: 100%; font-size: 14px; }
-th, td { border: 1px solid #dfe2e7; padding: 6px 9px; text-align: left; vertical-align: top; }
-th { background: #f2f3f6; font-weight: 600; }
-code { font: 13px/1.5 ui-monospace, Consolas, monospace; background: #f2f3f6; padding: 1px 4px; border-radius: 4px; }
-pre { background: #f6f7f9; border: 1px solid #e3e5e9; border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
-pre code { background: none; padding: 0; }
-img { max-width: 100%; }
-li { margin: 3px 0; }
+:root {
+  --bg: #08090a; --panel: #0f1011; --panel-2: #151617; --border: rgba(255,255,255,.07); --border-strong: rgba(255,255,255,.12);
+  --text: #f7f8f8; --muted: #8a8f98; --faint: #5c6068; --accent: #5e6ad2; --accent-hi: #7170ff; --link: #9ea6ff;
+  --warn-bg: rgba(242,201,76,.08); --warn: #f2c94c;
+  --font: "Inter", "Inter Variable", -apple-system, "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", "SF Mono", ui-monospace, Consolas, monospace;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #f4f5f7; --panel: #ffffff; --panel-2: #eef0f3; --border: rgba(20,24,33,.10); --border-strong: rgba(20,24,33,.18);
+  --text: #1a1d23; --muted: #565c66; --faint: #868c96; --accent: #5e6ad2; --accent-hi: #4651bd; --link: #4651bd;
+  --warn-bg: rgba(185,132,8,.08); --warn: #b98408;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14.5px/1.65 var(--font); letter-spacing: -.005em; -webkit-font-smoothing: antialiased; }
+.top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 20px;
+  background: var(--panel); border-bottom: 1px solid var(--border); font-size: 13px; }
+.top .crumb { color: var(--muted); }
+.top .grow { flex: 1; }
+.wrap { display: grid; grid-template-columns: 220px minmax(0, 1fr); max-width: 1080px; margin: 0 auto; }
+aside { position: sticky; top: 45px; align-self: start; max-height: calc(100vh - 45px); overflow-y: auto; padding: 18px 10px 18px 20px; font-size: 13px; }
+aside .label { color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; margin: 0 0 8px 8px; }
+aside a { display: block; padding: 5px 8px; border-radius: 6px; color: var(--muted); text-decoration: none; }
+aside a:hover { background: var(--panel-2); color: var(--text); }
+aside a.here { background: var(--panel-2); color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
+main { padding: 26px 28px 60px; max-width: 760px; min-width: 0; }
+@media (max-width: 760px) { .wrap { grid-template-columns: 1fr; } aside { display: none; } main { padding: 18px 18px 50px; } }
+h1 { font-size: 26px; line-height: 1.25; letter-spacing: -.02em; font-weight: 600; margin: 0 0 16px; }
+h2 { font-size: 18px; letter-spacing: -.01em; font-weight: 600; margin: 34px 0 10px; padding-top: 4px; }
+h3 { font-size: 15px; font-weight: 600; margin: 24px 0 8px; }
+p { margin: 0 0 12px; }
+a { color: var(--link); text-underline-offset: 2px; }
+strong { font-weight: 600; color: var(--text); }
+ul, ol { padding-left: 22px; margin: 0 0 14px; }
+li { margin: 4px 0; }
+li::marker { color: var(--faint); }
+table { width: 100%; border-collapse: separate; border-spacing: 0; margin: 12px 0 18px; font-size: 13.5px;
+  border: 1px solid var(--border-strong); border-radius: 10px; overflow: hidden; background: var(--panel); }
+th, td { padding: 8px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+tr:last-child td { border-bottom: 0; }
+th { background: var(--panel-2); font-weight: 600; font-size: 12.5px; color: var(--muted); }
+code { font: 12.5px/1.5 var(--mono); background: var(--panel-2); border: 1px solid var(--border); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--panel); border: 1px solid var(--border-strong); border-radius: 10px; padding: 14px 16px; overflow-x: auto; margin: 12px 0 18px; }
+pre code { background: none; border: 0; padding: 0; font-size: 12.5px; line-height: 1.6; }
+img { max-width: 100%; border-radius: 10px; border: 1px solid var(--border); }
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 40px; }
+.pager a { display: block; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: 10px; text-decoration: none; color: var(--text); background: var(--panel); }
+.pager a:hover { border-color: var(--accent); }
+.pager small { display: block; color: var(--faint); font-size: 11.5px; }
+.pager .next { text-align: right; grid-column: 2; }
 """
 
 
@@ -176,11 +212,23 @@ def chapters():
     return sorted(f for f in os.listdir(DIR) if f.endswith(".md") and f[:1].isdigit())
 
 
-def page(name="index.md"):
-    """Geeft (status, content_type, body) terug."""
+def _title(name):
+    try:
+        with open(os.path.join(DIR, name), encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("# "):
+                    return line[2:].strip()
+    except OSError:
+        pass
+    return name
+
+
+def page(name="index.md", theme="dark"):
+    """Geeft (status, content_type, body) terug. theme: 'dark' of 'light', zoals het paneel."""
+    theme = "light" if theme == "light" else "dark"
     if not NAME_RE.match(name or "") or not os.path.isfile(os.path.join(DIR, name)):
-        return 404, "text/html", _wrap("Niet gevonden", "<h1>Pagina niet gevonden</h1>"
-                                       '<p><a href="/handleiding/">Naar de inhoud</a></p>', "")
+        body = '<h1>Pagina niet gevonden</h1><p><a href="/handleiding/">Naar de inhoud</a></p>'
+        return 404, "text/html", _wrap("Niet gevonden", body, "index.md", theme).encode("utf-8")
     path = os.path.join(DIR, name)
     ext = name.rsplit(".", 1)[1].lower()
     if ext != "md":
@@ -189,21 +237,35 @@ def page(name="index.md"):
     with open(path, encoding="utf-8") as f:
         md = f.read()
     title = next((l[2:].strip() for l in md.splitlines() if l.startswith("# ")), "Handleiding")
+    body = to_html(md)
     order = chapters()
-    nav = '<a href="/handleiding/">Inhoud</a><span class="grow"></span>'
     if name in order:
         k = order.index(name)
-        if k > 0:
-            nav += f'<a href="/handleiding/{order[k - 1]}">← Vorige</a>'
-        if k + 1 < len(order):
-            nav += f'<a href="/handleiding/{order[k + 1]}">Volgende →</a>'
+        prev = (f'<a href="/handleiding/{order[k - 1]}"><small>Vorige</small>{html.escape(_title(order[k - 1]))}</a>'
+                if k > 0 else "<span></span>")
+        nxt = (f'<a class="next" href="/handleiding/{order[k + 1]}"><small>Volgende</small>{html.escape(_title(order[k + 1]))}</a>'
+               if k + 1 < len(order) else "")
+        body += f'<div class="pager">{prev}{nxt}</div>'
     elif order:
-        nav += f'<a href="/handleiding/{order[0]}">Begin met hoofdstuk 1 →</a>'
-    return 200, "text/html", _wrap(title, to_html(md), nav).encode("utf-8")
+        body += (f'<div class="pager"><span></span><a class="next" href="/handleiding/{order[0]}">'
+                 f'<small>Begin hier</small>{html.escape(_title(order[0]))}</a></div>')
+    return 200, "text/html", _wrap(title, body, name, theme).encode("utf-8")
 
 
-def _wrap(title, body, nav):
-    return (f"<!doctype html><html lang=nl><head><meta charset=utf-8>"
-            f"<meta name=viewport content='width=device-width, initial-scale=1'>"
-            f"<title>{html.escape(title)}</title><style>{STYLE}</style></head>"
-            f"<body><nav>{nav}</nav><main>{body}</main></body></html>")
+def _wrap(title, body, current, theme):
+    toc = ['<div class="label">Handleiding</div>',
+           f'<a href="/handleiding/" class="{"here" if current == "index.md" else ""}">Inhoud</a>']
+    for c in chapters():
+        toc.append(f'<a href="/handleiding/{c}" class="{"here" if c == current else ""}">{html.escape(_title(c))}</a>')
+    doc = (f"<!doctype html><html lang=nl data-theme={theme}><head><meta charset=utf-8>"
+           f"<meta name=viewport content='width=device-width, initial-scale=1'>"
+           f"<title>{html.escape(title)}</title><style>{STYLE}</style></head><body>"
+           f"<div class=top><a href='/handleiding/'>Handleiding</a><span class=crumb>/ {html.escape(title)}</span>"
+           f"<span class=grow></span></div>"
+           f"<div class=wrap><aside>{''.join(toc)}</aside><main>{body}</main></div>"
+           # Laat het paneel weten welke pagina open staat (om bij licht/donker dezelfde pagina te houden)
+           f"<script>try{{parent.postMessage({{manualPage:location.pathname}},'*')}}catch(e){{}}</script>"
+           f"</body></html>")
+    # Links binnen de handleiding houden het thema vast
+    return re.sub(r'href="(/handleiding/[^"?#]*)"', lambda m: f'href="{m[1]}?thema={theme}"',
+                  doc.replace("href='/handleiding/'", 'href="/handleiding/"'))

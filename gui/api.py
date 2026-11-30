@@ -130,7 +130,7 @@ def manual_allowed(url):
 
 async def handleiding(request):
     """De eigen handleiding (map handleiding/), ook zonder internet."""
-    status, ctype, body = manual.page(request.match_info.get("name") or "index.md")
+    status, ctype, body = manual.page(request.match_info.get("name") or "index.md", request.query.get("thema", "dark"))
     if isinstance(body, str):
         body = body.encode("utf-8")
     return web.Response(status=status, body=body, content_type=ctype, charset="utf-8" if ctype.startswith("text") else None,
