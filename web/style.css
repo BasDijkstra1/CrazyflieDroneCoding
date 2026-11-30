@@ -474,3 +474,6 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .theme-toggle { width: 32px; padding: 0; font-size: 15px; line-height: 1; }
 .btn-row.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .btn-row.three .btn { padding: 0 4px; font-size: 11.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar i.border { background: #2d7bff; }
+/* Instellingen: hint bij een grens van Admin */
+.lim { display: block; color: var(--faint); font-size: 11px; margin-top: 2px; }

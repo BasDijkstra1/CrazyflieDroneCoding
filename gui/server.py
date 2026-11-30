@@ -71,6 +71,11 @@ async def handle_command(hub, ws, msg):
             await loop.run_in_executor(None, hub.add_found, msg["uri"])
             await broadcast(hub.app, json.dumps(hub.config_message()))
         asyncio.create_task(add())
+    elif kind == "limit":
+        async def limit():
+            await loop.run_in_executor(None, hub.set_limit, str(msg.get("key", "")), msg.get("value"))
+            await broadcast(hub.app, json.dumps(hub.config_message()))
+        asyncio.create_task(limit())
     elif drone is None:
         hub.log(f"Onbekend commando of drone: {msg}", "warn")
     elif kind == "connect":
@@ -175,6 +180,7 @@ async def get_settings(request):
         "schema": config.SCHEMA,
         "patterns": config.PATTERNS,
         "defaults": config.DEFAULTS,
+        "limits": config.limits_info(),
         "mapping": bool(admin.get("mapping_enabled")),
     })
 

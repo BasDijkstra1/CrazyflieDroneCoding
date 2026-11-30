@@ -66,6 +66,7 @@ function onConfig(msg) {
   const first = cfg === null;
   const oldNames = cfg ? Object.keys(cfg.drones).join() : '';
   cfg = msg;
+  try { applyLimits(); } catch (e) { console.error(e); }
   Object.keys(cfg.drones).forEach((n, i) => { colors[n] = PALETTE[i % PALETTE.length]; });
   $('sim-badge').classList.toggle('hidden', !cfg.sim);
   $('param-list').innerHTML = cfg.params.map(p => `<option value="${p}">`).join('');
@@ -92,6 +93,39 @@ function onConfig(msg) {
     if (first) { buildBars(); buildMotors(); }
     select(cfg.drones[selected] ? selected : Object.keys(cfg.drones)[0]);
   }
+}
+
+// Schuifjes in het paneel: hun maximum is het plafond dat Admin heeft ingesteld.
+function applyLimits() {
+  if (!cfg.border) return;            // oude server zonder grenzen
+  const set = (id, labelId, max, value, text) => {
+    const el = $(id);
+    el.max = max;
+    if (document.activeElement !== el) el.value = value;
+    $(labelId).textContent = text(parseFloat(el.value));
+  };
+  set('speed', 'speed-val', cfg.limits.speed, Math.min(parseFloat($('speed').value), cfg.limits.speed),
+      v => `${v.toFixed(2)} m/s`);
+  set('max-height', 'height-val', cfg.border.height_max, cfg.limits.height, v => `${v.toFixed(2)} m`);
+  set('border-range', 'border-val', cfg.border.max, cfg.border.range, v => `${v.toFixed(1)} m`);
+}
+
+// Afstand van de drone tot de rand van de border (een vierkant rond zijn startplek), per richting.
+function borderDistances(t) {
+  const d = cfg.drones[selected];
+  if (!d || !cfg.border || t.x === null || t.x === undefined) return {};
+  const R = cfg.border.range, [sx, sy] = d.start;
+  const x0 = sx - R, x1 = sx + R, y0 = sy - R, y1 = sy + R;
+  const out = {};
+  for (const [key, off] of [['front', 0], ['left', 90], ['back', 180], ['right', -90]]) {
+    const a = (t.yaw + off) * Math.PI / 180, dx = Math.cos(a), dy = Math.sin(a);
+    let best = Infinity;
+    if (dx > 1e-6) best = Math.min(best, (x1 - t.x) / dx); else if (dx < -1e-6) best = Math.min(best, (x0 - t.x) / dx);
+    if (dy > 1e-6) best = Math.min(best, (y1 - t.y) / dy); else if (dy < -1e-6) best = Math.min(best, (y0 - t.y) / dy);
+    out[key] = Math.max(0, best);
+  }
+  out.up = Math.max(0, cfg.limits.height - t.z);
+  return out;
 }
 
 function buildCards() {
@@ -258,7 +292,6 @@ function renderSelected() {
   view.update({
     roll: t.roll, pitch: t.pitch, yaw: t.yaw, x: t.x ?? 0, y: t.y ?? 0, z: t.z,
     motors: t.motors, led: t.led, connected: live,
-    ranges: { ...t.ranges, down: t.zrange },
   });
 
   $('hud-roll').textContent = fmt(t.roll, 1, '°');
@@ -294,16 +327,24 @@ function renderSelected() {
   $('btn-reset').disabled = !(t.status === 'connected' && t.mode === 'idle');
   $('led-toggle').setAttribute('aria-checked', String(!!t.led));
 
-  // Afstanden
+  // Afstanden. De rand van de border telt als een muur: is die dichterbij dan wat de sensor ziet, dan is hij blauw.
+  const border = live ? borderDistances(t) : {};
+  const virtual = { ...t.ranges, down: t.zrange };
+  const atBorder = {};
   for (const [k] of RANGE_ROWS) {
-    const v = k === 'zrange' ? t.zrange : t.ranges[k];
+    let v = k === 'zrange' ? t.zrange : t.ranges[k];
+    const c = border[k];
+    const useBorder = c !== undefined && c <= cfg.max_range && (v === null || v === undefined || c < v);
+    if (useBorder) { v = c; atBorder[k] = true; virtual[k] = c; }
     const bar = $(`bar-${k}`), val = $(`val-${k}`);
     const valid = live && v !== null && v !== undefined;
     bar.style.width = valid ? `${Math.min(v / cfg.max_range, 1) * 100}%` : '0';
-    bar.className = !valid ? '' : v < 0.4 ? 'near' : v < 1.0 ? 'mid' : '';
+    bar.className = !valid ? '' : useBorder ? 'border' : v < 0.4 ? 'near' : v < 1.0 ? 'mid' : '';
+    bar.title = useBorder ? 'Rand van de border' : '';
     val.textContent = valid ? `${v.toFixed(2)} m` : live ? 'vrij' : '–';
     val.className = valid ? '' : 'none';
   }
+  view.update({ ranges: virtual, border: atBorder });
 
   // IMU
   const h = history[selected];
@@ -544,3 +585,12 @@ connect();
 
 // Licht of donker
 $('theme-toggle').addEventListener('click', () => window.CFTheme && window.CFTheme.toggle());
+
+// Schuifjes maximale hoogte en border: bij loslaten naar de server (die begrenst op het plafond)
+for (const [id, key] of [['max-height', 'MAX_HEIGHT'], ['border-range', 'BORDER_RANGE']]) {
+  $(id).addEventListener('input', () => {
+    $('height-val').textContent = `${parseFloat($('max-height').value).toFixed(2)} m`;
+    $('border-val').textContent = `${parseFloat($('border-range').value).toFixed(1)} m`;
+  });
+  $(id).addEventListener('change', e => send({ type: 'limit', key, value: parseFloat(e.target.value) }));
+}

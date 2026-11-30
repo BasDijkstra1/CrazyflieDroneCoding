@@ -102,6 +102,27 @@ async def main():
             check("B komt terug met zijn eigen instellingen", d["settings"]["drones"][1]["height"] == 0.7, d["settings"]["drones"])
             await j("POST", "/api/admin/settings", {"second_drone": False})
 
+            print("Grenzen en border")
+            s_, d = await j("GET", "/api/settings")
+            lim = d["limits"]["MAX_HEIGHT"]
+            check("instellingen bevatten de grenzen met plafond", lim["limit"] == 1.0 and lim["hard"] == 1.2, lim)
+            new = d["settings"]
+            new["MAX_HEIGHT"] = 1.1
+            s_, d = await j("POST", "/api/settings", new)
+            check("hoogte boven het plafond geweigerd", not d["ok"] and any("hoogstens" in e for e in d["errors"]), d)
+            s_, d = await j("POST", "/api/admin/settings", {"limit_max_height": 1.2})
+            check("Admin zet het plafond op 1.2", d["ok"], d)
+            s_, d = await j("POST", "/api/settings", new)
+            check("met het hogere plafond mag 1.1", d["ok"], d)
+            s_, d = await j("POST", "/api/admin/settings", {"limit_max_height": 1.5})
+            check("Admin kan niet boven de vaste grens van 1.2 m", not d["ok"], d)
+            s_, d = await j("POST", "/api/admin/settings", {"limit_max_height": 1.0})
+            s_, d = await j("GET", "/api/settings")
+            check("lager plafond zet de hoogte van de student mee omlaag", d["settings"]["MAX_HEIGHT"] == 1.0, d["settings"]["MAX_HEIGHT"])
+            new = d["settings"]; new["BORDER_RANGE"] = 5.0
+            s_, d = await j("POST", "/api/settings", new)
+            check("border groter dan het plafond (3 m) geweigerd", not d["ok"], d)
+
             print("Lichte weergave")
             r = await http.get(BASE + "/web/theme.js")
             check("theme.js wordt geserveerd", r.status == 200)

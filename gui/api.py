@@ -285,7 +285,9 @@ async def admin_post(request):
     errors = admin.save(data)
     if not errors:
         hub.sync_drones()
-        from gui.server import broadcast       # Mapping of aantal drones veranderd: pagina's bijwerken
+        for note in admin.limit_notes:
+            hub.log(f"Grens van Admin: {note}", "warn")
+        from gui.server import broadcast       # Mapping, aantal drones of plafonds veranderd: pagina's bijwerken
         await broadcast(request.app, json.dumps(hub.config_message()))
     return web.json_response({"ok": not errors, "errors": errors})
 

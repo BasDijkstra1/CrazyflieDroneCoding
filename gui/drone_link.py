@@ -19,6 +19,7 @@ from types import SimpleNamespace
 
 import config
 from core import decks as deck_info
+from core.safety import border_limit, border_rect
 from core.errors import explain
 from core.sensors import (RANGE_NAMES, decode_supervisor, mm_to_m, supervisor_problem,
                           supervisor_text, to_world)
@@ -26,12 +27,12 @@ from drivers import log_names, open_link, param_names, watch_log
 from gui.aideck import CameraStream
 
 GYRO_STILL = 4.0      # graden per seconde: daaronder staat de drone stil
-MAX_SPEED = 0.5       # m/s, hoogste snelheid bij handbesturing
 MAX_YAW_RATE = 90.0   # graden/s
 MAX_CLIMB = 0.5       # m/s
 MIN_HEIGHT = 0.15
 MOTOR_TEST_POWER = 12000   # van 65535, net genoeg om te draaien, niet om op te stijgen
 MOTOR_TEST_TIME = 0.8      # s per motor
+OBSTACLE_SLOW = 0.25  # m: zo ver voor de obstakelgrens begint de drone af te remmen
 ARM_WAIT = 1.0        # s tussen armen en opstijgen
 DEADMAN = 0.5         # s zonder stuurcommando -> stil hangen
 
@@ -468,7 +469,7 @@ class DroneLink:
             return
         self.guard.killed = False
         self._land_request.clear()
-        self.target_z = self.cfg["height"]
+        self.target_z = min(self.cfg["height"], config.MAX_HEIGHT)
         self._cmd_time = 0.0
         self.mode = "manual"
         self._set_status("flying")
@@ -478,28 +479,64 @@ class DroneLink:
     def move(self, vx, vy, yaw, dz):
         if self.mode != "manual":
             return
-        self._cmd = (_clamp(vx, -MAX_SPEED, MAX_SPEED), _clamp(vy, -MAX_SPEED, MAX_SPEED),
+        speed = config.MAX_SPEED
+        self._cmd = (_clamp(vx, -speed, speed), _clamp(vy, -speed, speed),
                      _clamp(yaw, -MAX_YAW_RATE, MAX_YAW_RATE), _clamp(dz, -MAX_CLIMB, MAX_CLIMB))
         self._cmd_time = time.time()
 
     def limit(self, vx, vy):
         """
-        Haalt het deel van de beweging weg dat de kamer uit gaat of naar een
-        andere drone toe. Geeft (vx, vy, reden) terug.
+        Haalt het deel van de beweging weg dat te dicht bij een obstakel komt, de kamer of de border uit
+        gaat, of naar een andere drone toe gaat. Geeft (vx, vy, reden) terug.
         """
         t = self.t
         if t["x"] is None:
             return vx, vy, ""
+        reason = ""
+
+        # Obstakels (Multi-ranger), in het assenstelsel van de drone: vx = vooruit, vy = links.
+        # Binnen OBSTACLE_MIN niet verder die kant op; in de zone daarvoor al rustig afremmen,
+        # zodat de drone niet doorschiet tot binnen de grens.
+        near = config.OBSTACLE_MIN
+        ranges = t["ranges"]
+
+        def toward_obstacle(v, side):
+            d = ranges.get(side)
+            if d is None or d >= near + OBSTACLE_SLOW:
+                return v, False
+            if d <= near:
+                return 0.0, True
+            return v * (d - near) / OBSTACLE_SLOW, False
+
+        hit = False
+        if vx > 0:
+            vx, hit = toward_obstacle(vx, "front")
+            reason = "obstakel voor de drone" if hit else reason
+        elif vx < 0:
+            vx, hit = toward_obstacle(vx, "back")
+            reason = "obstakel achter de drone" if hit else reason
+        if vy > 0:
+            vy, hit = toward_obstacle(vy, "left")
+            reason = "obstakel links van de drone" if hit else reason
+        elif vy < 0:
+            vy, hit = toward_obstacle(vy, "right")
+            reason = "obstakel rechts van de drone" if hit else reason
+
         a = math.radians(t["yaw"])
         wx = vx * math.cos(a) - vy * math.sin(a)
         wy = vx * math.sin(a) + vy * math.cos(a)
-        reason = ""
         m = config.ROOM_MARGIN
         x0, y0, x1, y1 = config.ROOM
         if (t["x"] <= x0 + m and wx < 0) or (t["x"] >= x1 - m and wx > 0):
             wx, reason = 0.0, "rand van de kamer"
         if (t["y"] <= y0 + m and wy < 0) or (t["y"] >= y1 - m and wy > 0):
             wy, reason = 0.0, "rand van de kamer"
+
+        # De border: een vierkant rond de startplek. Op de rand alleen nog naar binnen sturen.
+        wx, wy, at_border = border_limit(wx, wy, t["x"], t["y"], border_rect(self.cfg))
+        if at_border:
+            reason = "rand van de border, stuur naar binnen"
+
         for other in self.hub.drones.values():
             if other is self or not other.live or other.t["x"] is None or other.t["z"] < 0.08:
                 continue

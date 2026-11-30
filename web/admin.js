@@ -7,7 +7,8 @@ const post = (url, data) => fetch(url, { method: 'POST', headers: { 'Content-Typ
   body: JSON.stringify(data || {}) }).then(r => r.json().catch(() => ({ ok: false, error: 'Geen geldig antwoord van de server' })));
 
 const TEXT = ['manual_url', 'bind_host', 'scripts_dir'];
-const NUM = ['port', 'script_max_seconds'];
+const NUM = ['port', 'script_max_seconds', 'limit_max_height', 'limit_max_speed',
+  'limit_border_range', 'limit_obstacle_min', 'limit_battery_min', 'limit_battery_takeoff_min'];
 const SWITCH = ['mapping_enabled', 'second_drone', 'auto_open_browser', 'fullscreen', 'clean_start'];
 
 function show(el, kind, text) {

@@ -19,7 +19,7 @@ const SENSORS = {
   down:  { origin: [0, -0.75, 0], dir: [0, -1, 0] },
 };
 
-const COLORS = { near: 0xeb5757, mid: 0xf2c94c, far: 0x4cb782 };
+const COLORS = { near: 0xeb5757, mid: 0xf2c94c, far: 0x4cb782, border: 0x2d7bff };
 
 function mat(color, opts = {}) {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.1, ...opts });
@@ -217,7 +217,7 @@ export class Drone3D {
     this.drone.rotation.order = 'YZX';
     this._buildRays();
 
-    this.target = { roll: 0, pitch: 0, yaw: 0, x: 0, y: 0, z: 0, motors: [0, 0, 0, 0], ranges: {}, led: false };
+    this.target = { roll: 0, pitch: 0, yaw: 0, x: 0, y: 0, z: 0, motors: [0, 0, 0, 0], ranges: {}, border: {}, led: false };
     this.current = { roll: 0, pitch: 0, yaw: 0, z: 0 };
     this.clock = new THREE.Clock();
 
@@ -272,7 +272,8 @@ export class Drone3D {
       const d = this.target.ranges[key];
       const valid = d !== null && d !== undefined && this.target.connected;
       const len = valid ? Math.min(d * 100, MAX_RANGE_CM) : MAX_RANGE_CM;
-      const color = !valid ? 0x5c6068 : key === 'down' ? 0x7170ff : d < 0.4 ? COLORS.near : d < 1.0 ? COLORS.mid : COLORS.far;
+      const atBorder = !!(this.target.border && this.target.border[key]);
+      const color = !valid ? 0x5c6068 : atBorder ? COLORS.border : key === 'down' ? 0x7170ff : d < 0.4 ? COLORS.near : d < 1.0 ? COLORS.mid : COLORS.far;
       const end = ray.origin.clone().addScaledVector(ray.dir, len);
       const pos = ray.line.geometry.attributes.position;
       pos.setXYZ(0, ray.origin.x, ray.origin.y, ray.origin.z);

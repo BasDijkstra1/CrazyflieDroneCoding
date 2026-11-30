@@ -55,6 +55,20 @@
       </section>
 
       <section class="card">
+        <h2>Grenzen voor studenten</h2>
+        <p class="muted">Studenten stellen deze waarden zelf in (Instellingen en de schuifjes in het paneel), maar nooit voorbij het plafond hieronder. De maximale hoogte kan nooit boven 1,2 m, wat je hier ook invult.</p>
+        <div class="grid2">
+          <label class="f"><span>Maximale hoogte, plafond (m, hoogstens 1.2)</span><input id="limit_max_height" type="number" min="0.3" max="1.2" step="0.05"></label>
+          <label class="f"><span>Maximale snelheid, plafond (m/s, hoogstens 1.0)</span><input id="limit_max_speed" type="number" min="0.05" max="1" step="0.05"></label>
+          <label class="f"><span>Bereik van de border, plafond (m, hoogstens 10)</span><input id="limit_border_range" type="number" min="0.5" max="10" step="0.1"></label>
+          <label class="f"><span>Afstand tot een obstakel, kleinste waarde (m, minstens 0.15)</span><input id="limit_obstacle_min" type="number" min="0.15" max="1" step="0.05"></label>
+          <label class="f"><span>Automatisch landen onder, laagste waarde (V, minstens 3.0)</span><input id="limit_battery_min" type="number" min="3" max="3.8" step="0.05"></label>
+          <label class="f"><span>Opstijgen vanaf, laagste waarde (V, minstens 3.3)</span><input id="limit_battery_takeoff_min" type="number" min="3.3" max="4.2" step="0.05"></label>
+        </div>
+        <p class="muted small">Zet je een plafond lager dan wat een student al had ingesteld, dan zakt die waarde automatisch mee.</p>
+      </section>
+
+      <section class="card">
         <h2>Drone-verbinding</h2>
         <p class="muted">Het radio-adres bestaat uit het nummer van de Crazyradio (0 is de eerste die je insteekt, 1 de tweede), het kanaal, de snelheid en het adres van de drone.
           Wijzigen kan alleen als alle drones op de grond staan.</p>

@@ -42,13 +42,23 @@ async function openSettings() {
 
 function fillSettings(s) {
   const { $ } = ctx;
+  const limits = schema.limits || {};
   $('settings-form').innerHTML = schema.schema.map(g => `
     <div class="sgroup"><h4>${esc(g.group)}</h4><div class="sgrid">${g.fields.map(([key, label, unit, lo, hi, step]) => {
-      const input = key === 'PATTERN'
-        ? `<select data-key="${key}">${Object.entries(schema.patterns).map(([k, l]) =>
-            `<option value="${k}" ${k === s[key] ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`
-        : `<input data-key="${key}" type="number" min="${lo}" max="${hi}" step="${step}" value="${s[key]}">`;
-      return `<label>${esc(label)}${unit ? ` (${esc(unit)})` : ''}${input}</label>`;
+      let input, hint = '';
+      if (key === 'PATTERN') {
+        input = `<select data-key="${key}">${Object.entries(schema.patterns).map(([k, l]) =>
+            `<option value="${k}" ${k === s[key] ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+      } else {
+        // Grenzen met een plafond van Admin: het veld kan niet verder dan dat plafond.
+        const lim = limits[key];
+        if (lim) {
+          if (lim.kind === 'max') { hi = Math.min(hi, lim.limit); hint = `hoogstens ${lim.limit} ${lim.unit} (Admin)`; }
+          else { lo = Math.max(lo, lim.limit); hint = `minstens ${lim.limit} ${lim.unit} (Admin)`; }
+        }
+        input = `<input data-key="${key}" type="number" min="${lo}" max="${hi}" step="${step}" value="${s[key]}">`;
+      }
+      return `<label>${esc(label)}${unit ? ` (${esc(unit)})` : ''}${input}${hint ? `<small class="lim">${esc(hint)}</small>` : ''}</label>`;
     }).join('')}</div></div>`).join('');
   $('settings-drones').innerHTML = '';
   s.drones.forEach(d => addDroneRow(d));

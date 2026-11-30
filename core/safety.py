@@ -120,6 +120,47 @@ def check(me, others, my_cfg, all_cfgs, elapsed, stop_event, done_event=None, no
     return Action.GO, "verkennen", None
 
 
+BORDER_SOFT = 0.30   # m, binnen deze afstand van de rand van de border remt de drone af
+
+
+def border_rect(cfg):
+    """De border: een vierkant rond de startplek van de drone, zijde 2 x BORDER_RANGE. (x0, y0, x1, y1)."""
+    r = config.BORDER_RANGE
+    sx, sy = cfg["start"]
+    return sx - r, sy - r, sx + r, sy + r
+
+
+def border_limit(wx, wy, x, y, rect, soft=BORDER_SOFT):
+    """
+    De border. wx, wy: gewenste snelheid in het assenstelsel van de kamer, x, y: positie van de drone.
+    Het deel van de beweging dat naar buiten wijst wordt kleiner naarmate de drone de rand nadert en
+    is nul op de rand (of erbuiten). Naar binnen en langs de rand sturen kan altijd.
+    Geeft (wx, wy, geraakt) terug; geraakt is True als er iets is afgeremd.
+    """
+    x0, y0, x1, y1 = rect
+    hit = False
+
+    def brake(v, room):
+        nonlocal hit
+        if room <= 0.0:
+            hit = True
+            return 0.0
+        if room < soft:
+            hit = True
+            return v * room / soft
+        return v
+
+    if wx > 0:
+        wx = brake(wx, x1 - x)
+    elif wx < 0:
+        wx = brake(wx, x - x0)
+    if wy > 0:
+        wy = brake(wy, y1 - y)
+    elif wy < 0:
+        wy = brake(wy, y - y0)
+    return wx, wy, hit
+
+
 def remove_approach(me, vx, vy, live_others):
     """
     Haalt het deel van de beweging weg dat naar een andere drone toe gaat,
