@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Crazyflie Control</title>
+  <title>Control Panel</title>
   <link rel="icon" href="data:,">
+  <script src="/web/theme.js"></script>
   <link rel="stylesheet" href="/web/style.css">
   <script type="importmap">
     { "imports": {
@@ -21,13 +22,12 @@
         <circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/>
         <path d="M7 7l10 10M17 7L7 17"/>
       </svg>
-      <span>Crazyflie</span><span class="muted">Control</span>
+      <span>Control</span><span class="muted">Panel</span>
     </div>
     <nav class="tabs" aria-label="Weergave">
       <button data-view="panel" class="active">Panel</button>
       <button data-view="mapping" id="tab-mapping" class="hidden">Mapping</button>
       <button data-view="scripts">Scripts</button>
-      <button data-view="waypoints">Waypoints</button>
     </nav>
     <div class="top-status">
       <span id="server-dot" class="dot"></span>
@@ -35,6 +35,7 @@
       <span id="sim-badge" class="badge hidden">Simulatie</span>
     </div>
     <button id="manual-open" class="btn btn-ghost btn-manual" title="Handleiding in een zijpaneel">Handleiding</button>
+    <button id="theme-toggle" class="btn btn-ghost theme-toggle" title="Licht of donker">◐</button>
     <button id="fs-toggle" class="btn btn-ghost" title="Volledig scherm aan of uit (F11)">⛶</button>
     <button id="open-sessions" class="btn btn-ghost">Eerdere vluchten</button>
     <button id="open-settings" class="btn btn-ghost">Instellingen</button>
@@ -122,8 +123,8 @@
               <input id="max-height" type="range" min="0.3" max="1.0" step="0.05" value="0.8">
             </label>
             <label class="field col">
-              <span title="De drone blijft binnen dit vierkant rond zijn startplek">Kooi, bereik <b id="cage-val">2.0 m</b></span>
-              <input id="cage-range" type="range" min="0.5" max="3" step="0.1" value="2">
+              <span title="De drone blijft binnen dit vierkant rond zijn startplek">Border, bereik <b id="border-val">2.0 m</b></span>
+              <input id="border-range" type="range" min="0.5" max="3" step="0.1" value="2">
             </label>
             <div class="kv"><span>Doelhoogte</span><b id="target-z">–</b></div>
             <div class="kv"><span>Modus</span><b id="mode">–</b></div>
@@ -306,35 +307,6 @@
     </section>
   </main>
 
-  <main class="waypoints hidden" id="view-waypoints">
-    <div id="wp-menu" class="wp-menu">
-      <section class="wp-list">
-        <h2>Waypoints</h2>
-        <p class="muted small">De route voor de drone, in meters vanaf de startplek. X is vooruit, Y is naar links. De drone blijft binnen de kooi (het blauwe vierkant). Met <b>Route vliegen</b> slaat het paneel de route op en vliegt hij hem, daarna landt hij.</p>
-        <table class="wp-table">
-          <thead><tr><th>#</th><th>X (m)</th><th>Y (m)</th><th></th></tr></thead>
-          <tbody id="wp-rows"></tbody>
-        </table>
-        <div class="wp-buttons">
-          <button id="wp-add" class="btn btn-sm">+ Punt toevoegen</button>
-          <button id="wp-square" class="btn btn-sm btn-ghost">Voorbeeld: vierkant</button>
-          <button id="wp-clear" class="btn btn-sm btn-ghost">Alles wissen</button>
-          <span class="spacer"></span>
-          <button id="wp-save" class="btn btn-sm">Opslaan</button>
-          <button id="wp-fly" class="btn btn-sm btn-primary" title="Slaat op en laat de drone de route vliegen">Route vliegen</button>
-        </div>
-        <div id="wp-msg" class="msg hidden"></div>
-        <button id="wp-studio" class="btn btn-sm btn-ghost wp-studio">Kaarteditor (Waypoint Studio) openen</button>
-      </section>
-      <section class="wp-map">
-        <svg id="wp-svg" viewBox="-1 -1 8 8" preserveAspectRatio="xMidYMid meet"></svg>
-        <p class="muted small">De drone start op het groene punt. De lijn laat de volgorde zien.</p>
-      </section>
-    </div>
-    <button id="wp-back" class="btn btn-sm hidden">← Terug naar het menu</button>
-    <iframe id="wp-frame" class="hidden" title="Waypoint Studio" data-src="/web/waypoints.html"></iframe>
-  </main>
-
   <div id="settings" class="modal hidden">
     <div class="modal-card wide">
       <div class="panel-head"><div class="panel-title">Instellingen</div>
@@ -389,6 +361,5 @@
     <iframe id="manual-frame" title="Handleiding" sandbox="allow-scripts allow-popups"></iframe>
   </aside>
   <script type="module" src="/web/app.js"></script>
-  <script type="module" src="/web/waypoints.js"></script>
 </body>
 </html>

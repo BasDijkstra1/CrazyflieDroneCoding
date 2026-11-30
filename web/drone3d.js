@@ -19,7 +19,7 @@ const SENSORS = {
   down:  { origin: [0, -0.75, 0], dir: [0, -1, 0] },
 };
 
-const COLORS = { near: 0xeb5757, mid: 0xf2c94c, far: 0x4cb782, cage: 0x2d7bff };
+const COLORS = { near: 0xeb5757, mid: 0xf2c94c, far: 0x4cb782, border: 0x2d7bff };
 
 function mat(color, opts = {}) {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.1, ...opts });
@@ -161,6 +161,7 @@ export class Drone3D {
 
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.Fog(0x0f1011, 180, 520);
+    window.addEventListener('themechange', () => this._applyTheme());
     this.camera = new THREE.PerspectiveCamera(38, 1, 0.5, 2000);
     this.camera.position.set(17, 11, 20);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -180,6 +181,7 @@ export class Drone3D {
     // Vloer met raster (beweegt mee met de positie, zo zie je de drone vliegen)
     this.floor = new THREE.Group();
     const grid = new THREE.GridHelper(600, 60, 0x2c2f36, 0x1a1c20);
+    this.grid = grid;
     this.floor.add(grid);
     const shadow = new THREE.Mesh(
       new THREE.CircleGeometry(7, 40),
@@ -188,6 +190,7 @@ export class Drone3D {
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = 0.05;
     this.shadow = shadow;
+    this._applyTheme();
     this.scene.add(this.floor);
     this.scene.add(shadow);
 
@@ -197,7 +200,7 @@ export class Drone3D {
     this.drone.rotation.order = 'YZX';
     this._buildRays();
 
-    this.target = { roll: 0, pitch: 0, yaw: 0, x: 0, y: 0, z: 0, motors: [0, 0, 0, 0], ranges: {}, cage: {}, led: false };
+    this.target = { roll: 0, pitch: 0, yaw: 0, x: 0, y: 0, z: 0, motors: [0, 0, 0, 0], ranges: {}, border: {}, led: false };
     this.current = { roll: 0, pitch: 0, yaw: 0, z: 0 };
     this.clock = new THREE.Clock();
 
@@ -226,6 +229,15 @@ export class Drone3D {
     }
   }
 
+  _applyTheme() {
+    const c = n => new THREE.Color(window.CFTheme.color(n));
+    this.scene.fog.color.copy(c('--scene-fog'));
+    const mats = Array.isArray(this.grid.material) ? this.grid.material : [this.grid.material];
+    mats[0].color.copy(c('--scene-grid-1'));
+    if (mats[1]) mats[1].color.copy(c('--scene-grid-2'));
+    this.shadow.material.opacity = parseFloat(window.CFTheme.color('--scene-shadow')) || 0.45;
+  }
+
   _buildRays() {
     this.rays = {};
     for (const [key, s] of Object.entries(SENSORS)) {
@@ -252,8 +264,8 @@ export class Drone3D {
       const d = this.target.ranges[key];
       const valid = d !== null && d !== undefined && this.target.connected;
       const len = valid ? Math.min(d * 100, MAX_RANGE_CM) : MAX_RANGE_CM;
-      const caged = !!(this.target.cage && this.target.cage[key]);
-      const color = !valid ? 0x5c6068 : caged ? COLORS.cage : key === 'down' ? 0x7170ff : d < 0.4 ? COLORS.near : d < 1.0 ? COLORS.mid : COLORS.far;
+      const borderd = !!(this.target.border && this.target.border[key]);
+      const color = !valid ? 0x5c6068 : borderd ? COLORS.border : key === 'down' ? 0x7170ff : d < 0.4 ? COLORS.near : d < 1.0 ? COLORS.mid : COLORS.far;
       const end = ray.origin.clone().addScaledVector(ray.dir, len);
       const pos = ray.line.geometry.attributes.position;
       pos.setXYZ(0, ray.origin.x, ray.origin.y, ray.origin.z);

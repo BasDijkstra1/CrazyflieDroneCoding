@@ -22,7 +22,7 @@ body { overflow: auto; }
 .link { background: none; border: 0; color: var(--accent-hi); cursor: pointer; padding: 0; margin-left: 6px; font: inherit; }
 .btn-row-inline { display: flex; align-items: center; gap: 12px; }
 .msg { padding: 7px 10px; border-radius: 6px; margin: 4px 0 10px; font-size: 12.5px; }
-.msg.ok { background: rgba(76, 183, 130, .12); color: #7ed9a9; border: 1px solid rgba(76, 183, 130, .3); }
-.msg.err { background: rgba(235, 87, 87, .1); color: #ff9a9a; border: 1px solid rgba(235, 87, 87, .3); white-space: pre-line; }
+.msg.ok { background: rgba(76, 183, 130, .12); color: var(--ok-text); border: 1px solid rgba(76, 183, 130, .3); }
+.msg.err { background: rgba(235, 87, 87, .1); color: var(--danger-text); border: 1px solid rgba(235, 87, 87, .3); white-space: pre-line; }
 .savebar { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 12px 0; margin-bottom: 16px; background: linear-gradient(transparent, var(--bg) 40%); }
-#test-result.ok { color: #7ed9a9; } #test-result.err { color: #ff9a9a; }
+#test-result.ok { color: var(--ok-text); } #test-result.err { color: var(--danger-text); }

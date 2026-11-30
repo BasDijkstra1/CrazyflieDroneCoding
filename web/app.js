@@ -100,8 +100,8 @@ function applyLimits() {
   };
   set('speed', 'speed-val', cfg.limits.speed, Math.min(parseFloat($('speed').value), cfg.limits.speed),
       v => `${v.toFixed(2)} m/s`);
-  set('max-height', 'height-val', cfg.cage.height_max, cfg.limits.height, v => `${v.toFixed(2)} m`);
-  set('cage-range', 'cage-val', cfg.cage.max, cfg.cage.range, v => `${v.toFixed(1)} m`);
+  set('max-height', 'height-val', cfg.border.height_max, cfg.limits.height, v => `${v.toFixed(2)} m`);
+  set('border-range', 'border-val', cfg.border.max, cfg.border.range, v => `${v.toFixed(1)} m`);
 }
 
 function buildCards() {
@@ -255,11 +255,11 @@ function fmt(v, digits = 2, unit = '') {
   return v === null || v === undefined ? '–' : `${v.toFixed(digits)}${unit}`;
 }
 
-// Afstand van de drone tot de rand van de kooi (een vierkant rond zijn startplek), per richting.
-function cageDistances(t) {
+// Afstand van de drone tot de rand van de border (een vierkant rond zijn startplek), per richting.
+function borderDistances(t) {
   const d = cfg.drones[selected];
   if (!d || t.x === null || t.x === undefined) return {};
-  const R = cfg.cage.range, [sx, sy] = d.start;
+  const R = cfg.border.range, [sx, sy] = d.start;
   const x0 = sx - R, x1 = sx + R, y0 = sy - R, y1 = sy + R;
   const out = {};
   for (const [key, off] of [['front', 0], ['left', 90], ['back', 180], ['right', -90]]) {
@@ -316,24 +316,24 @@ function renderSelected() {
   $('btn-reset').disabled = !(t.status === 'connected' && t.mode === 'idle');
   $('led-toggle').setAttribute('aria-checked', String(!!t.led));
 
-  // Afstanden. De rand van de kooi telt als een muur: is die dichterbij dan wat de sensor ziet, dan is hij blauw.
-  const cage = live ? cageDistances(t) : {};
+  // Afstanden. De rand van de border telt als een muur: is die dichterbij dan wat de sensor ziet, dan is hij blauw.
+  const border = live ? borderDistances(t) : {};
   const virtual = { ...t.ranges, down: t.zrange };
-  const caged = {};
+  const borderd = {};
   for (const [k] of RANGE_ROWS) {
     let v = k === 'zrange' ? t.zrange : t.ranges[k];
-    const c = cage[k];
-    const useCage = c !== undefined && c <= cfg.max_range && (v === null || v === undefined || c < v);
-    if (useCage) { v = c; caged[k] = true; virtual[k] = c; }
+    const c = border[k];
+    const useBorder = c !== undefined && c <= cfg.max_range && (v === null || v === undefined || c < v);
+    if (useBorder) { v = c; borderd[k] = true; virtual[k] = c; }
     const bar = $(`bar-${k}`), val = $(`val-${k}`);
     const valid = live && v !== null && v !== undefined;
     bar.style.width = valid ? `${Math.min(v / cfg.max_range, 1) * 100}%` : '0';
-    bar.className = !valid ? '' : useCage ? 'cage' : v < 0.4 ? 'near' : v < 1.0 ? 'mid' : '';
-    bar.title = useCage ? 'Rand van de kooi' : '';
+    bar.className = !valid ? '' : useBorder ? 'border' : v < 0.4 ? 'near' : v < 1.0 ? 'mid' : '';
+    bar.title = useBorder ? 'Rand van de border' : '';
     val.textContent = valid ? `${v.toFixed(2)} m` : live ? 'vrij' : '–';
     val.className = valid ? '' : 'none';
   }
-  view.update({ ranges: virtual, cage: caged });
+  view.update({ ranges: virtual, border: borderd });
 
   // IMU
   const h = history[selected];
@@ -456,18 +456,13 @@ function showView(name) {
 }
 document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
 $('mapping-settings').addEventListener('click', () => $('open-settings').click());
-document.addEventListener('wp-fly', () => {      // knop "Route vliegen" in het menu Waypoints
-  stopReplay();
-  send({ type: 'mission_start', duration: 300, pattern: 'route' });
-  showView('panel');
-});
-for (const [id, key] of [['max-height', 'MAX_HEIGHT'], ['cage-range', 'CAGE_RANGE']]) {
+for (const [id, key] of [['max-height', 'MAX_HEIGHT'], ['border-range', 'BORDER_RANGE']]) {
   $(id).addEventListener('input', () => applyLimitsLabels());
   $(id).addEventListener('change', e => send({ type: 'limit', key, value: parseFloat(e.target.value) }));
 }
 function applyLimitsLabels() {
   $('height-val').textContent = `${parseFloat($('max-height').value).toFixed(2)} m`;
-  $('cage-val').textContent = `${parseFloat($('cage-range').value).toFixed(1)} m`;
+  $('border-val').textContent = `${parseFloat($('border-range').value).toFixed(1)} m`;
 }
 initScripts({ send });
 // Lukt volledig scherm niet vanzelf, dan gaat het paneel erin bij de eerste klik of toets.
@@ -514,6 +509,7 @@ $('manual-open').addEventListener('click', async () => {
 $('manual-home').addEventListener('click', () => { if (manualStart) $('manual-frame').src = manualStart; });
 $('manual-close').addEventListener('click', closeManual);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeManual(); });
+$('theme-toggle').addEventListener('click', () => window.CFTheme.toggle());
 $('fs-toggle').addEventListener('click', () => {
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen().catch(() => {});

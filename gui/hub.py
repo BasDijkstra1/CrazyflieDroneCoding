@@ -73,7 +73,7 @@ class Hub:
             "map": {"min": config.MAP_MIN, "max": config.MAP_MAX},
             "limits": {"speed": config.MAX_SPEED, "yaw": MAX_YAW_RATE, "climb": MAX_CLIMB,
                        "height": config.MAX_HEIGHT, "obstacle": config.OBSTACLE_MIN},
-            "cage": {"range": config.CAGE_RANGE, "max": config.limits_info()["CAGE_RANGE"]["limit"],
+            "border": {"range": config.BORDER_RANGE, "max": config.limits_info()["BORDER_RANGE"]["limit"],
                      "height_max": config.limits_info()["MAX_HEIGHT"]["limit"]},
             "mapping": config.MAPPING_ENABLED,
             "flight_time": config.FLIGHT_TIME,
@@ -263,7 +263,7 @@ class Hub:
 
     def set_limit(self, key, value):
         """
-        Snelle schuifjes in het paneel: maximale hoogte, bereik van de kooi of maximale snelheid.
+        Snelle schuifjes in het paneel: maximale hoogte, bereik van de border of maximale snelheid.
         Mag ook tijdens het vliegen (het plafond van Admin begrenst het toch). Geeft een lijst met fouten.
         """
         errors = config.set_value(key, value)

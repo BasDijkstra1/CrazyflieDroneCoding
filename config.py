@@ -40,7 +40,7 @@ DEFAULTS = {
     "BATTERY_TAKEOFF_MIN": 3.70, # V, minimaal nodig om op te stijgen
     "MAX_HEIGHT": 0.80,          # m, hoger mag niet (Admin-plafond en vaste grens: zie LIMITS)
     "MAX_SPEED": 0.30,           # m/s, hoogste snelheid bij handbesturing en missie
-    "CAGE_RANGE": 2.00,          # m, kooi: de drone blijft binnen dit bereik rond zijn startplek
+    "BORDER_RANGE": 2.00,          # m, border: de drone blijft binnen dit bereik rond zijn startplek
     "OBSTACLE_MIN": 0.30,        # m, handbesturing stuurt niet verder naar een obstakel toe
     "MAPPING_ENABLED": False,    # tabblad Mapping (kamer in kaart brengen) aan of uit
 }
@@ -54,7 +54,7 @@ LIMITS = {
     #                kind   standaard plafond, vaste grens, label, eenheid
     "MAX_HEIGHT":          ("max", 1.0, 1.2, "Maximale hoogte", "m"),
     "MAX_SPEED":           ("max", 0.5, 1.0, "Maximale snelheid", "m/s"),
-    "CAGE_RANGE":          ("max", 3.0, 10.0, "Bereik van de kooi", "m"),
+    "BORDER_RANGE":          ("max", 3.0, 10.0, "Bereik van de border", "m"),
     "BATTERY_MIN":         ("min", 3.40, 3.0, "Landen onder", "V"),
     "BATTERY_TAKEOFF_MIN": ("min", 3.70, 3.3, "Opstijgen vanaf", "V"),
     "OBSTACLE_MIN":        ("min", 0.30, 0.15, "Afstand tot obstakel", "m"),
@@ -70,9 +70,9 @@ SCHEMA = [
     {"group": "Functies", "fields": [
         ["MAPPING_ENABLED", "Tabblad Mapping aan (kamer in kaart brengen)", "", None, None, None],
     ]},
-    {"group": "Veiligheid en kooi", "fields": [
+    {"group": "Veiligheid en border", "fields": [
         ["MAX_HEIGHT", "Maximale hoogte", "m", 0.3, 1.2, 0.05],
-        ["CAGE_RANGE", "Bereik van de kooi rond de startplek", "m", 0.5, 10.0, 0.1],
+        ["BORDER_RANGE", "Bereik van de border rond de startplek", "m", 0.5, 10.0, 0.1],
         ["MAX_SPEED", "Maximale snelheid", "m/s", 0.05, 1.0, 0.05],
         ["OBSTACLE_MIN", "Niet dichter bij een obstakel dan", "m", 0.15, 1.0, 0.05],
         ["BATTERY_MIN", "Automatisch landen onder", "V", 3.0, 3.8, 0.05],
@@ -95,7 +95,6 @@ PATTERNS = {
     "wall": "Muur volgen",
     "grid": "Raster (heen en weer)",
     "bounce": "Willekeurig stuiteren",
-    "route": "Eigen route (menu Waypoints)",
 }
 
 # ---------------------------------------------------------------------------
@@ -368,7 +367,7 @@ def save(new):
 
 def set_value(key, value):
     """Eén waarde wijzigen (snelle schuifjes in het paneel). Geeft de lijst met fouten terug."""
-    if key not in ("MAX_HEIGHT", "CAGE_RANGE", "MAX_SPEED"):
+    if key not in ("MAX_HEIGHT", "BORDER_RANGE", "MAX_SPEED"):
         return [f"{key} kan hier niet worden aangepast"]
     try:
         value = float(value)

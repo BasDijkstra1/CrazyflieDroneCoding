@@ -1,5 +1,5 @@
 [Unit]
-Description=Crazyflie control panel
+Description=Control Panel
 After=network.target
 
 [Service]

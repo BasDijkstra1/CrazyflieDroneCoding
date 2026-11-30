@@ -19,7 +19,7 @@ from types import SimpleNamespace
 
 import config
 from core import decks as deck_info
-from core.safety import cage_limit, cage_rect
+from core.safety import border_limit, border_rect
 from core.errors import explain
 from core.sensors import (RANGE_NAMES, decode_supervisor, mm_to_m, supervisor_problem,
                           supervisor_text, to_world)
@@ -464,7 +464,7 @@ class DroneLink:
 
     def limit(self, vx, vy):
         """
-        Haalt het deel van de beweging weg dat te dicht bij een obstakel komt, de kamer of de kooi uit
+        Haalt het deel van de beweging weg dat te dicht bij een obstakel komt, de kamer of de border uit
         gaat, of naar een andere drone toe gaat. Geeft (vx, vy, reden) terug.
         """
         t = self.t
@@ -499,10 +499,10 @@ class DroneLink:
         if (t["y"] <= y0 + m and wy < 0) or (t["y"] >= y1 - m and wy > 0):
             wy, reason = 0.0, "rand van de kamer"
 
-        # De kooi: een vierkant rond de startplek. Alleen naar binnen sturen als je de rand raakt.
-        wx, wy, caged = cage_limit(wx, wy, t["x"], t["y"], cage_rect(self.cfg))
-        if caged:
-            reason = "rand van de kooi, stuur naar binnen"
+        # De border: een vierkant rond de startplek. Alleen naar binnen sturen als je de rand raakt.
+        wx, wy, borderd = border_limit(wx, wy, t["x"], t["y"], border_rect(self.cfg))
+        if borderd:
+            reason = "border bereikt, stuur naar binnen"
 
         for other in self.hub.drones.values():
             if other is self or not other.live or other.t["x"] is None or other.t["z"] < 0.08:

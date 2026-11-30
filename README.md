@@ -1,4 +1,4 @@
-# Crazyflie Control Panel
+# Control Panel
 
 Eén centraal paneel voor de Crazyflie, draaiend op Ubuntu. In de browser (op dezelfde
 computer) bedien je de drones, breng je een kamer in kaart, schrijf je Python-scripts en
@@ -43,7 +43,7 @@ zoals `"manual_url"`, gelden als standaardwaarde op elke laptop.
 
 Wat de installatie met `--service` regelt:
 - het paneel start bij het opstarten van de laptop, en de browser opent bij het inloggen;
-- een icoon **Crazyflie Control** op het bureaublad en in het programmamenu start het paneel
+- een icoon **Control Panel** op het bureaublad en in het programmamenu start het paneel
   (of opent het, als het al draait);
 - afsluiten kan alleen via **Admin → Paneel afsluiten** (de drones moeten dan op de grond staan).
   Gewone gebruikers mogen de service wel starten maar niet stoppen. Iemand met sudo-rechten
@@ -60,8 +60,7 @@ cd crazyflie_mapping
 ```
 Later updaten gaat met `./update.sh`: het haalt de nieuwste versie op, werkt de Python-pakketten
 bij en herstart het paneel (dat vraagt om sudo en mag niet tijdens een vlucht). Per laptop blijven
-`settings.json`, `admin.json`, `data/`, `cache/` en eigen scripts (alles in `scripts/` dat niet met een
-cijfer begint) lokaal en worden niet overschreven.
+`settings.json`, `admin.json`, `data/`, `cache/` en eigen scripts (alles in `scripts/`) lokaal en worden niet overschreven.
 
 `deploy/admin_preset.json` (het gedeelde wachtwoord als hash) staat in `.gitignore`. Zet de repository
 op GitHub op **privé** als je het bestand toch via git wilt verspreiden, en haal dan die regel weg.
@@ -86,7 +85,7 @@ Test of de Crazyradio gezien wordt: `lsusb | grep -i 1915` (moet een regel geven
 Kies in de tab **Scripts** een bestand of maak er een met **Nieuw**. `Ctrl+S` slaat op,
 `Ctrl+Enter` voert uit. De uitvoer staat in de console, foutmeldingen in het rood.
 
-- Scripts staan in `scripts/`. Er staan drie voorbeelden in (accu lezen, 5 seconden hoveren, en
+- Standaard scripts staan in `standaard_scripts/`, eigen scripts in `scripts/`. Er zijn drie standaard scripts (accu lezen, 5 seconden hoveren, en
   een voorbeeld dat ook zonder drone werkt).
 - `import cf_script` geeft de radio-adressen uit de instellingen: `cf_script.uri("A")`.
 - Gebruik `cflib` zoals in de Bitcraze-voorbeelden (`SyncCrazyflie`, `MotionCommander`).
@@ -115,11 +114,6 @@ en luisteradres, scriptmap, maximale scripttijd en automatisch openen van de bro
   Bitcraze-tutorials. Het webadres pas je aan op de admin-pagina. Pagina's van bitcraze.io gaan via
   het paneel zelf, in een afgeschermd venster; andere sites worden direct getoond en kunnen
   weigeren om ingesloten te worden. De laptop heeft internet nodig.
-- **Waypoints:** in het tabblad Waypoints pas je de route aan met een menu: punten toevoegen, X en Y typen,
-  omhoog/omlaag schuiven, verwijderen, opslaan. Rechts zie je de route. Kies daarna bij Missie het patroon
-  **Eigen route**. De drone vliegt de punten achter elkaar en blijft op het laatste punt hangen tot de missietijd
-  om is. Punten zijn in meters vanaf de startplek (X vooruit, Y links). De oude kaarteditor staat nog achter
-  de knop onderaan. De route staat in `data/route.json` en wordt bij schoon starten gewist.
 - **Positie en gyroscoop:** de drone bepaalt zijn positie met de Kalman-schatter in de firmware. Die
   combineert de gyroscoop en versnellingsmeter met het Flow deck (beweging over de vloer) en de
   hoogtemeter. Alleen met de gyroscoop kan een positie niet: die geeft draaisnelheid, en na een paar
@@ -131,22 +125,28 @@ en luisteradres, scriptmap, maximale scripttijd en automatisch openen van de bro
   in volledig scherm (Chrome/Chromium: F11 om te stoppen; Firefox kioskmodus: Alt+F4 sluit het
   venster). Uitzetten kan op de admin-pagina. De knop ⛶ rechtsboven schakelt volledig scherm.
 
-### Grenzen, kooi en het tabblad Mapping
+### Standaard scripts, lichte weergave
+
+De standaard scripts staan in de map `standaard_scripts/` (naast `main.py`). Elk `.py`-bestand daar staat in het tabblad Scripts op elke laptop. Voeg er een toe of pas er een aan met een gewone editor, ververs de pagina om het te zien, en verspreid het met `git push` en `./update.sh`. Past een student een standaard script aan, dan wordt dat een eigen kopie in `scripts/` (wordt bij schoon starten gewist); met *Terugzetten* komt het standaard script terug.
+
+De knop ◐ rechtsboven wisselt tussen donker en licht. De keuze wordt per browser onthouden.
+
+### Grenzen, border en het tabblad Mapping
 
 Studenten stellen zelf grenzen in (Instellingen of de schuifjes in het Panel), maar nooit voorbij het plafond dat Admin instelt (admin-pagina, kaart *Grenzen voor studenten*). De server controleert dit, niet alleen de pagina.
 
 | Grens | Standaard | Plafond (Admin) | Vaste grens |
 |---|---|---|---|
 | Maximale hoogte | 0,8 m | 1,0 m | 1,2 m |
-| Bereik van de kooi (vierkant rond de startplek) | 2,0 m | 3,0 m | 10 m |
+| Bereik van de border (vierkant rond de startplek) | 2,0 m | 3,0 m | 10 m |
 | Maximale snelheid | 0,3 m/s | 0,5 m/s | 1,0 m/s |
 | Afstand tot een obstakel (handbesturing) | 0,3 m | ondergrens 0,3 m | 0,15 m |
 | Automatisch landen onder | 3,4 V | ondergrens 3,4 V | 3,0 V |
 | Opstijgen vanaf | 3,7 V | ondergrens 3,7 V | 3,3 V |
 
-De kooi is een vierkant rond de startplek. De drone remt af vlak bij de rand en kan op de rand alleen naar binnen. De rand is blauw op de live kaart en telt in de afstandsbalken en het 3D-beeld als een blauwe muur. Het geldt voor handbesturing en voor *Route vliegen*; de automatische kamerpatronen (muur volgen, raster, stuiteren) blijven binnen de kamer die je bij Mapping instelt. Scripts vliegen er buiten om.
+De border is een vierkant rond de startplek. De drone remt af vlak bij de rand en kan op de rand alleen naar binnen. De rand is blauw op de live kaart en telt in de afstandsbalken en het 3D-beeld als een blauwe muur. Het geldt voor handbesturing en voor de automatische kamerpatronen (muur volgen, raster, stuiteren) blijven binnen de kamer die je bij Mapping instelt. Scripts vliegen er buiten om.
 
-Het tabblad **Mapping** (missie en live kaart) staat standaard uit en zet je aan in Instellingen bij *Functies*. **Waypoints**: punten zijn in meters vanaf de startplek; *Route vliegen* slaat op, vliegt de route en landt na het laatste punt.
+Het tabblad **Mapping** (missie en live kaart) staat standaard uit en zet je aan in Instellingen bij *Functies*.
 
 ### Veiligheid van het paneel
 
@@ -274,7 +274,8 @@ crazyflie_mapping/
 ├── deploy/              udev-regels voor de Crazyradio en het sjabloon van de systemd-service
 ├── settings.json        jouw instellingen (wordt gemaakt bij Opslaan)
 ├── admin.json           admin-instellingen en de wachtwoordhash (alleen leesbaar voor jou)
-├── scripts/             jouw Python-scripts uit de tab Scripts
+├── standaard_scripts/   standaard scripts voor het tabblad Scripts (te bewerken, wordt gedeeld)
+├── scripts/             eigen scripts per laptop (niet gedeeld)
 ├── cf_script.py         hulpje voor scripts (radio-adressen uit de instellingen)
 ├── test_panel.py        tests van scripts, admin en paneel
 ├── config.py            standaardwaarden en controle van de instellingen

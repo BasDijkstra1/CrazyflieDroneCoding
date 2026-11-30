@@ -29,9 +29,9 @@ export class LiveMap {
     this.drones = {};
     for (const [name, d] of Object.entries(cfg.drones)) {
       const prev = old[name];
-      const r = cfg.cage ? cfg.cage.range : null;
+      const r = cfg.border ? cfg.border.range : null;
       this.drones[name] = { color: colors[name], zone: d.zone,
-        cage: r && d.start ? [d.start[0] - r, d.start[1] - r, d.start[0] + r, d.start[1] + r] : null,
+        border: r && d.start ? [d.start[0] - r, d.start[1] - r, d.start[0] + r, d.start[1] + r] : null,
         trail: prev ? prev.trail : [], points: prev ? prev.points : [], pose: null };
     }
     this._resize();
@@ -74,7 +74,7 @@ export class LiveMap {
   _dot(p) {
     // Muurpunten lichtgrijs, routes in de kleur van de drone
     const [x, y] = this._px(p[0], p[1]);
-    this.lctx.fillStyle = '#d0d4da';
+    this.lctx.fillStyle = window.CFTheme.color('--trail');
     this.lctx.globalAlpha = 0.5;
     this.lctx.fillRect(x * this.dpr - this.dpr, y * this.dpr - this.dpr, 2 * this.dpr, 2 * this.dpr);
   }
@@ -106,16 +106,16 @@ export class LiveMap {
     // Raster per 0,5 m, labels per meter
     ctx.lineWidth = 1;
     ctx.font = '10px ui-monospace, monospace';
-    ctx.fillStyle = '#5c6068';
+    ctx.fillStyle = window.CFTheme.color('--faint');
     for (let x = Math.ceil(this.min[0] * 2) / 2; x <= this.max[0]; x += 0.5) {
       const [px] = this._px(x, 0);
-      ctx.strokeStyle = Number.isInteger(x) ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.03)';
+      ctx.strokeStyle = Number.isInteger(x) ? window.CFTheme.color('--grid-1') : window.CFTheme.color('--grid-2');
       ctx.beginPath(); ctx.moveTo(px + 0.5, this.oy); ctx.lineTo(px + 0.5, this.oy + (this.max[1] - this.min[1]) * this.scale); ctx.stroke();
       if (Number.isInteger(x)) ctx.fillText(`${x}`, px + 3, this.h - 8);
     }
     for (let y = Math.ceil(this.min[1] * 2) / 2; y <= this.max[1]; y += 0.5) {
       const [, py] = this._px(0, y);
-      ctx.strokeStyle = Number.isInteger(y) ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.03)';
+      ctx.strokeStyle = Number.isInteger(y) ? window.CFTheme.color('--grid-1') : window.CFTheme.color('--grid-2');
       ctx.beginPath(); ctx.moveTo(this.ox, py + 0.5); ctx.lineTo(this.ox + (this.max[0] - this.min[0]) * this.scale, py + 0.5); ctx.stroke();
       if (Number.isInteger(y)) ctx.fillText(`${y}`, 6, py - 3);
     }
@@ -130,7 +130,7 @@ export class LiveMap {
     const bounds = new Set();
     for (const d of Object.values(this.drones)) for (const z of d.zone) if (z > this.min[1] && z < this.max[1]) bounds.add(z);
     ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+    ctx.strokeStyle = window.CFTheme.color('--grid-edge');
     for (const z of bounds) {
       const [, py] = this._px(0, z);
       ctx.beginPath(); ctx.moveTo(this.ox, py); ctx.lineTo(this.ox + (this.max[0] - this.min[0]) * this.scale, py); ctx.stroke();
@@ -151,10 +151,10 @@ export class LiveMap {
       ctx.setLineDash([]);
     }
 
-    // De kooi van elke drone: blauwe rand, daarbinnen mag hij vliegen
+    // De border van elke drone: blauwe rand, daarbinnen mag hij vliegen
     for (const d of Object.values(this.drones)) {
-      if (!d.cage) continue;
-      const [cx0, cy0, cx1, cy1] = d.cage;
+      if (!d.border) continue;
+      const [cx0, cy0, cx1, cy1] = d.border;
       const [px0, py1] = this._px(cx0, cy0), [px1, py0] = this._px(cx1, cy1);
       ctx.save();
       ctx.fillStyle = 'rgba(45, 123, 255, 0.05)';
@@ -192,7 +192,7 @@ export class LiveMap {
       ctx.fillStyle = d.color;
       ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(-7, 7); ctx.lineTo(-3, 0); ctx.lineTo(-7, -7); ctx.closePath(); ctx.fill();
       ctx.restore();
-      ctx.fillStyle = '#f7f8f8';
+      ctx.fillStyle = window.CFTheme.color('--text');
       ctx.font = '600 11px Inter, system-ui, sans-serif';
       ctx.fillText(name, px + 10, py - 10);
     }

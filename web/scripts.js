@@ -62,7 +62,10 @@ function updateButtons() {
   $('sc-save').disabled = !has || !dirty();
   $('sc-run').disabled = !has || running;
   $('sc-stop').disabled = !running;
-  $('sc-delete').disabled = !has || running;
+  const m = meta[current] || {};
+  $('sc-delete').disabled = !has || running || (m.standard && !m.modified);
+  $('sc-delete').textContent = m.standard ? 'Terugzetten' : 'Verwijderen';
+  $('sc-delete').title = m.standard ? 'Terug naar het standaard script' : 'Dit script verwijderen';
   $('sc-name').textContent = has ? current + (dirty() ? ' •' : '') : 'Geen script gekozen';
   const pill = $('sc-state');
   pill.textContent = running ? 'draait' : 'gestopt';
@@ -74,10 +77,14 @@ async function api(path, opts) {
   return r.json();
 }
 
+let meta = {};
+
 async function refreshList(select) {
   const data = await api('/api/scripts');
+  meta = Object.fromEntries(data.scripts.map(s => [s.name, s]));
   $('sc-list').innerHTML = data.scripts.map(s =>
-    `<button class="sc-item ${s.name === current ? 'active' : ''}" data-name="${esc(s.name)}">${esc(s.name)}</button>`).join('')
+    `<button class="sc-item ${s.name === current ? 'active' : ''}" data-name="${esc(s.name)}">${esc(s.name)}` +
+    (s.standard ? `<span class="sc-tag">${s.modified ? 'aangepast' : 'standaard'}</span>` : '') + '</button>').join('')
     || '<div class="muted small pad">Nog geen scripts. Maak er een met “Nieuw”.</div>';
   if (select) await openScript(select, true);
   return data;
@@ -206,11 +213,13 @@ export function initScripts(ctx) {
   $('sc-estop').addEventListener('click', () => send({ type: 'emergency' }));
   $('sc-clear').addEventListener('click', () => { $('console').innerHTML = ''; });
   $('sc-delete').addEventListener('click', async () => {
-    if (current === null || !confirm(`Script ${current} verwijderen?`)) return;
+    const m = meta[current] || {};
+    if (current === null || !confirm(m.standard ? `${current} terugzetten naar het standaard script? Jouw aanpassingen gaan verloren.` : `Script ${current} verwijderen?`)) return;
     const r = await api('/api/scripts/' + encodeURIComponent(current), { method: 'DELETE' });
     if (!r.ok) { alert(r.error); return; }
+    const keep = m.standard ? current : null;
     current = null; saved = ''; area().value = ''; area().disabled = true;
-    await refreshList(); render();
+    await refreshList(keep); render();
   });
   window.addEventListener('beforeunload', e => { if (dirty()) e.preventDefault(); });
   refreshList().then(d => { if (d.scripts.length) openScript(d.scripts[0].name, true); });

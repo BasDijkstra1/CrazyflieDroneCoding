@@ -54,9 +54,9 @@ chmod +x "$DESKTOP_FILE"
 cp "$DESKTOP_FILE" "$HOME/.config/autostart/crazyflie-panel.desktop"      # opent de browser bij het inloggen
 DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
 if [ -d "$DESKTOP_DIR" ]; then
-    cp "$DESKTOP_FILE" "$DESKTOP_DIR/Crazyflie Control.desktop"
-    chmod +x "$DESKTOP_DIR/Crazyflie Control.desktop"
-    gio set "$DESKTOP_DIR/Crazyflie Control.desktop" metadata::trusted true 2>/dev/null || true
+    cp "$DESKTOP_FILE" "$DESKTOP_DIR/Control Panel.desktop"
+    chmod +x "$DESKTOP_DIR/Control Panel.desktop"
+    gio set "$DESKTOP_DIR/Control Panel.desktop" metadata::trusted true 2>/dev/null || true
 fi
 gtk-update-icon-cache -q "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
 
@@ -83,5 +83,5 @@ echo "Klaar. Steek de Crazyradio in een USB-poort (haal hem er eerst uit en stee
 if [ "${NEWGROUP:-0}" = "1" ]; then
     echo "Je bent toegevoegd aan de groep plugdev: log één keer uit en weer in, anders heeft je sessie nog geen USB-toegang."
 fi
-echo "Starten: dubbelklik op het icoon \"Crazyflie Control\" (of ./start.sh --sim om zonder drones te proberen)."
+echo "Starten: dubbelklik op het icoon \"Control Panel\" (of ./start.sh --sim om zonder drones te proberen)."
 echo "Het paneel staat op http://localhost:8080"

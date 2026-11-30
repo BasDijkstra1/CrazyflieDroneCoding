@@ -120,12 +120,12 @@ def check(me, others, my_cfg, all_cfgs, elapsed, stop_event, done_event=None, no
     return Action.GO, "verkennen", None
 
 
-CAGE_SOFT = 0.30   # m, binnen deze afstand van de rand van de kooi remt de drone af
+BORDER_SOFT = 0.30   # m, binnen deze afstand van de rand van de border remt de drone af
 
 
-def cage_rect(cfg):
-    """De kooi: een vierkant rond de startplek van de drone, zijde 2 x CAGE_RANGE. (x0, y0, x1, y1)."""
-    r = config.CAGE_RANGE
+def border_rect(cfg):
+    """De border: een vierkant rond de startplek van de drone, zijde 2 x BORDER_RANGE. (x0, y0, x1, y1)."""
+    r = config.BORDER_RANGE
     sx, sy = cfg["start"]
     return sx - r, sy - r, sx + r, sy + r
 
@@ -141,9 +141,9 @@ def intersect(a, b):
     return x0, y0, x1, y1
 
 
-def cage_limit(wx, wy, x, y, rect, soft=CAGE_SOFT):
+def border_limit(wx, wy, x, y, rect, soft=BORDER_SOFT):
     """
-    De kooi. wx, wy: gewenste snelheid in het assenstelsel van de kamer, x, y: positie van de drone.
+    De border. wx, wy: gewenste snelheid in het assenstelsel van de kamer, x, y: positie van de drone.
     Het deel van de beweging dat naar buiten wijst wordt kleiner naarmate de drone de rand nadert en
     is nul op de rand (of erbuiten). Naar binnen en langs de rand sturen kan altijd.
     Geeft (wx, wy, geraakt) terug; geraakt is True als er iets is afgeremd.

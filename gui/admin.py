@@ -44,7 +44,7 @@ DEFAULTS = {
     # Plafonds voor wat studenten zelf mogen instellen (nooit voorbij de vaste grens in config.LIMITS)
     "limit_max_height": 1.0,
     "limit_max_speed": 0.5,
-    "limit_cage_range": 3.0,
+    "limit_border_range": 3.0,
     "limit_battery_min": 3.4,
     "limit_battery_takeoff_min": 3.7,
     "limit_obstacle_min": 0.3,
@@ -54,7 +54,7 @@ DEFAULTS = {
 LIMIT_KEYS = {
     "limit_max_height": "MAX_HEIGHT",
     "limit_max_speed": "MAX_SPEED",
-    "limit_cage_range": "CAGE_RANGE",
+    "limit_border_range": "BORDER_RANGE",
     "limit_battery_min": "BATTERY_MIN",
     "limit_battery_takeoff_min": "BATTERY_TAKEOFF_MIN",
     "limit_obstacle_min": "OBSTACLE_MIN",
@@ -71,7 +71,7 @@ LABELS = {
     "clean_start": "Schoon starten na opstarten laptop",
     "limit_max_height": "Plafond maximale hoogte (m)",
     "limit_max_speed": "Plafond maximale snelheid (m/s)",
-    "limit_cage_range": "Plafond bereik van de kooi (m)",
+    "limit_border_range": "Plafond bereik van de border (m)",
     "limit_battery_min": "Laagste waarde voor 'automatisch landen onder' (V)",
     "limit_battery_takeoff_min": "Laagste waarde voor 'opstijgen vanaf' (V)",
     "limit_obstacle_min": "Kleinste afstand tot een obstakel (m)",

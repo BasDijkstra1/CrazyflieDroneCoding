@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Crazyflie Control
+Name=Control Panel
 Comment=Control panel voor de Crazyflie-drone
 Exec=@PY@ @APP@/open_panel.py
 Icon=crazyflie-panel

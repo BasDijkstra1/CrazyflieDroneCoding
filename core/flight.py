@@ -8,7 +8,7 @@ import time
 import config
 from core.commander import HoverCommander
 from core.explorer import make_explorer
-from core.safety import Action, allowed_rect, cage_rect, check, intersect, is_alive, remove_approach
+from core.safety import Action, allowed_rect, border_rect, check, intersect, is_alive, remove_approach
 
 
 def _takeoff(cmd, height, stop_event):
@@ -59,16 +59,11 @@ def fly(scf, name, cfg, shared, all_cfgs, pattern=None):
 
             if action == Action.LAND:
                 break
-            if getattr(explorer, "finished", False):
-                shared.log(f"{name}: route klaar", "ok")
-                break
             if action == Action.HOLD:
                 vx, vy, yaw_rate = 0.0, 0.0, 0.0
             else:
                 live = [o for o in others if is_alive(o, now)]
                 rect = allowed_rect(cfg, live, all_cfgs)
-                if pattern == "route":
-                    rect = intersect(rect, cage_rect(cfg))   # een eigen route blijft binnen de kooi
                 vx, vy, yaw_rate = explorer.step(me, action, direction, rect, now)
                 vx, vy = remove_approach(me, vx, vy, live)
 

@@ -15,12 +15,12 @@ Het paneel laat de drone landen als de accu onder de grens komt (standaard 3,4 V
 ## Veiligheid
 Houd propellers vrij van handen en kabels. Doe de motortest alleen als de propellers vrij kunnen draaien. Staat er iemand naast de drone, doe dan een test met lage hoogte.
 
-## Grenzen en de kooi
+## Grenzen en de border
 Het paneel houdt de drone binnen grenzen die je zelf instelt, tot een plafond dat alleen Admin kan veranderen:
 - Maximale hoogte: nooit hoger dan 1,2 m, ook niet via Admin.
-- Kooi: een vierkant rond de startplek. Het bereik (afstand van de startplek tot de rand) stel je in met het schuifje in het Panel of in Instellingen. Bij de rand remt de drone af, en op de rand kun je alleen nog naar binnen sturen. De rand staat blauw op de kaart, en in de afstandsbalken en het 3D-beeld telt hij als een blauwe muur.
+- Border: een vierkant rond de startplek. Het bereik (afstand van de startplek tot de rand) stel je in met het schuifje in het Panel of in Instellingen. Bij de rand remt de drone af, en op de rand kun je alleen nog naar binnen sturen. De rand staat blauw op de kaart, en in de afstandsbalken en het 3D-beeld telt hij als een blauwe muur.
 - Obstakels: de handbesturing stuurt niet verder naar een obstakel toe dat dichterbij is dan de ingestelde afstand (standaard 0,3 m).
 - Snelheid: nooit sneller dan de ingestelde maximale snelheid.
 - Accu: automatisch landen onder 3,4 V (standaard).
-Staat er "rand van de kooi, stuur naar binnen", dan stuur je de drone terug met een toets in de andere richting.
-Scripts in het tabblad Scripts vliegen buiten de kooi om: die gebruiken zelf de radio. Houd daar zelf de hoogte en afstanden klein.
+Staat er "border bereikt, stuur naar binnen", dan stuur je de drone terug met een toets in de andere richting.
+Scripts in het tabblad Scripts vliegen buiten de border om: die gebruiken zelf de radio. Houd daar zelf de hoogte en afstanden klein.
