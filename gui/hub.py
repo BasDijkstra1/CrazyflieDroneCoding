@@ -13,7 +13,7 @@ from gui import admin
 from core import decks as deck_info
 from core.errors import explain
 from drivers import scan as driver_scan
-from drivers.crazyflie import address_of, same_drone
+from drivers.crazyflie import address_of, merge_duplicates, same_drone
 from core.data_logger import list_sessions, load_info, load_session
 from gui.drone_link import MAX_CLIMB, MAX_YAW_RATE, DroneLink
 from gui.mission import Mission
@@ -139,6 +139,7 @@ class Hub:
             addresses = sorted({address_of(d.cfg["uri"]) for d in self.drones.values()})
             known = [d.cfg["uri"] for d in self.drones.values()]
             uris = driver_scan(self.sim, addresses, known, thorough, lambda t: self.log(t))
+            uris = merge_duplicates(uris, known)     # één drone op buurkanalen of andere snelheid telt één keer
             connected = [d.cfg["uri"] for d in self.drones.values() if d.live]
             for uri in connected:
                 if not any(same_drone(uri, u) for u in uris):
@@ -164,7 +165,7 @@ class Hub:
             self.log(f"Zoeken mislukt. {explain(e)}", "error")
             return []
 
-    def add_found(self, uri):
+    def add_found(self, uri, force=False):
         """Een gevonden drone toevoegen aan de instellingen, met een vrije naam en startplek."""
         s = config.current_settings()
         if len(s["drones"]) >= config.drone_max():
@@ -176,12 +177,13 @@ class Hub:
         ys = [d["start"][1] for d in s["drones"]]
         m, width = s["ROOM_MARGIN"], s["ROOM_WIDTH"]
         options = [m + i * 0.05 for i in range(int((width - 2 * m) / 0.05) + 1)]
-        y = max(options, key=lambda c: min((abs(c - o) for o in ys), default=99))
+        # De eerste drone start in het midden van de breedte, een volgende zo ver mogelijk van de andere
+        y = round(width / 2, 2) if not ys else max(options, key=lambda c: min(abs(c - o) for o in ys))
         heights = [d["height"] for d in s["drones"]]
         height = round(max(heights) + 0.2, 2) if heights else 0.4
         s["drones"].append({"name": name, "uri": uri, "height": min(height, s["MAX_HEIGHT"]),
                             "start": [0.5, round(y, 2)], "start_yaw": 0.0})
-        errors = self.save_settings(s)
+        errors = self.save_settings(s, force=force)
         if errors:
             self.log(f"Toevoegen lukt niet automatisch: {errors[0]} Pas het aan in Instellingen.", "error")
             return None
@@ -202,6 +204,16 @@ class Hub:
         results = {}
         try:
             found = self.scan()
+            # Een nieuwe drone meteen toevoegen, maar alleen als het er precies één is. Zijn het er meer
+            # (in een lokaal staan vaak meer drones aan), dan kiest de student zelf met Toevoegen.
+            new = [f for f in found if not f["name"]]
+            free = config.drone_max() - len(config.current_settings()["drones"])
+            if new and free > 0:
+                if len(new) == 1:
+                    self.add_found(new[0]["uri"], force=True)
+                else:
+                    self.log(f"{len(new)} nieuwe drones gevonden. Kies je eigen drone met Toevoegen "
+                             "(lijst onder de zoekknoppen)", "warn")
             names = [f["name"] for f in found if f["name"]]
             todo = [self.drones[n] for n in names if not self.drones[n].live]
             threads = [threading.Thread(target=d.connect) for d in todo]
@@ -235,12 +247,13 @@ class Hub:
             self.check_busy = False
 
     def busy(self):
+        # Een drone die niet verbonden is, kan niet vliegen of testen: die telt niet als bezig
         return (self.mission.active or self.mission.busy or self.check_busy
-                or any(d.mode != "idle" for d in self.drones.values()))
+                or any(d.mode != "idle" and d.scf is not None for d in self.drones.values()))
 
-    def save_settings(self, new):
-        """Instellingen opslaan. Geeft een lijst met fouten terug (leeg = gelukt)."""
-        if self.busy():
+    def save_settings(self, new, force=False):
+        """Instellingen opslaan. Geeft een lijst met fouten terug (leeg = gelukt). force: ook tijdens zoeken."""
+        if self.busy() and not force:
             return ["Instellingen kun je pas aanpassen als alle drones op de grond staan"]
         new_names = [d.get("name") for d in new.get("drones", [])]
         connected = [n for n, d in self.drones.items() if d.status not in ("offline", "error")]

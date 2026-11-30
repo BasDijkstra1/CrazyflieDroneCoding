@@ -86,7 +86,14 @@ async def main():
 
             print("Functies via Admin")
             s_, d = await j("GET", "/api/settings")
-            check("standaard Mapping uit en één drone", d["mapping"] is False and [x["name"] for x in d["settings"]["drones"]] == ["A"], d["settings"]["drones"])
+            check("standaard Mapping uit en geen drone", d["mapping"] is False and d["settings"]["drones"] == [], d["settings"]["drones"])
+            seed = d["settings"]
+            seed["drones"] = [{"name": "A", "uri": "radio://0/80/2M/E7E7E7E701", "height": 0.4, "start": [0.5, 1.0], "start_yaw": 0.0},
+              {"name": "B", "uri": "radio://0/80/2M/E7E7E7E702", "height": 0.6, "start": [0.5, 2.0], "start_yaw": 0.0}]
+            s_, d = await j("POST", "/api/settings", seed)
+            check("twee drones klaarzetten voor de rest van de test", d["ok"], d)
+            s_, d = await j("GET", "/api/settings")
+            check("met één drone in gebruik alleen A", [x["name"] for x in d["settings"]["drones"]] == ["A"], d["settings"]["drones"])
             s_, d = await j("POST", "/api/admin/settings", {"mapping_enabled": True, "second_drone": True})
             check("Mapping en tweede drone aanzetten", d["ok"], d)
             s_, d = await j("GET", "/api/settings")

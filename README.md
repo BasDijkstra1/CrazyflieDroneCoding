@@ -363,6 +363,14 @@ Meldt hij dat cflib niet kan armen: `python -m pip install -U cflib`.
 - Kantelt de neus in het 3D-model de verkeerde kant op, zet dan `PITCH_SIGN` bovenaan
   `web/drone3d.js` op -1.
 
+## Drone zoeken en verbinden
+
+Standaard staat er geen drone in het paneel. Zet je drone aan en klik op **Zoeken, verbinden en
+motortest**. Wordt er precies één nieuwe drone gevonden, dan komt die er meteen bij als drone A,
+wordt hij verbonden en worden de motoren getest. Staan er meer drones aan in het lokaal, dan kies je je
+eigen drone met **Toevoegen** in de lijst onder de zoekknoppen. Eén drone die op buurkanalen of een
+andere snelheid antwoordt, telt maar één keer. Later kan een laptop een vaste drone krijgen.
+
 ## Grenzen en border
 
 Grenzen werken in drie lagen: een vaste grens in de code, een plafond van Admin en de waarde van de

@@ -28,6 +28,16 @@ from core.explorer import PATTERNS, make_explorer  # noqa: E402
 from core.safety import Action, allowed_rect, check, remove_approach  # noqa: E402
 from gui import admin  # noqa: E402,F401  (leest admin.json; in de tests doen alle drones mee)
 config.set_drone_max(8)
+TEST_DRONES = [{"name": "A", "uri": "radio://0/80/2M/E7E7E7E701", "height": 0.4, "start": [0.5, 1.0], "start_yaw": 0.0},
+              {"name": "B", "uri": "radio://0/80/2M/E7E7E7E702", "height": 0.6, "start": [0.5, 2.0], "start_yaw": 0.0}]
+
+
+def reseed():
+    """Standaard is er geen drone; de tests gebruiken A en B."""
+    config._apply(config._normalize({"drones": TEST_DRONES}))
+
+
+reseed()
 
 RESULTS = []
 
@@ -79,7 +89,7 @@ def opslaan_en_inlezen():
     problems = config.load()
     assert problems and config.FLIGHT_TIME == config.DEFAULTS["FLIGHT_TIME"]
     os.remove(config.SETTINGS_FILE)
-    config.load()
+    reseed()
 
 
 @test
@@ -215,7 +225,7 @@ def simulatie_met_drie_drones():
             assert summary["coverage"] >= 0.85, (p, summary["coverage"])
     finally:
         os.remove(config.SETTINGS_FILE)
-        config.load()
+        reseed()
 
 
 @test
@@ -283,12 +293,44 @@ def zoeken_verbinden_en_motortest():
     found = hub.scan()
     names = {f["name"] for f in found}
     assert {"A", "B"} <= names and None in names, found   # A, B en een nieuwe drone
-    results = hub.check_all(motor_test=True)
-    assert results == {"A": True, "B": True}, results
-    assert all(len(hub.drones[n].motor_result["motors"]) == 4 for n in results)
-    assert hub.drones["A"].status == "connected" and hub.drones["A"].mode == "idle"
-    for d in hub.drones.values():
-        d.disconnect()
+    try:
+        results = hub.check_all(motor_test=True)
+        # precies één nieuwe drone gevonden: die is er meteen bij gekomen (C)
+        assert results == {"A": True, "B": True, "C": True}, results
+        assert all(len(hub.drones[n].motor_result["motors"]) == 4 for n in results)
+        assert hub.drones["A"].status == "connected" and hub.drones["A"].mode == "idle"
+        for d in hub.drones.values():
+            d.disconnect()
+    finally:
+        if os.path.exists(config.SETTINGS_FILE):
+            os.remove(config.SETTINGS_FILE)
+        reseed()
+
+
+@test
+def zonder_drone_zoeken_voegt_de_drone_toe():
+    from gui.hub import Hub
+    from drivers.crazyflie import merge_duplicates
+    # één drone die op buurkanalen en een andere snelheid antwoordt, telt één keer
+    r = merge_duplicates(["radio://0/79/2M/E7E7E7E7E7", "radio://0/80/2M/E7E7E7E7E7",
+                          "radio://0/81/2M/E7E7E7E7E7", "radio://0/80/250K/E7E7E7E7E7"])
+    assert r == ["radio://0/80/2M/E7E7E7E7E7"], r
+    assert len(merge_duplicates(["radio://0/20/2M/E7E7E7E7E7", "radio://0/80/2M/E7E7E7E7E7"])) == 2
+    config._apply(config._normalize({"drones": []}))
+    old_max = config.drone_max()
+    config.set_drone_max(1)
+    try:
+        hub = Hub(sim=True, echo=False)
+        assert hub.drones == {}
+        hub.check_all(motor_test=False)
+        assert list(config.DRONES) == ["A"] and "A" in hub.drones, list(config.DRONES)
+        assert hub.drones["A"].status == "connected"
+        hub.drones["A"].disconnect()
+    finally:
+        config.set_drone_max(old_max)
+        if os.path.exists(config.SETTINGS_FILE):
+            os.remove(config.SETTINGS_FILE)
+        reseed()
 
 
 @test
@@ -317,7 +359,7 @@ def gevonden_drone_toevoegen():
     finally:
         if os.path.exists(config.SETTINGS_FILE):
             os.remove(config.SETTINGS_FILE)
-        config.load()
+        reseed()
 
 
 @test
@@ -504,7 +546,7 @@ def andere_drone_zonder_flow_deck_verbinden_en_testen():
     finally:
         if os.path.exists(config.SETTINGS_FILE):
             os.remove(config.SETTINGS_FILE)
-        config.load()
+        reseed()
 
 
 def main():

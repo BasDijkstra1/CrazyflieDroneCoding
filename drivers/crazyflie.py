@@ -66,6 +66,40 @@ def same_drone(a, b):
     return (ma.group(2), ma.group(3).upper(), address_of(a)) == (mb.group(2), mb.group(3).upper(), address_of(b))
 
 
+def merge_duplicates(uris, known_uris=()):
+    """
+    Eén drone antwoordt bij het zoeken vaak op meerdere plekken: buurkanalen (79, 80, 81) en soms
+    ook op een andere snelheid. Dat is dan toch maar één drone. Hier blijft per drone één uri over:
+    een bekende uri als die erbij zit, anders de snelste snelheid en het middelste kanaal.
+    Drones met hetzelfde adres die meer dan 2 kanalen uit elkaar liggen, tellen als verschillend.
+    """
+    order = {"2M": 0, "1M": 1, "250K": 2}
+    items = []
+    for u in uris:
+        m = _URI.match(u or "")
+        if not m:
+            items.append((u, None, None, None))
+        else:
+            items.append((u, address_of(u), int(m.group(2)), m.group(3).upper()))
+    clusters = []
+    for it in sorted([i for i in items if i[1] is not None], key=lambda i: (i[1], i[2])):
+        last = clusters[-1] if clusters else None
+        if last and last[-1][1] == it[1] and it[2] - max(x[2] for x in last) <= 2:
+            last.append(it)
+        else:
+            clusters.append([it])
+    result = [i[0] for i in items if i[1] is None]
+    for cl in clusters:
+        known = [k for k in known_uris if any(same_drone(k, x[0]) for x in cl)]
+        if known:
+            result.append(next(x[0] for x in cl if same_drone(known[0], x[0])))
+            continue
+        best = min(order.get(x[3], 9) for x in cl)
+        pick = sorted([x for x in cl if order.get(x[3], 9) == best], key=lambda x: x[2])
+        result.append(pick[len(pick) // 2][0])
+    return result
+
+
 RATES = (("250K", "DR_250KPS"), ("1M", "DR_1MPS"), ("2M", "DR_2MPS"))
 QUICK_EXTRA = 4              # snel zoeken: ook de adressen E8 t/m EB naast het standaardadres
 THOROUGH_RANGE = 16          # grondig zoeken: alle adressen E7E7E7E7E0 t/m E7E7E7E7EF

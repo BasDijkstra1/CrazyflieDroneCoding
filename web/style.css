@@ -477,3 +477,4 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .bar i.border { background: #2d7bff; }
 /* Instellingen: hint bij een grens van Admin */
 .lim { display: block; color: var(--faint); font-size: 11px; margin-top: 2px; }
+.empty-drones { padding: 4px 0 10px; }

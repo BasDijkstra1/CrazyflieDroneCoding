@@ -42,6 +42,10 @@ def link(start=(1.0, 1.0), yaw=0.0):
     return d
 
 
+# Standaard is er geen drone; deze test gebruikt A en B
+config._apply(config._normalize({"drones": [
+    {"name": "A", "uri": "radio://0/80/2M/E7E7E7E701", "height": 0.4, "start": [0.5, 1.0], "start_yaw": 0.0},
+    {"name": "B", "uri": "radio://0/80/2M/E7E7E7E702", "height": 0.6, "start": [0.5, 2.0], "start_yaw": 0.0}]}))
 print("Grenzen en plafonds")
 config.set_limits({"MAX_HEIGHT": 1.0, "MAX_SPEED": 0.5, "BORDER_RANGE": 3.0, "BATTERY_MIN": 3.4,
                    "BATTERY_TAKEOFF_MIN": 3.7, "OBSTACLE_MIN": 0.3})

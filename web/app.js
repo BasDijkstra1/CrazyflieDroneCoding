@@ -52,6 +52,7 @@ function connect() {
 }
 
 function send(obj) {
+  if ('drone' in obj && !obj.drone) return;      // nog geen drone gekozen
   if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
 }
 
@@ -130,7 +131,8 @@ function borderDistances(t) {
 
 function buildCards() {
   const list = $('drone-list');
-  list.innerHTML = '';
+  list.innerHTML = Object.keys(cfg.drones).length ? '' :
+    '<div class="muted small empty-drones">Nog geen drone. Zet je drone aan en klik op “Zoeken, verbinden en motortest”.</div>';
   for (const [name, d] of Object.entries(cfg.drones)) {
     history[name] = { gyro: [[], [], []], acc: [[], [], []], updated: 0 };
     const el = document.createElement('div');
@@ -179,7 +181,12 @@ function buildMotors() {
 }
 
 function select(name) {
-  if (!cfg?.drones[name]) return;
+  if (!cfg?.drones[name]) {
+    selected = null;                     // nog geen drone
+    $('view-title').textContent = 'Geen drone';
+    $('view-swatch').style.background = 'var(--faint)';
+    return;
+  }
   selected = name;
   pressed.clear();
   for (const [n, c] of Object.entries(cards)) c.el.classList.toggle('selected', n === name);
@@ -282,6 +289,7 @@ function fmt(v, digits = 2, unit = '') {
 function renderSelected() {
   if (!state || !selected) return;
   const t = state.drones[selected];
+  if (!t) return;
   const live = LIVE.includes(t.status);
 
   $('view-status').textContent = STATUS[t.status];
