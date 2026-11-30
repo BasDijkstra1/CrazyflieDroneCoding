@@ -44,7 +44,13 @@ else
         echo "Zet ze opzij met 'git stash' en draai dit script opnieuw. (Of weggooien: git checkout -- .)" >&2
         exit 1
     fi
-    git merge --ff-only "origin/$BRANCH"
+    if [ "$(git rev-parse --abbrev-ref HEAD)" != "$BRANCH" ]; then
+        # Andere branch gevraagd (bijvoorbeeld ./update.sh dev): daarnaar overstappen
+        git checkout -B "$BRANCH" "origin/$BRANCH"
+        git branch --set-upstream-to="origin/$BRANCH" "$BRANCH" >/dev/null
+    else
+        git merge --ff-only "origin/$BRANCH"
+    fi
 fi
 chmod +x update.sh install_ubuntu.sh start.sh 2>/dev/null || true
 
