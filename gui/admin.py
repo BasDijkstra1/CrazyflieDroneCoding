@@ -56,6 +56,23 @@ DEFAULTS = {
     "fullscreen": True,
     "clean_start": True,
     "assistant_use_knowledge": True,
+    # Plafonds voor wat studenten zelf mogen instellen (nooit voorbij de vaste grens in config.LIMITS)
+    "limit_max_height": 1.0,
+    "limit_max_speed": 0.5,
+    "limit_cage_range": 3.0,
+    "limit_battery_min": 3.4,
+    "limit_battery_takeoff_min": 3.7,
+    "limit_obstacle_min": 0.3,
+}
+
+# admin-sleutel -> sleutel in config.LIMITS
+LIMIT_KEYS = {
+    "limit_max_height": "MAX_HEIGHT",
+    "limit_max_speed": "MAX_SPEED",
+    "limit_cage_range": "CAGE_RANGE",
+    "limit_battery_min": "BATTERY_MIN",
+    "limit_battery_takeoff_min": "BATTERY_TAKEOFF_MIN",
+    "limit_obstacle_min": "OBSTACLE_MIN",
 }
 
 LABELS = {
@@ -74,6 +91,12 @@ LABELS = {
     "fullscreen": "Browser in volledig scherm openen",
     "clean_start": "Schoon starten na opstarten laptop",
     "assistant_use_knowledge": "Kennisbank over de drone meegeven aan de assistent",
+    "limit_max_height": "Plafond maximale hoogte (m)",
+    "limit_max_speed": "Plafond maximale snelheid (m/s)",
+    "limit_cage_range": "Plafond bereik van de kooi (m)",
+    "limit_battery_min": "Laagste waarde voor 'automatisch landen onder' (V)",
+    "limit_battery_takeoff_min": "Laagste waarde voor 'opstijgen vanaf' (V)",
+    "limit_obstacle_min": "Kleinste afstand tot een obstakel (m)",
 }
 
 _lock = threading.Lock()
@@ -81,6 +104,7 @@ _sessions = {}            # token -> verloopt op
 _fails = {"count": 0, "until": 0.0}
 _data = {}
 _managed = False
+limit_notes = []          # wat er door nieuwe plafonds is teruggezet (voor het logboek)
 
 
 # ------------------------------------------------------------ wachtwoord
@@ -140,7 +164,13 @@ def load():
     _data["password_hash"] = preset["password_hash"] if _managed else raw.get("password_hash", "")
     if not _data["password_hash"] and USE_DEFAULT_PASSWORD:
         _data["password_hash"] = DEFAULT_PASSWORD_HASH
+    _push_limits()
     return _data
+
+
+def _push_limits():
+    """Geeft de plafonds door aan config, dat ze afdwingt bij het opslaan van instellingen."""
+    limit_notes[:] = config.set_limits({LIMIT_KEYS[k]: _data[k] for k in LIMIT_KEYS})
 
 
 def managed():
@@ -168,6 +198,12 @@ def validate(new):
         value = new.get(key, _data[key])
         if isinstance(default, bool):
             value = bool(value)
+        elif isinstance(default, float):
+            try:
+                value = float(value)
+            except (TypeError, ValueError):
+                errors.append(f"{LABELS[key]}: vul een getal in")
+                continue
         elif isinstance(default, int):
             try:
                 value = int(value)
@@ -193,6 +229,14 @@ def validate(new):
         errors.append("Assistent aan: vul eerst een modelnaam in")
     if not s["bind_host"]:
         errors.append("Luister op adres: vul bijvoorbeeld 127.0.0.1 in")
+    for akey, ckey in LIMIT_KEYS.items():
+        kind, _, hard, _, unit = config.LIMITS[ckey]
+        ok_range = s[akey] <= hard if kind == "max" else s[akey] >= hard
+        if not ok_range:
+            errors.append(f"{LABELS[akey]}: dit mag niet {'hoger dan' if kind == 'max' else 'lager dan'} "
+                          f"{hard:g} {unit} zijn (vaste grens)")
+    if s["limit_battery_takeoff_min"] <= s["limit_battery_min"]:
+        errors.append("Opstijgen-vanaf moet hoger zijn dan landen-onder")
     if not re.match(r"^[\w.\-/]+$", s["scripts_dir"]) or ".." in s["scripts_dir"]:
         errors.append("Map met scripts: gebruik een gewone mapnaam zonder '..'")
     return (s, errors) if errors else (s, [])
@@ -205,6 +249,7 @@ def save(new):
     with _lock:
         _data.update(s)
         _write()
+        _push_limits()
     return []
 
 

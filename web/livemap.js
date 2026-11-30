@@ -29,7 +29,9 @@ export class LiveMap {
     this.drones = {};
     for (const [name, d] of Object.entries(cfg.drones)) {
       const prev = old[name];
+      const r = cfg.cage ? cfg.cage.range : null;
       this.drones[name] = { color: colors[name], zone: d.zone,
+        cage: r && d.start ? [d.start[0] - r, d.start[1] - r, d.start[0] + r, d.start[1] + r] : null,
         trail: prev ? prev.trail : [], points: prev ? prev.points : [], pose: null };
     }
     this._resize();
@@ -147,6 +149,22 @@ export class LiveMap {
       const m = this.margin;
       ctx.strokeRect(...rect(x0 + m, y0 + m, x1 - m, y1 - m));
       ctx.setLineDash([]);
+    }
+
+    // De kooi van elke drone: blauwe rand, daarbinnen mag hij vliegen
+    for (const d of Object.values(this.drones)) {
+      if (!d.cage) continue;
+      const [cx0, cy0, cx1, cy1] = d.cage;
+      const [px0, py1] = this._px(cx0, cy0), [px1, py0] = this._px(cx1, cy1);
+      ctx.save();
+      ctx.fillStyle = 'rgba(45, 123, 255, 0.05)';
+      ctx.fillRect(px0, py0, px1 - px0, py1 - py0);
+      ctx.strokeStyle = '#2d7bff';
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = 'rgba(45, 123, 255, 0.6)';
+      ctx.shadowBlur = 8;
+      ctx.strokeRect(px0, py0, px1 - px0, py1 - py0);
+      ctx.restore();
     }
 
     // Muurpunten

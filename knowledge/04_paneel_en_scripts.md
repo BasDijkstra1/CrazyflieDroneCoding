@@ -14,3 +14,9 @@ Scripts staan in de map scripts. Met import cf_script krijg je de radio-adressen
 
 ## Admin
 Hier staan de handleiding-URL, het radio-adres per drone, het radioplan, de assistent en de systeeminstellingen. Het paneel afsluiten kan alleen hier.
+
+## Tabblad Mapping
+Het tabblad Mapping (kamer in kaart brengen met de live kaart) staat standaard uit. Zet het aan in Instellingen, bij Functies. Het tabblad verschijnt dan naast Panel en Scripts en opent meteen. Daar staan de missie en de live kaart. Kamerafmetingen, zoekpatroon en missieduur pas je aan met de knop Instellingen voor mapping.
+
+## Route vliegen
+In het tabblad Waypoints zet je punten in meters vanaf de startplek (x vooruit, y naar links). Punten buiten de kooi worden geweigerd. De knop Route vliegen slaat de route op en vliegt hem; na het laatste punt landt de drone.

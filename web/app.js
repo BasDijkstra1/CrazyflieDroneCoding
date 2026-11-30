@@ -65,7 +65,13 @@ function setServer(ok) {
 function onConfig(msg) {
   const first = cfg === null;
   const oldNames = cfg ? Object.keys(cfg.drones).join() : '';
+  const hadMapping = !!cfg?.mapping;
   cfg = msg;
+  applyLimits();
+  // Tabblad Mapping: alleen als het in Instellingen is aangezet. Net aangezet: meteen openen.
+  $('tab-mapping').classList.toggle('hidden', !cfg.mapping);
+  if (!cfg.mapping && !$('view-mapping').classList.contains('hidden')) showView('panel');
+  if (cfg.mapping && !hadMapping && !first) showView('mapping');
   Object.keys(cfg.drones).forEach((n, i) => { colors[n] = PALETTE[i % PALETTE.length]; });
   $('sim-badge').classList.toggle('hidden', !cfg.sim);
   $('param-list').innerHTML = cfg.params.map(p => `<option value="${p}">`).join('');
@@ -82,6 +88,20 @@ function onConfig(msg) {
     if (first) { buildBars(); buildMotors(); }
     select(cfg.drones[selected] ? selected : Object.keys(cfg.drones)[0]);
   }
+}
+
+// Schuifjes in het Panel: hun maximum is het plafond dat Admin heeft ingesteld.
+function applyLimits() {
+  const set = (id, labelId, max, value, text) => {
+    const el = $(id);
+    el.max = max;
+    if (document.activeElement !== el) el.value = value;
+    $(labelId).textContent = text(parseFloat(el.value));
+  };
+  set('speed', 'speed-val', cfg.limits.speed, Math.min(parseFloat($('speed').value), cfg.limits.speed),
+      v => `${v.toFixed(2)} m/s`);
+  set('max-height', 'height-val', cfg.cage.height_max, cfg.limits.height, v => `${v.toFixed(2)} m`);
+  set('cage-range', 'cage-val', cfg.cage.max, cfg.cage.range, v => `${v.toFixed(1)} m`);
 }
 
 function buildCards() {
@@ -235,6 +255,24 @@ function fmt(v, digits = 2, unit = '') {
   return v === null || v === undefined ? '–' : `${v.toFixed(digits)}${unit}`;
 }
 
+// Afstand van de drone tot de rand van de kooi (een vierkant rond zijn startplek), per richting.
+function cageDistances(t) {
+  const d = cfg.drones[selected];
+  if (!d || t.x === null || t.x === undefined) return {};
+  const R = cfg.cage.range, [sx, sy] = d.start;
+  const x0 = sx - R, x1 = sx + R, y0 = sy - R, y1 = sy + R;
+  const out = {};
+  for (const [key, off] of [['front', 0], ['left', 90], ['back', 180], ['right', -90]]) {
+    const a = (t.yaw + off) * Math.PI / 180, dx = Math.cos(a), dy = Math.sin(a);
+    let best = Infinity;
+    if (dx > 1e-6) best = Math.min(best, (x1 - t.x) / dx); else if (dx < -1e-6) best = Math.min(best, (x0 - t.x) / dx);
+    if (dy > 1e-6) best = Math.min(best, (y1 - t.y) / dy); else if (dy < -1e-6) best = Math.min(best, (y0 - t.y) / dy);
+    out[key] = Math.max(0, best);
+  }
+  out.up = Math.max(0, cfg.limits.height - t.z);
+  return out;
+}
+
 function renderSelected() {
   if (!state || !selected) return;
   const t = state.drones[selected];
@@ -248,7 +286,6 @@ function renderSelected() {
   view.update({
     roll: t.roll, pitch: t.pitch, yaw: t.yaw, x: t.x ?? 0, y: t.y ?? 0, z: t.z,
     motors: t.motors, led: t.led, connected: live,
-    ranges: { ...t.ranges, down: t.zrange },
   });
 
   $('hud-roll').textContent = fmt(t.roll, 1, '°');
@@ -279,16 +316,24 @@ function renderSelected() {
   $('btn-reset').disabled = !(t.status === 'connected' && t.mode === 'idle');
   $('led-toggle').setAttribute('aria-checked', String(!!t.led));
 
-  // Afstanden
+  // Afstanden. De rand van de kooi telt als een muur: is die dichterbij dan wat de sensor ziet, dan is hij blauw.
+  const cage = live ? cageDistances(t) : {};
+  const virtual = { ...t.ranges, down: t.zrange };
+  const caged = {};
   for (const [k] of RANGE_ROWS) {
-    const v = k === 'zrange' ? t.zrange : t.ranges[k];
+    let v = k === 'zrange' ? t.zrange : t.ranges[k];
+    const c = cage[k];
+    const useCage = c !== undefined && c <= cfg.max_range && (v === null || v === undefined || c < v);
+    if (useCage) { v = c; caged[k] = true; virtual[k] = c; }
     const bar = $(`bar-${k}`), val = $(`val-${k}`);
     const valid = live && v !== null && v !== undefined;
     bar.style.width = valid ? `${Math.min(v / cfg.max_range, 1) * 100}%` : '0';
-    bar.className = !valid ? '' : v < 0.4 ? 'near' : v < 1.0 ? 'mid' : '';
+    bar.className = !valid ? '' : useCage ? 'cage' : v < 0.4 ? 'near' : v < 1.0 ? 'mid' : '';
+    bar.title = useCage ? 'Rand van de kooi' : '';
     val.textContent = valid ? `${v.toFixed(2)} m` : live ? 'vrij' : '–';
     val.className = valid ? '' : 'none';
   }
+  view.update({ ranges: virtual, cage: caged });
 
   // IMU
   const h = history[selected];
@@ -405,10 +450,25 @@ document.querySelectorAll('#pad button').forEach(b => {
 document.addEventListener('click', e => e.target.closest('button')?.blur());
 
 // Weergave wisselen (Panel / Scripts) en de handleiding-knop
-document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
-  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('active', x === b));
-  document.querySelectorAll('main[id^="view-"]').forEach(m => m.classList.toggle('hidden', m.id !== 'view-' + b.dataset.view));
-}));
+function showView(name) {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('active', x.dataset.view === name));
+  document.querySelectorAll('main[id^="view-"]').forEach(m => m.classList.toggle('hidden', m.id !== 'view-' + name));
+}
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
+$('mapping-settings').addEventListener('click', () => $('open-settings').click());
+document.addEventListener('wp-fly', () => {      // knop "Route vliegen" in het menu Waypoints
+  stopReplay();
+  send({ type: 'mission_start', duration: 300, pattern: 'route' });
+  showView('panel');
+});
+for (const [id, key] of [['max-height', 'MAX_HEIGHT'], ['cage-range', 'CAGE_RANGE']]) {
+  $(id).addEventListener('input', () => applyLimitsLabels());
+  $(id).addEventListener('change', e => send({ type: 'limit', key, value: parseFloat(e.target.value) }));
+}
+function applyLimitsLabels() {
+  $('height-val').textContent = `${parseFloat($('max-height').value).toFixed(2)} m`;
+  $('cage-val').textContent = `${parseFloat($('cage-range').value).toFixed(1)} m`;
+}
 initScripts({ send });
 // Lukt volledig scherm niet vanzelf, dan gaat het paneel erin bij de eerste klik of toets.
 fetch('/api/public').then(r => r.json()).then(p => {

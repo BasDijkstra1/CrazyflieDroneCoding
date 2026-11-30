@@ -19,6 +19,7 @@ from types import SimpleNamespace
 
 import config
 from core import decks as deck_info
+from core.safety import cage_limit, cage_rect
 from core.errors import explain
 from core.sensors import (RANGE_NAMES, decode_supervisor, mm_to_m, supervisor_problem,
                           supervisor_text, to_world)
@@ -26,7 +27,6 @@ from drivers import log_names, open_link, param_names, watch_log
 from gui.aideck import CameraStream
 
 GYRO_STILL = 4.0      # graden per seconde: daaronder staat de drone stil
-MAX_SPEED = 0.5       # m/s, hoogste snelheid bij handbesturing
 MAX_YAW_RATE = 90.0   # graden/s
 MAX_CLIMB = 0.5       # m/s
 MIN_HEIGHT = 0.15
@@ -447,7 +447,7 @@ class DroneLink:
                 return
         self.guard.killed = False
         self._land_request.clear()
-        self.target_z = self.cfg["height"]
+        self.target_z = min(self.cfg["height"], config.MAX_HEIGHT)
         self._cmd_time = 0.0
         self.mode = "manual"
         self._set_status("flying")
@@ -457,28 +457,53 @@ class DroneLink:
     def move(self, vx, vy, yaw, dz):
         if self.mode != "manual":
             return
-        self._cmd = (_clamp(vx, -MAX_SPEED, MAX_SPEED), _clamp(vy, -MAX_SPEED, MAX_SPEED),
+        speed = config.MAX_SPEED
+        self._cmd = (_clamp(vx, -speed, speed), _clamp(vy, -speed, speed),
                      _clamp(yaw, -MAX_YAW_RATE, MAX_YAW_RATE), _clamp(dz, -MAX_CLIMB, MAX_CLIMB))
         self._cmd_time = time.time()
 
     def limit(self, vx, vy):
         """
-        Haalt het deel van de beweging weg dat de kamer uit gaat of naar een
-        andere drone toe. Geeft (vx, vy, reden) terug.
+        Haalt het deel van de beweging weg dat te dicht bij een obstakel komt, de kamer of de kooi uit
+        gaat, of naar een andere drone toe gaat. Geeft (vx, vy, reden) terug.
         """
         t = self.t
         if t["x"] is None:
             return vx, vy, ""
+        reason = ""
+
+        # Obstakels (Multi-ranger), in het assenstelsel van de drone: vx = vooruit, vy = links.
+        near = config.OBSTACLE_MIN
+        ranges = t["ranges"]
+
+        def close(side):
+            v = ranges.get(side)
+            return v is not None and v < near
+
+        if vx > 0 and close("front"):
+            vx, reason = 0.0, "obstakel voor de drone"
+        elif vx < 0 and close("back"):
+            vx, reason = 0.0, "obstakel achter de drone"
+        if vy > 0 and close("left"):
+            vy, reason = 0.0, "obstakel links van de drone"
+        elif vy < 0 and close("right"):
+            vy, reason = 0.0, "obstakel rechts van de drone"
+
         a = math.radians(t["yaw"])
         wx = vx * math.cos(a) - vy * math.sin(a)
         wy = vx * math.sin(a) + vy * math.cos(a)
-        reason = ""
         m = config.ROOM_MARGIN
         x0, y0, x1, y1 = config.ROOM
         if (t["x"] <= x0 + m and wx < 0) or (t["x"] >= x1 - m and wx > 0):
             wx, reason = 0.0, "rand van de kamer"
         if (t["y"] <= y0 + m and wy < 0) or (t["y"] >= y1 - m and wy > 0):
             wy, reason = 0.0, "rand van de kamer"
+
+        # De kooi: een vierkant rond de startplek. Alleen naar binnen sturen als je de rand raakt.
+        wx, wy, caged = cage_limit(wx, wy, t["x"], t["y"], cage_rect(self.cfg))
+        if caged:
+            reason = "rand van de kooi, stuur naar binnen"
+
         for other in self.hub.drones.values():
             if other is self or not other.live or other.t["x"] is None or other.t["z"] < 0.08:
                 continue

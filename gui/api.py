@@ -148,12 +148,13 @@ async def manual_proxy(request):
 # ------------------------------------------------------------ eigen route (waypoints)
 
 async def route_get(request):
-    return web.json_response({"points": route_file.load(), "max": route_file.MAX_POINTS})
+    return web.json_response({"points": route_file.load(), "max": route_file.MAX_POINTS,
+                              "cage": config.CAGE_RANGE})
 
 
 async def route_post(request):
     data = await body(request)
-    error = route_file.save(data.get("points"))
+    error = route_file.save(data.get("points"), config.CAGE_RANGE)
     if error:
         return fail(error)
     return web.json_response({"ok": True, "points": route_file.load()})
@@ -298,6 +299,12 @@ async def admin_post(request):
     require_admin(request)
     data = await body(request)
     errors = admin.save(data)
+    if not errors:
+        from gui.server import broadcast       # de plafonds zijn veranderd: pagina's krijgen de nieuwe waarden
+        hub = request.app["hub"]
+        for note in admin.limit_notes:
+            hub.log(f"Grens van Admin: {note}", "warn")
+        await broadcast(request.app, json.dumps(hub.config_message()))
     return web.json_response({"ok": not errors, "errors": errors})
 
 

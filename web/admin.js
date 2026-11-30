@@ -5,7 +5,8 @@ const post = (url, data) => fetch(url, { method: 'POST', headers: { 'Content-Typ
   body: JSON.stringify(data || {}) }).then(r => r.json().catch(() => ({ ok: false, error: 'Geen geldig antwoord van de server' })));
 
 const TEXT = ['manual_url', 'ollama_host', 'ollama_model', 'ollama_system_prompt', 'bind_host', 'scripts_dir'];
-const NUM = ['ollama_port', 'ollama_timeout', 'port', 'script_max_seconds'];
+const NUM = ['ollama_port', 'ollama_timeout', 'port', 'script_max_seconds', 'limit_max_height', 'limit_max_speed',
+  'limit_cage_range', 'limit_obstacle_min', 'limit_battery_min', 'limit_battery_takeoff_min'];
 const SWITCH = ['assistant_enabled', 'auto_open_browser', 'fullscreen', 'clean_start', 'assistant_use_knowledge'];
 let defaultPrompt = '';
 

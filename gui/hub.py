@@ -14,7 +14,7 @@ from core.errors import explain
 from drivers import scan as driver_scan
 from drivers.crazyflie import address_of, same_drone
 from core.data_logger import list_sessions, load_info, load_session
-from gui.drone_link import MAX_CLIMB, MAX_SPEED, MAX_YAW_RATE, DroneLink
+from gui.drone_link import MAX_CLIMB, MAX_YAW_RATE, DroneLink
 from gui.mission import Mission
 
 AUTO_DECK_TESTS = {"buzzer", "ring", "usd", "marker"}
@@ -71,7 +71,11 @@ class Hub:
             "room": config.ROOM,
             "margin": config.ROOM_MARGIN,
             "map": {"min": config.MAP_MIN, "max": config.MAP_MAX},
-            "limits": {"speed": MAX_SPEED, "yaw": MAX_YAW_RATE, "climb": MAX_CLIMB},
+            "limits": {"speed": config.MAX_SPEED, "yaw": MAX_YAW_RATE, "climb": MAX_CLIMB,
+                       "height": config.MAX_HEIGHT, "obstacle": config.OBSTACLE_MIN},
+            "cage": {"range": config.CAGE_RANGE, "max": config.limits_info()["CAGE_RANGE"]["limit"],
+                     "height_max": config.limits_info()["MAX_HEIGHT"]["limit"]},
+            "mapping": config.MAPPING_ENABLED,
             "flight_time": config.FLIGHT_TIME,
             "pattern": config.PATTERN,
             "patterns": config.PATTERNS,
@@ -255,6 +259,22 @@ class Hub:
         for n in [n for n in self.drones if n not in config.DRONES]:
             del self.drones[n]
         self.log("Instellingen opgeslagen", "ok")
+        return []
+
+    def set_limit(self, key, value):
+        """
+        Snelle schuifjes in het paneel: maximale hoogte, bereik van de kooi of maximale snelheid.
+        Mag ook tijdens het vliegen (het plafond van Admin begrenst het toch). Geeft een lijst met fouten.
+        """
+        errors = config.set_value(key, value)
+        if errors:
+            for e in errors:
+                self.log(e, "warn")
+            return errors
+        if not self.mission.active:
+            for n, cfg in config.DRONES.items():
+                if n in self.drones:
+                    self.drones[n].cfg = cfg
         return []
 
     # ------------------------------------------------------------ eerdere vluchten

@@ -147,6 +147,23 @@ testen** zie je meteen of Ollama bereikbaar is en of het model geïnstalleerd is
 (`ollama pull <model>`). Staat de assistent uit of is Ollama niet bereikbaar, dan zegt het
 dronetje dat gewoon in de chat. De system prompt beperkt het onderwerp tot de drone.
 
+### Grenzen, kooi en het tabblad Mapping
+
+Studenten stellen zelf grenzen in (Instellingen of de schuifjes in het Panel), maar nooit voorbij het plafond dat Admin instelt (admin-pagina, kaart *Grenzen voor studenten*). De server controleert dit, niet alleen de pagina.
+
+| Grens | Standaard | Plafond (Admin) | Vaste grens |
+|---|---|---|---|
+| Maximale hoogte | 0,8 m | 1,0 m | 1,2 m |
+| Bereik van de kooi (vierkant rond de startplek) | 2,0 m | 3,0 m | 10 m |
+| Maximale snelheid | 0,3 m/s | 0,5 m/s | 1,0 m/s |
+| Afstand tot een obstakel (handbesturing) | 0,3 m | ondergrens 0,3 m | 0,15 m |
+| Automatisch landen onder | 3,4 V | ondergrens 3,4 V | 3,0 V |
+| Opstijgen vanaf | 3,7 V | ondergrens 3,7 V | 3,3 V |
+
+De kooi is een vierkant rond de startplek. De drone remt af vlak bij de rand en kan op de rand alleen naar binnen. De rand is blauw op de live kaart en telt in de afstandsbalken en het 3D-beeld als een blauwe muur. Het geldt voor handbesturing en voor *Route vliegen*; de automatische kamerpatronen (muur volgen, raster, stuiteren) blijven binnen de kamer die je bij Mapping instelt. Scripts vliegen er buiten om.
+
+Het tabblad **Mapping** (missie en live kaart) staat standaard uit en zet je aan in Instellingen bij *Functies*. **Waypoints**: punten zijn in meters vanaf de startplek; *Route vliegen* slaat op, vliegt de route en landt na het laatste punt.
+
 ### Veiligheid van het paneel
 
 - Standaard luistert het paneel alleen op `127.0.0.1`. Andere websites in je browser kunnen het

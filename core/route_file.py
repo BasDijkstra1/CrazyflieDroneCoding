@@ -17,8 +17,9 @@ def path():
     return os.path.join(config.DATA_DIR, "route.json")
 
 
-def clean(points):
-    """Controleert de punten. Geeft (lijst, foutmelding) terug."""
+def clean(points, limit=LIMIT):
+    """Controleert de punten. Geeft (lijst, foutmelding) terug.
+    limit: zo ver mag een punt van de startplek liggen (bij opslaan: het bereik van de kooi)."""
     if not isinstance(points, list):
         return None, "De route moet een lijst met punten zijn"
     if len(points) > MAX_POINTS:
@@ -29,8 +30,9 @@ def clean(points):
             x, y = float(p["x"]), float(p["y"])
         except (KeyError, TypeError, ValueError):
             return None, f"Punt {i}: x en y moeten getallen zijn"
-        if not (math.isfinite(x) and math.isfinite(y)) or abs(x) > LIMIT or abs(y) > LIMIT:
-            return None, f"Punt {i}: x en y moeten tussen -{LIMIT:g} en {LIMIT:g} meter liggen"
+        if not (math.isfinite(x) and math.isfinite(y)) or abs(x) > limit or abs(y) > limit:
+            return None, (f"Punt {i}: x en y moeten tussen -{limit:g} en {limit:g} meter liggen"
+                          + (" (de kooi, in Instellingen aan te passen)" if limit != LIMIT else ""))
         out.append({"x": round(x, 2), "y": round(y, 2)})
     return out, None
 
@@ -44,8 +46,8 @@ def load():
         return []
 
 
-def save(points):
-    points, error = clean(points)
+def save(points, limit=LIMIT):
+    points, error = clean(points, limit)
     if error:
         return error
     os.makedirs(config.DATA_DIR, exist_ok=True)

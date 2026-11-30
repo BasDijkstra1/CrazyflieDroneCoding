@@ -191,9 +191,19 @@ class Route(_Base):
     def __init__(self, cfg):
         super().__init__(cfg)
         from core import route_file
-        self.points = [(p["x"], p["y"]) for p in route_file.load()]
+        # Punten staan in meters vanaf de startplek (x vooruit, y links, in de startrichting van de drone).
+        # Hier worden ze omgerekend naar het assenstelsel van de kamer.
+        sx, sy = cfg["start"]
+        a = math.radians(cfg.get("start_yaw", 0.0))
+        self.points = [(sx + math.cos(a) * p["x"] - math.sin(a) * p["y"],
+                        sy + math.sin(a) * p["x"] + math.cos(a) * p["y"]) for p in route_file.load()]
         self.index = 0
         self.point_started = None
+
+    @property
+    def finished(self):
+        """True als alle punten gevlogen zijn: de drone landt dan."""
+        return bool(self.points) and self.index >= len(self.points)
 
     def step(self, me, action, direction, rect, now):
         if not self.points or self.index >= len(self.points):

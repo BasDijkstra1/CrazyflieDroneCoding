@@ -25,6 +25,7 @@
     </div>
     <nav class="tabs" aria-label="Weergave">
       <button data-view="panel" class="active">Panel</button>
+      <button data-view="mapping" id="tab-mapping" class="hidden">Mapping</button>
       <button data-view="scripts">Scripts</button>
       <button data-view="waypoints">Waypoints</button>
     </nav>
@@ -54,29 +55,6 @@
           <button id="connect-all" class="btn btn-sm">Alles verbinden</button>
         </div>
         <div id="scan-box" class="scan hidden"></div>
-      </section>
-
-      <section class="section">
-        <div class="section-title">Missie: kamer in kaart brengen</div>
-        <div class="mission">
-          <label class="field">
-            <span>Zoekpatroon</span>
-            <select id="mission-pattern" class="select"></select>
-          </label>
-          <label class="field">
-            <span>Maximale vliegtijd</span>
-            <span class="input-unit"><input id="mission-time" type="number" min="10" max="600" step="5" value="90"><em>s</em></span>
-          </label>
-          <div class="cov-row"><span>Dekking</span><div class="progress grow-1"><div id="cov-bar" class="cov"></div></div><b id="cov-text">–</b></div>
-          <div class="cov-row"><span>Tijd</span><div class="progress grow-1"><div id="mission-bar"></div></div><b id="time-text">–</b></div>
-          <span id="mission-text" class="muted small">Klaar om te starten</span>
-          <div class="btn-row">
-            <button id="mission-start" class="btn btn-primary">Start</button>
-            <button id="mission-stop" class="btn">Stop</button>
-          </div>
-          <div id="mission-result" class="result hidden"></div>
-          <p class="note">Zet de drones op hun startplek en druk op Start. De rest gaat vanzelf: verbinden, controle, vliegen, landen, kaart en verslag.</p>
-        </div>
       </section>
 
       <section class="section grow">
@@ -110,24 +88,6 @@
         </div>
         <div id="scene-empty" class="scene-empty">Niet verbonden</div>
       </div>
-
-      <div class="panel mapview">
-        <div class="panel-head">
-          <div class="panel-title">Live kaart <span id="map-mode" class="pill hidden">afspelen</span></div>
-          <div class="legend" id="map-legend"></div>
-          <button id="map-clear" class="btn btn-ghost btn-sm">Wissen</button>
-        </div>
-        <div class="map-wrap"><canvas id="map"></canvas></div>
-        <div id="replay-bar" class="replay hidden">
-          <button id="replay-play" class="btn btn-sm">Pauze</button>
-          <input id="replay-pos" type="range" min="0" max="100" step="0.1" value="0">
-          <b id="replay-time" class="mono">0 s</b>
-          <div class="seg" id="replay-speed">
-            <button data-speed="1" class="active">1x</button><button data-speed="4">4x</button><button data-speed="10">10x</button>
-          </div>
-          <button id="replay-close" class="btn btn-sm btn-ghost">Stoppen</button>
-        </div>
-      </div>
     </section>
 
     <!-- Rechts: besturing en sensoren van de gekozen drone -->
@@ -156,6 +116,14 @@
             <label class="field col">
               <span>Snelheid <b id="speed-val">0.20 m/s</b></span>
               <input id="speed" type="range" min="0.05" max="0.5" step="0.05" value="0.2">
+            </label>
+            <label class="field col">
+              <span>Maximale hoogte <b id="height-val">0.80 m</b></span>
+              <input id="max-height" type="range" min="0.3" max="1.0" step="0.05" value="0.8">
+            </label>
+            <label class="field col">
+              <span title="De drone blijft binnen dit vierkant rond zijn startplek">Kooi, bereik <b id="cage-val">2.0 m</b></span>
+              <input id="cage-range" type="range" min="0.5" max="3" step="0.1" value="2">
             </label>
             <div class="kv"><span>Doelhoogte</span><b id="target-z">–</b></div>
             <div class="kv"><span>Modus</span><b id="mode">–</b></div>
@@ -257,6 +225,53 @@
     </aside>
   </main>
 
+  <main class="mapping hidden" id="view-mapping">
+    <aside class="map-side">
+      <section class="section">
+        <div class="section-title">Missie: kamer in kaart brengen</div>
+        <div class="mission">
+          <label class="field">
+            <span>Zoekpatroon</span>
+            <select id="mission-pattern" class="select"></select>
+          </label>
+          <label class="field">
+            <span>Duur van de missie</span>
+            <span class="input-unit"><input id="mission-time" type="number" min="10" max="600" step="5" value="90"><em>s</em></span>
+          </label>
+          <div class="cov-row"><span>Dekking</span><div class="progress grow-1"><div id="cov-bar" class="cov"></div></div><b id="cov-text">–</b></div>
+          <div class="cov-row"><span>Tijd</span><div class="progress grow-1"><div id="mission-bar"></div></div><b id="time-text">–</b></div>
+          <span id="mission-text" class="muted small">Klaar om te starten</span>
+          <div class="btn-row">
+            <button id="mission-start" class="btn btn-primary">Start</button>
+            <button id="mission-stop" class="btn">Stop</button>
+          </div>
+          <div id="mission-result" class="result hidden"></div>
+          <p class="note">Zet de drones op hun startplek en druk op Start. De rest gaat vanzelf: verbinden, controle, vliegen, landen, kaart en verslag.</p>
+          <button id="mapping-settings" class="btn btn-sm">Instellingen voor mapping…</button>
+        </div>
+      </section>
+    </aside>
+    <section class="map-main">
+    <div class="panel mapview">
+      <div class="panel-head">
+        <div class="panel-title">Live kaart <span id="map-mode" class="pill hidden">afspelen</span></div>
+        <div class="legend" id="map-legend"></div>
+        <button id="map-clear" class="btn btn-ghost btn-sm">Wissen</button>
+      </div>
+      <div class="map-wrap"><canvas id="map"></canvas></div>
+      <div id="replay-bar" class="replay hidden">
+        <button id="replay-play" class="btn btn-sm">Pauze</button>
+        <input id="replay-pos" type="range" min="0" max="100" step="0.1" value="0">
+        <b id="replay-time" class="mono">0 s</b>
+        <div class="seg" id="replay-speed">
+          <button data-speed="1" class="active">1x</button><button data-speed="4">4x</button><button data-speed="10">10x</button>
+        </div>
+        <button id="replay-close" class="btn btn-sm btn-ghost">Stoppen</button>
+      </div>
+    </div>
+    </section>
+  </main>
+
   <main class="scripts hidden" id="view-scripts">
     <aside class="sc-side">
       <div class="section-title">Scripts <button id="sc-new" class="btn btn-sm">Nieuw</button></div>
@@ -295,7 +310,7 @@
     <div id="wp-menu" class="wp-menu">
       <section class="wp-list">
         <h2>Waypoints</h2>
-        <p class="muted small">De route voor de drone, in meters vanaf de startplek. X is vooruit, Y is naar links. Kies daarna bij Missie het patroon <b>Eigen route</b>.</p>
+        <p class="muted small">De route voor de drone, in meters vanaf de startplek. X is vooruit, Y is naar links. De drone blijft binnen de kooi (het blauwe vierkant). Met <b>Route vliegen</b> slaat het paneel de route op en vliegt hij hem, daarna landt hij.</p>
         <table class="wp-table">
           <thead><tr><th>#</th><th>X (m)</th><th>Y (m)</th><th></th></tr></thead>
           <tbody id="wp-rows"></tbody>
@@ -305,7 +320,8 @@
           <button id="wp-square" class="btn btn-sm btn-ghost">Voorbeeld: vierkant</button>
           <button id="wp-clear" class="btn btn-sm btn-ghost">Alles wissen</button>
           <span class="spacer"></span>
-          <button id="wp-save" class="btn btn-sm btn-primary">Opslaan</button>
+          <button id="wp-save" class="btn btn-sm">Opslaan</button>
+          <button id="wp-fly" class="btn btn-sm btn-primary" title="Slaat op en laat de drone de route vliegen">Route vliegen</button>
         </div>
         <div id="wp-msg" class="msg hidden"></div>
         <button id="wp-studio" class="btn btn-sm btn-ghost wp-studio">Kaarteditor (Waypoint Studio) openen</button>

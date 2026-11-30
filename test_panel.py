@@ -116,6 +116,34 @@ async def main():
             s_, d = await j("GET", "/api/settings")
             check("patroon Eigen route staat in de lijst", s_ == 200 and "route" in json.dumps(d))
 
+            print("Grenzen, kooi en Mapping")
+            s_, d = await j("GET", "/api/settings")
+            lim = d["limits"]["MAX_HEIGHT"]
+            check("instellingen bevatten de grenzen met plafond", lim["limit"] == 1.0 and lim["hard"] == 1.2, lim)
+            check("Mapping staat standaard uit", d["settings"]["MAPPING_ENABLED"] is False)
+            new = d["settings"]
+            new["MAX_HEIGHT"] = 1.1
+            s_, d = await j("POST", "/api/settings", new)
+            check("hoogte boven het plafond geweigerd", not d["ok"] and any("hoogstens" in e for e in d["errors"]), d)
+            s_, d = await j("POST", "/api/admin/settings", {"limit_max_height": 1.2})
+            check("Admin zet het plafond op 1.2", d["ok"], d)
+            s_, d = await j("POST", "/api/settings", new)
+            check("met het hogere plafond mag 1.1", d["ok"], d)
+            s_, d = await j("POST", "/api/admin/settings", {"limit_max_height": 1.5})
+            check("Admin kan niet boven de vaste grens van 1.2 m", not d["ok"], d)
+            s_, d = await j("POST", "/api/admin/settings", {"limit_max_height": 1.0})
+            s_, d = await j("GET", "/api/settings")
+            check("lager plafond zet de hoogte van de student mee omlaag", d["settings"]["MAX_HEIGHT"] == 1.0, d["settings"]["MAX_HEIGHT"])
+            new = d["settings"]
+            new["MAPPING_ENABLED"] = True
+            s_, d = await j("POST", "/api/settings", new)
+            s_, d = await j("GET", "/api/settings")
+            check("Mapping aanzetten via Instellingen", d["settings"]["MAPPING_ENABLED"] is True)
+            s_, d = await j("POST", "/api/route", {"points": [{"x": 2.5, "y": 0}]})
+            check("route-punt buiten de kooi geweigerd", not d["ok"] and "kooi" in d["error"], d)
+            s_, d = await j("POST", "/api/route", {"points": [{"x": 1.5, "y": -0.5}]})
+            check("route-punt binnen de kooi opgeslagen", d["ok"], d)
+
             print("Dronehulp")
             await j("POST", "/api/admin/settings", {"assistant_enabled": False})
             s, d = await j("POST", "/api/assistant/chat", {"messages": [{"role": "user", "content": "hoi"}]})

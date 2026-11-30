@@ -2,6 +2,7 @@
 const $ = id => document.getElementById(id);
 let points = [];
 let dirty = false;
+let cage = 2;
 
 function msg(kind, text) {
   const el = $('wp-msg');
@@ -26,7 +27,7 @@ function render() {
 
 function drawMap() {
   const all = [{ x: 0, y: 0 }, ...points];
-  const ext = Math.max(2, ...all.map(p => Math.max(Math.abs(p.x), Math.abs(p.y)))) + 0.5;
+  const ext = Math.max(2, cage, ...all.map(p => Math.max(Math.abs(p.x), Math.abs(p.y)))) + 0.5;
   const svg = $('wp-svg');
   // x (vooruit) gaat omhoog, y (links) gaat naar links
   const X = p => -p.y, Y = p => -p.x;
@@ -38,13 +39,15 @@ function drawMap() {
   const line = all.length > 1 ? `<polyline class="route" points="${all.map(p => `${X(p)},${Y(p)}`).join(' ')}"/>` : '';
   const dots = points.map((p, i) => `<circle cx="${X(p)}" cy="${Y(p)}" r="0.12" class="pt"/>
     <text x="${X(p) + 0.18}" y="${Y(p) - 0.12}" class="lbl">${i + 1}</text>`).join('');
-  svg.innerHTML = grid.join('') + line + `<circle cx="0" cy="0" r="0.15" class="start"/>` + dots;
+  const cageBox = `<rect x="${-cage}" y="${-cage}" width="${2 * cage}" height="${2 * cage}" class="cage"/>`;
+  svg.innerHTML = grid.join('') + cageBox + line + `<circle cx="0" cy="0" r="0.15" class="start"/>` + dots;
 }
 
 async function load() {
   try {
     const r = await (await fetch('/api/route')).json();
     points = r.points || [];
+    if (r.cage) cage = r.cage;
     dirty = false;
     render();
   } catch (e) { msg('err', 'Route ophalen mislukt'); }
@@ -54,8 +57,9 @@ async function save() {
   const r = await (await fetch('/api/route', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ points }),
   })).json();
-  if (r.ok) { points = r.points; dirty = false; render(); msg('ok', `Opgeslagen: ${points.length} punten. Kies bij Missie het patroon Eigen route.`); }
-  else msg('err', r.error || 'Opslaan mislukt');
+  if (r.ok) { points = r.points; dirty = false; render(); msg('ok', `Opgeslagen: ${points.length} punten.`); return true; }
+  msg('err', r.error || 'Opslaan mislukt');
+  return false;
 }
 
 $('wp-rows').addEventListener('input', e => {
@@ -87,6 +91,11 @@ $('wp-square').addEventListener('click', () => {
 });
 $('wp-clear').addEventListener('click', () => { points = []; dirty = true; render(); });
 $('wp-save').addEventListener('click', save);
+$('wp-fly').addEventListener('click', async () => {
+  if (!points.length) { msg('err', 'Maak eerst minstens één punt'); return; }
+  if (!(await save())) return;
+  document.dispatchEvent(new CustomEvent('wp-fly'));
+});
 function studio(open) {
   const frame = $('wp-frame');
   frame.classList.toggle('hidden', !open);

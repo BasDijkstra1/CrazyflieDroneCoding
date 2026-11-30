@@ -120,6 +120,58 @@ def check(me, others, my_cfg, all_cfgs, elapsed, stop_event, done_event=None, no
     return Action.GO, "verkennen", None
 
 
+CAGE_SOFT = 0.30   # m, binnen deze afstand van de rand van de kooi remt de drone af
+
+
+def cage_rect(cfg):
+    """De kooi: een vierkant rond de startplek van de drone, zijde 2 x CAGE_RANGE. (x0, y0, x1, y1)."""
+    r = config.CAGE_RANGE
+    sx, sy = cfg["start"]
+    return sx - r, sy - r, sx + r, sy + r
+
+
+def intersect(a, b):
+    """Overlap van twee rechthoeken. Is er geen overlap, dan een rechthoek zonder oppervlak in het midden van a."""
+    x0, y0 = max(a[0], b[0]), max(a[1], b[1])
+    x1, y1 = min(a[2], b[2]), min(a[3], b[3])
+    if x0 > x1:
+        x0 = x1 = (a[0] + a[2]) / 2
+    if y0 > y1:
+        y0 = y1 = (a[1] + a[3]) / 2
+    return x0, y0, x1, y1
+
+
+def cage_limit(wx, wy, x, y, rect, soft=CAGE_SOFT):
+    """
+    De kooi. wx, wy: gewenste snelheid in het assenstelsel van de kamer, x, y: positie van de drone.
+    Het deel van de beweging dat naar buiten wijst wordt kleiner naarmate de drone de rand nadert en
+    is nul op de rand (of erbuiten). Naar binnen en langs de rand sturen kan altijd.
+    Geeft (wx, wy, geraakt) terug; geraakt is True als er iets is afgeremd.
+    """
+    x0, y0, x1, y1 = rect
+    hit = False
+
+    def brake(v, room):
+        nonlocal hit
+        if room <= 0.0:
+            hit = True
+            return 0.0
+        if room < soft:
+            hit = True
+            return v * room / soft
+        return v
+
+    if wx > 0:
+        wx = brake(wx, x1 - x)
+    elif wx < 0:
+        wx = brake(wx, x - x0)
+    if wy > 0:
+        wy = brake(wy, y1 - y)
+    elif wy < 0:
+        wy = brake(wy, y - y0)
+    return wx, wy, hit
+
+
 def remove_approach(me, vx, vy, live_others):
     """
     Haalt het deel van de beweging weg dat naar een andere drone toe gaat,
