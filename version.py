@@ -9,7 +9,7 @@ Is de code op schijf nieuwer dan wat de server heeft opgestart, dan staat er dat
 import os
 import subprocess
 
-VERSION = "1.20"    # 1.0 = de werkende basis (commit 25a1a5e)
+VERSION = "1.21"    # 1.0 = de werkende basis (commit 25a1a5e)
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 

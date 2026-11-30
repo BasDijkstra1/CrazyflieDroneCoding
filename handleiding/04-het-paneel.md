@@ -1,0 +1,51 @@
+# 4. Het Control Panel
+
+Het Control Panel opent in de browser op de laptop. Bovenin staan twee tabbladen en een rij knoppen.
+
+## Tabbladen
+
+| Tabblad | Waarvoor |
+| --- | --- |
+| Panel | De drone verbinden, besturen en de sensoren bekijken |
+| Scripts | Python-scripts schrijven, uitvoeren en de uitvoer zien |
+
+Zet je docent **Mapping** aan, dan staan in het tabblad Panel ook een missie (een kamer in kaart
+brengen) en een live kaart, en bovenin de knop **Eerdere vluchten**.
+
+## Knoppen bovenin
+
+| Knop | Wat het doet |
+| --- | --- |
+| Chat met Buzz | Opent het chatvenster met Buzz, de AI-assistent (hoofdstuk 9) |
+| Handleiding | Deze handleiding in een zijpaneel |
+| ⛶ | Volledig scherm aan of uit |
+| ◐ | Lichte of donkere weergave |
+| Instellingen | Hoogte, snelheid, accu-grenzen en de gegevens van je drone. Hier staat ook het versienummer |
+| Admin | Voor de docent, met wachtwoord |
+| Noodstop | Alle motoren direct uit (ook met de spatiebalk) |
+
+## Tabblad Panel
+
+**Links** staan je drones. Elke drone heeft een kaart met de status (offline, verbonden, vliegt), de
+accu, de decks en de uitkomst van de motortest. Daaronder staan de knoppen om te zoeken en te
+verbinden, en het **logboek**. In het logboek staat alles wat het paneel doet en wat er misgaat. Kijk
+daar altijd als iets niet lukt.
+
+**In het midden** zie je je drone in 3D. Hij beweegt en kantelt zoals de echte drone. De lijnen om hem
+heen zijn de afstanden van de Multi-ranger.
+
+**Rechts** staat de besturing: controle voor de start, armen, opstijgen, landen, de toetsen om te
+sturen, de schuifjes voor snelheid en hoogte, en de sensoren (afstanden, gyroscoop, versnelling en
+motoren).
+
+## Instellingen
+
+Bij **Instellingen** pas je onder andere aan:
+
+- de maximale hoogte en snelheid (niet hoger dan je docent toestaat; dat staat onder het veld)
+- hoe dicht de drone bij een obstakel mag komen
+- bij welke accuspanning hij landt en vanaf welke spanning hij mag opstijgen
+- de naam, het radio-adres, de hoogte en de startplek van je drone
+
+Klik op **Opslaan**. Lukt het niet, dan staat er waarom. Instellingen aanpassen kan alleen als alle
+drones op de grond staan.

@@ -371,6 +371,14 @@ wordt hij verbonden en worden de motoren getest. Staan er meer drones aan in het
 eigen drone met **Toevoegen** in de lijst onder de zoekknoppen. Eén drone die op buurkanalen of een
 andere snelheid antwoordt, telt maar één keer. Later kan een laptop een vaste drone krijgen.
 
+## Handleiding
+
+De eigen handleiding voor cursisten staat als Markdown in `handleiding/` (drone, veiligheid, accu en
+lampjes, het paneel, verbinden, vliegen, sensoren, Python-scripts, Buzz, problemen oplossen en een deel
+voor docenten). De knop **Handleiding** in het paneel toont hem, ook zonder internet (`/handleiding/`).
+Pas een bestand aan, push, en na een update staat de nieuwe tekst op alle laptops. In Admin kun je de
+knop ook naar een webadres laten wijzen.
+
 ## Buzz, de AI-assistent
 
 Buzz staat rechtsonder in het paneel. Voor een **snelle vraag** klik je op Buzz, typ je de vraag en

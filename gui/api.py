@@ -19,7 +19,7 @@ from aiohttp import web
 
 import config
 from core.errors import explain
-from gui import admin, buzz, cleanstart
+from gui import admin, buzz, cleanstart, manual
 from gui import scripts as scripts_mod
 
 COOKIE = "cf_admin"
@@ -126,6 +126,15 @@ e.preventDefault();location.href=new URL('/manual-proxy',location.href).href+'?u
 def manual_allowed(url):
     p = urlparse(url)
     return p.scheme == "https" and p.hostname in MANUAL_HOSTS and not p.username
+
+
+async def handleiding(request):
+    """De eigen handleiding (map handleiding/), ook zonder internet."""
+    status, ctype, body = manual.page(request.match_info.get("name") or "index.md")
+    if isinstance(body, str):
+        body = body.encode("utf-8")
+    return web.Response(status=status, body=body, content_type=ctype, charset="utf-8" if ctype.startswith("text") else None,
+                        headers={"Cache-Control": "no-cache"})
 
 
 async def manual_proxy(request):
@@ -338,6 +347,9 @@ def setup_routes(app):
     r.add_post("/api/buzz/ask", buzz_ask)
     r.add_post("/api/buzz/reset", buzz_reset)
     r.add_get("/manual-proxy", manual_proxy)
+    r.add_get("/handleiding", lambda request: web.HTTPFound("/handleiding/"))
+    r.add_get("/handleiding/", handleiding)
+    r.add_get("/handleiding/{name}", handleiding)
     r.add_get("/api/scripts", scripts_list)
     r.add_get("/api/scripts/{name}", script_get)
     r.add_put("/api/scripts/{name}", script_put)

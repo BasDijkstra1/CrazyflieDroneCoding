@@ -33,7 +33,7 @@ LOCK_AFTER = 5            # fout wachtwoord zo vaak achter elkaar...
 LOCK_SECONDS = 60         # ...dan zo lang geen nieuwe pogingen
 
 DEFAULTS = {
-    "manual_url": "https://www.bitcraze.io/documentation/tutorials/",
+    "manual_url": "/handleiding/",          # eigen handleiding (werkt zonder internet); mag ook een webadres zijn
     "mapping_enabled": False,     # missie en live kaart (kamer in kaart brengen) tonen
     "multi_drone": False,         # meerdere drones gebruiken (uit: één drone per laptop, aan: tot MULTI_MAX)
     "buzz_enabled": True,         # Buzz, de AI-assistent
@@ -94,6 +94,7 @@ _sessions = {}            # token -> verloopt op
 _fails = {"count": 0, "until": 0.0}
 _data = {}
 _managed = False
+OLD_MANUAL_URL = "https://www.bitcraze.io/documentation/tutorials/"
 MULTI_MAX = 9             # zoveel drones met "Meerdere drones gebruiken" (toetsen 1 t/m 9 kiezen een drone)
 limit_notes = []          # wat er door nieuwe plafonds is teruggezet (voor het logboek)
 
@@ -153,6 +154,8 @@ def load():
     if "multi_drone" not in raw and "second_drone" in raw:      # oude naam van deze schakelaar
         raw["multi_drone"] = raw["second_drone"]
     _data = {k: raw.get(k, preset.get(k, v)) for k, v in DEFAULTS.items()}
+    if _data["manual_url"] == OLD_MANUAL_URL:          # oude standaard: nu de eigen handleiding
+        _data["manual_url"] = DEFAULTS["manual_url"]
     _managed = bool(preset.get("password_hash"))
     _data["password_hash"] = preset["password_hash"] if _managed else raw.get("password_hash", "")
     if not _data["password_hash"] and USE_DEFAULT_PASSWORD:
@@ -209,8 +212,8 @@ def validate(new):
         s[key] = value
     if errors:
         return None, errors
-    if not re.match(r"^https?://\S+$", s["manual_url"]):
-        errors.append("Handleiding: de URL moet beginnen met http:// of https://")
+    if not (re.match(r"^https?://\S+$", s["manual_url"]) or re.match(r"^/[\w./\-]*$", s["manual_url"])):
+        errors.append("Handleiding: gebruik /handleiding/ (eigen handleiding) of een adres dat begint met http:// of https://")
     if not 1 <= s["port"] <= 65535:
         errors.append("Poort: kies een getal tussen 1 en 65535")
     if s["script_max_seconds"] < 0:
