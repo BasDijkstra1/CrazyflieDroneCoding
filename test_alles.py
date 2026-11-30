@@ -343,6 +343,32 @@ def opstijgen_armt_de_drone_eerst():
 
 
 @test
+def armen_apart_daarna_opstijgen():
+    from core.sensors import decode_supervisor, supervisor_problem
+    assert supervisor_problem(decode_supervisor(0b1010)) is None    # gearmd: kan-armen-bit uit is geen fout
+    assert supervisor_problem(decode_supervisor(0)) is not None
+    from gui.hub import Hub
+    hub = Hub(sim=True, echo=False)
+    a = hub.drones["A"]
+    assert a.connect()
+    time.sleep(1.0)
+    assert a.arm() is True
+    time.sleep(0.5)
+    assert a.scf.body.armed and a.mode == "idle" and a.t["z"] < 0.05   # armen laat hem niet opstijgen
+    ok, items = a.preflight(log=False)
+    assert ok, [i["text"] for i in items if not i["ok"]]           # gearmd is geen firmwarefout
+    assert a.disarm() is True and a.scf.body.armed is False
+    assert a.arm() is True
+    a.takeoff()
+    time.sleep(3.5)
+    assert a.t["z"] > 0.25, a.t["z"]
+    a.land()
+    time.sleep(3.0)
+    assert a.mode == "idle"
+    a.disconnect()
+
+
+@test
 def noodstop_zet_motoren_direct_uit_en_ontarmt():
     from gui.hub import Hub
     hub = Hub(sim=True, echo=False)

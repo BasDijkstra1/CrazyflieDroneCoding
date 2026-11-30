@@ -83,6 +83,10 @@ async def handle_command(hub, ws, msg):
         background(drone.takeoff)
     elif kind == "land":
         drone.land()
+    elif kind == "arm":
+        background(drone.arm)
+    elif kind == "disarm":
+        background(drone.disarm)
     elif kind == "kill":
         drone.kill()
     elif kind == "sim_fail":

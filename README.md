@@ -362,3 +362,15 @@ Meldt hij dat cflib niet kan armen: `python -m pip install -U cflib`.
   korte vliegtijd (30 s), en houd de noodstop onder je vinger.
 - Kantelt de neus in het 3D-model de verkeerde kant op, zet dan `PITCH_SIGN` bovenaan
   `web/drone3d.js` op -1.
+
+## Besturen: de stappen
+
+1. **Zoeken, verbinden en motortest** (links) zoekt de drones, verbindt en test de motoren.
+2. **Controle voor de start** laat zien of alles klaar is.
+3. **Armen** zet de motoren klaar; de drone stijgt nog niet op. **Ontarmen** zet ze weer vast.
+4. **Opstijgen** (T). Is de drone net gearmd, dan wacht hij 1 seconde. Niet gearmd? Dan armt hij eerst zelf.
+5. Bewegen met W A S D, draaien met Q E, hoger en lager met R F. **Landen** met L.
+6. **Noodstop** (spatiebalk) zet alle motoren direct uit en ontarmt.
+
+Na het armen zet de firmware het bit "kan gearmd worden" uit. Dat werd eerder als fout gezien, waardoor
+opstijgen werd geweigerd. Gearmd telt nu als klaar.

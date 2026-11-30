@@ -270,6 +270,11 @@ function renderSelected() {
 
   // Besturing
   $('btn-takeoff').disabled = !(t.status === 'connected' && t.mode === 'idle');
+  const ground = t.status === 'connected' && t.mode === 'idle';
+  const armed = /gearmd/.test(t.firmware || '');
+  $('btn-arm').disabled = !ground || armed;
+  $('btn-arm').textContent = armed ? 'Gearmd ✓' : 'Armen';
+  $('btn-disarm').disabled = !ground || !armed;
   $('btn-land').disabled = !['flying', 'mission'].includes(t.status);
   $('btn-kill').disabled = !live;
   $('btn-check').disabled = !(t.status === 'connected' && t.mode === 'idle');
@@ -472,6 +477,8 @@ $('fs-toggle').addEventListener('click', () => {
 $('speed').addEventListener('input', e => { $('speed-val').textContent = `${parseFloat(e.target.value).toFixed(2)} m/s`; });
 $('btn-takeoff').addEventListener('click', () => send({ type: 'takeoff', drone: selected }));
 $('btn-land').addEventListener('click', () => send({ type: 'land', drone: selected }));
+$('btn-arm').addEventListener('click', () => send({ type: 'arm', drone: selected }));
+$('btn-disarm').addEventListener('click', () => send({ type: 'disarm', drone: selected }));
 $('btn-kill').addEventListener('click', () => send({ type: 'kill', drone: selected }));
 $('emergency').addEventListener('click', () => send({ type: 'emergency' }));
 $('connect-all').addEventListener('click', () => send({ type: 'connect_all' }));
