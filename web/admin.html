@@ -61,32 +61,6 @@
       </section>
 
       <section class="card">
-        <h2>Assistent (dronetje)</h2>
-        <div class="f row">
-          <span>Assistent aan</span>
-          <button id="assistant_enabled" class="switch" role="switch" aria-checked="false"><i></i></button>
-        </div>
-        <p class="muted small">Uit: het dronetje blijft zichtbaar, maar zegt netjes dat het slaapt.</p>
-        <div class="f row">
-          <span>Kennisbank over de drone meegeven</span>
-          <button id="assistant_use_knowledge" class="switch" role="switch" aria-checked="false"><i></i></button>
-        </div>
-        <p class="muted small">Bij elke vraag zoekt het paneel de passende stukjes uit de map <span class="mono">knowledge/</span> en geeft ze mee aan het model. Je kunt daar zelf .md-bestanden bijzetten.</p>
-        <div class="grid2">
-          <label class="f"><span>Ollama-host</span><input id="ollama_host" spellcheck="false"></label>
-          <label class="f"><span>Ollama-poort</span><input id="ollama_port" type="number" min="1" max="65535"></label>
-          <label class="f"><span>Modelnaam</span><input id="ollama_model" spellcheck="false" placeholder="bijv. llama3.2"></label>
-          <label class="f"><span>Time-out (s)</span><input id="ollama_timeout" type="number" min="1" max="600"></label>
-        </div>
-        <label class="f"><span>System prompt <button id="prompt-reset" type="button" class="link">standaardtekst terugzetten</button></span>
-          <textarea id="ollama_system_prompt" rows="6"></textarea></label>
-        <div class="btn-row-inline">
-          <button id="assistant-test" class="btn btn-sm">Verbinding testen</button>
-          <span id="test-result" class="small"></span>
-        </div>
-      </section>
-
-      <section class="card">
         <h2>Systeem</h2>
         <div class="grid2">
           <label class="f"><span>Luister op adres <em>(herstart nodig)</em></span><input id="bind_host" spellcheck="false"></label>

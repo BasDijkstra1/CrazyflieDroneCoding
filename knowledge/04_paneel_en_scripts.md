@@ -13,7 +13,7 @@ Zet de drones op hun startplek, kies een zoekpatroon en druk op Start. Het panee
 Scripts staan in de map scripts. Met import cf_script krijg je de radio-adressen uit de instellingen, bijvoorbeeld cf_script.uri("A"). Gebruik de cflib van Bitcraze om met de drone te praten. Ctrl+S slaat op, Ctrl+Enter voert uit. Fouten staan in het rood in de console. De noodstop stopt het script direct.
 
 ## Admin
-Hier staan de handleiding-URL, het radio-adres per drone, het radioplan, de assistent en de systeeminstellingen. Het paneel afsluiten kan alleen hier.
+Hier staan de handleiding-URL, het radio-adres per drone, het radioplan en de systeeminstellingen. Het paneel afsluiten kan alleen hier.
 
 ## Tabblad Mapping
 Het tabblad Mapping (kamer in kaart brengen met de live kaart) staat standaard uit. Zet het aan in Instellingen, bij Functies. Het tabblad verschijnt dan naast Panel en Scripts en opent meteen. Daar staan de missie en de live kaart. Kamerafmetingen, zoekpatroon en missieduur pas je aan met de knop Instellingen voor mapping.

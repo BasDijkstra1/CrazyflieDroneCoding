@@ -66,11 +66,9 @@ cijfer begint) lokaal en worden niet overschreven.
 `deploy/admin_preset.json` (het gedeelde wachtwoord als hash) staat in `.gitignore`. Zet de repository
 op GitHub op **privé** als je het bestand toch via git wilt verspreiden, en haal dan die regel weg.
 
-### Kennisbank voor de dronehulp
+### Kennisbank
 
-De map `knowledge/` bevat korte .md-bestanden over de drone en het paneel. Bij elke vraag zoekt het
-paneel de passende stukjes (per kopje `##`) en geeft ze mee aan het model. Voeg zelf bestanden toe
-om de assistent meer te leren. Uitzetten kan op de admin-pagina.
+De map `knowledge/` bevat korte .md-bestanden over de drone en het paneel (per kopje `##`). Het paneel gebruikt ze nu niet zelf; ze zijn bedoeld voor de AI-assistent die later wordt toegevoegd.
 
 Test of de Crazyradio gezien wordt: `lsusb | grep -i 1915` (moet een regel geven).
 
@@ -81,8 +79,7 @@ Test of de Crazyradio gezien wordt: `lsusb | grep -i 1915` (moet een regel geven
 | Besturing, kaart, sensoren, decks, motortest, missie | tab **Panel** |
 | Python-editor met console en noodstop | tab **Scripts** |
 | Handleiding op GitHub | knop **Handleiding** bovenin |
-| Systeeminstellingen, wachtwoord, radio-adressen, assistent | knop **Admin** (`/admin`) |
-| Dronehulp (chat met een lokale LLM via Ollama) | het dronetje rechtsonder |
+| Systeeminstellingen, wachtwoord, radio-adressen | knop **Admin** (`/admin`) |
 
 ### Scripts schrijven en uitvoeren
 
@@ -109,11 +106,10 @@ alleen als hash (scrypt) bewaard in `admin.json`. Na 5 foute pogingen is inlogge
 geblokkeerd. Je vergeet het wachtwoord? Stop het paneel, verwijder `admin.json` en kies een nieuw
 wachtwoord (de overige admin-instellingen zijn dan ook weer standaard).
 
-Instelbaar: handleiding-URL, radio-adres per drone (radio, kanaal, snelheid, adres), de
-assistent (aan/uit, Ollama-host en poort, modelnaam, system prompt, time-out, testknop), poort
+Instelbaar: handleiding-URL, radio-adres per drone (radio, kanaal, snelheid, adres), poort
 en luisteradres, scriptmap, maximale scripttijd en automatisch openen van de browser.
 
-### Handleiding, volledig scherm en Ollama
+### Handleiding, volledig scherm en meer
 
 - **Handleiding:** de knop opent een zijpaneel rechts (geen nieuw tabblad). Standaard staan daar de
   Bitcraze-tutorials. Het webadres pas je aan op de admin-pagina. Pagina's van bitcraze.io gaan via
@@ -134,18 +130,6 @@ en luisteradres, scriptmap, maximale scripttijd en automatisch openen van de bro
 - **Volledig scherm:** het icoon, de browser bij het inloggen en `start_interface.py` openen het paneel
   in volledig scherm (Chrome/Chromium: F11 om te stoppen; Firefox kioskmodus: Alt+F4 sluit het
   venster). Uitzetten kan op de admin-pagina. De knop ⛶ rechtsboven schakelt volledig scherm.
-- **Ollama:** `install_ubuntu.sh` installeert Ollama en het model `llama3.2:3b` (ongeveer 2 GB, internet
-  nodig). Overslaan kan met `--no-ollama`. De assistent staat standaard aan.
-- **Kennis voor de dronehulp:** de bestanden in `knowledge/` (gewone tekst, per kopje `## `). Nu is dat onder
-  andere een samenvatting van de Bitcraze-tutorials (`05_bitcraze_tutorials.md`). Aanpassen kan door
-  de bestanden te bewerken en het paneel opnieuw te starten.
-
-### Dronehulp met Ollama
-
-Zet de assistent aan op de admin-pagina en vul host, poort en modelnaam in. Met **Verbinding
-testen** zie je meteen of Ollama bereikbaar is en of het model geïnstalleerd is
-(`ollama pull <model>`). Staat de assistent uit of is Ollama niet bereikbaar, dan zegt het
-dronetje dat gewoon in de chat. De system prompt beperkt het onderwerp tot de drone.
 
 ### Grenzen, kooi en het tabblad Mapping
 
@@ -292,7 +276,7 @@ crazyflie_mapping/
 ├── admin.json           admin-instellingen en de wachtwoordhash (alleen leesbaar voor jou)
 ├── scripts/             jouw Python-scripts uit de tab Scripts
 ├── cf_script.py         hulpje voor scripts (radio-adressen uit de instellingen)
-├── test_panel.py        tests van scripts, admin en dronehulp
+├── test_panel.py        tests van scripts, admin en paneel
 ├── config.py            standaardwaarden en controle van de instellingen
 ├── start_interface.py   interface starten
 ├── main.py              missie zonder interface

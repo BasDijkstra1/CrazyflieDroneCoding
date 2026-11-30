@@ -1,10 +1,9 @@
 """
-Extra http-routes: scripts, admin, handleiding-knop en de dronehulp.
+Extra http-routes: scripts, admin, handleiding-knop.
 
-  GET  /api/public                  wat de pagina nodig heeft (handleiding-URL, assistent aan/uit)
+  GET  /api/public                  wat de pagina nodig heeft (handleiding-URL)
   GET/PUT/DELETE /api/scripts...    scripts lezen, opslaan, verwijderen
   POST /api/scripts/run | stop      script starten of stoppen
-  POST /api/assistant/chat          vraag aan de dronehulp
   /api/admin/...                    inloggen en alle systeeminstellingen (alleen met wachtwoord)
 """
 
@@ -21,7 +20,7 @@ from aiohttp import web
 import config
 from core import route_file
 from core.errors import explain
-from gui import admin, assistant, cleanstart
+from gui import admin, cleanstart
 from gui import scripts as scripts_mod
 
 COOKIE = "cf_admin"
@@ -86,7 +85,6 @@ async def public(request):
         "manual_proxied": manual_allowed(admin.get("manual_url")),
         "fullscreen": bool(admin.get("fullscreen")),
         "boot": cleanstart.token(),
-        "assistant_enabled": admin.get("assistant_enabled"),
     })
 
 
@@ -213,13 +211,6 @@ async def script_stop(request):
     return ok()
 
 
-# ------------------------------------------------------------ dronehulp
-
-async def assistant_chat(request):
-    data = await body(request)
-    return web.json_response(await assistant.chat(data.get("messages")))
-
-
 # ------------------------------------------------------------ admin
 
 async def admin_status(request):
@@ -291,8 +282,7 @@ async def admin_shutdown(request):
 
 async def admin_get(request):
     require_admin(request)
-    return web.json_response({"settings": admin.public_settings(), "labels": admin.LABELS,
-                              "defaults_prompt": admin.DEFAULT_PROMPT})
+    return web.json_response({"settings": admin.public_settings(), "labels": admin.LABELS})
 
 
 async def admin_post(request):
@@ -327,12 +317,6 @@ async def admin_drones_post(request):
     return web.json_response({"ok": not errors, "errors": errors})
 
 
-async def admin_assistant_test(request):
-    require_admin(request)
-    data = await body(request)
-    return web.json_response(await assistant.test(data))
-
-
 def setup_routes(app):
     r = app.router
     r.add_get("/api/public", public)
@@ -345,7 +329,6 @@ def setup_routes(app):
     r.add_delete("/api/scripts/{name}", script_delete)
     r.add_post("/api/script-run", script_run)
     r.add_post("/api/script-stop", script_stop)
-    r.add_post("/api/assistant/chat", assistant_chat)
     r.add_get("/api/admin/status", admin_status)
     r.add_post("/api/admin/setup", admin_setup)
     r.add_post("/api/admin/login", admin_login)
@@ -356,7 +339,6 @@ def setup_routes(app):
     r.add_post("/api/admin/settings", admin_post)
     r.add_get("/api/admin/drones", admin_drones_get)
     r.add_post("/api/admin/drones", admin_drones_post)
-    r.add_post("/api/admin/assistant-test", admin_assistant_test)
     r.add_get("/admin", admin_page)
 
 

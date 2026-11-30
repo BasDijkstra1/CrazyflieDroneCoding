@@ -1,6 +1,6 @@
 """
 Test van de nieuwe onderdelen van het control panel (zonder drones, met nepdrones):
-scripts, noodstop, admin met wachtwoord, handleiding-URL en de dronehulp (met een nep-Ollama).
+scripts, noodstop, admin met wachtwoord, handleiding-URL.
 
     python test_panel.py
 """
@@ -18,7 +18,7 @@ import aiohttp
 from aiohttp import web
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-PORT, OLLAMA_PORT = 8097, 11437
+PORT = 8097
 BASE = f"http://localhost:{PORT}"
 RESULTS = []
 
@@ -28,36 +28,12 @@ def check(name, cond, extra=""):
     print(f"  {'OK  ' if cond else 'FOUT'}  {name}" + (f"  ({extra})" if extra and not cond else ""))
 
 
-async def fake_ollama():
-    async def tags(_):
-        return web.json_response({"models": [{"name": "dronehulp:latest"}]})
-
-    async def chat(request):
-        data = await request.json()
-        if data["model"] != "dronehulp":
-            return web.json_response({"error": "model not found"}, status=404)
-        sysmsg = data["messages"][0]["content"] if data["messages"][0]["role"] == "system" else ""
-        has_system = "drone" in sysmsg
-        know = "Elke Crazyradio" in sysmsg
-        return web.json_response({"message": {"role": "assistant",
-                                              "content": f"antwoord(system={has_system}, kennis={know}): {data['messages'][-1]['content']}"}})
-
-    app = web.Application()
-    app.router.add_get("/api/tags", tags)
-    app.router.add_post("/api/chat", chat)
-    runner = web.AppRunner(app)
-    await runner.setup()
-    await web.TCPSite(runner, "127.0.0.1", OLLAMA_PORT).start()
-    return runner
-
-
 async def main():
     tmp = tempfile.mkdtemp(prefix="cf_panel_")
     env = dict(os.environ, CF_NO_DEFAULT_PASSWORD="1", CF_DATA_DIR=os.path.join(tmp, "data"), CF_ADMIN_FILE=os.path.join(tmp, "admin.json"),
                CF_SETTINGS_FILE=os.path.join(tmp, "settings.json"))     # jouw eigen instellingen blijven ongemoeid
     proc = subprocess.Popen([sys.executable, "start_interface.py", "--sim", "--no-browser", "--port", str(PORT)],
                             cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    ollama = await fake_ollama()
     try:
         async with aiohttp.ClientSession() as http:
             for _ in range(50):
@@ -86,7 +62,7 @@ async def main():
             stored = open(env["CF_ADMIN_FILE"]).read()
             check("wachtwoord alleen als hash opgeslagen", "scrypt$" in stored and "testwachtwoord" not in stored)
             s, d = await j("GET", "/api/admin/settings")
-            check("admin-instellingen na inloggen", s == 200 and "ollama_host" in d["settings"])
+            check("admin-instellingen na inloggen", s == 200 and "manual_url" in d["settings"])
             s, d = await j("POST", "/api/admin/settings", {"manual_url": "https://github.com/bas/handleiding"})
             s, d = await j("GET", "/api/public")
             check("handleiding-URL aanpasbaar", d["manual_url"] == "https://github.com/bas/handleiding")
@@ -143,35 +119,6 @@ async def main():
             check("route-punt buiten de kooi geweigerd", not d["ok"] and "kooi" in d["error"], d)
             s_, d = await j("POST", "/api/route", {"points": [{"x": 1.5, "y": -0.5}]})
             check("route-punt binnen de kooi opgeslagen", d["ok"], d)
-
-            print("Dronehulp")
-            await j("POST", "/api/admin/settings", {"assistant_enabled": False})
-            s, d = await j("POST", "/api/assistant/chat", {"messages": [{"role": "user", "content": "hoi"}]})
-            check("uit: nette melding, geen fout", s == 200 and d["notice"] == "off" and "uit" in d["message"])
-            s, d = await j("POST", "/api/admin/settings", {
-                "assistant_enabled": True, "ollama_port": OLLAMA_PORT, "ollama_model": "bestaat_niet"})
-            s, d = await j("POST", "/api/admin/assistant-test", {"ollama_port": OLLAMA_PORT, "ollama_model": "bestaat_niet"})
-            check("test: model ontbreekt wordt gemeld", not d["ok"] and "bestaat_niet" in d["message"])
-            s, d = await j("POST", "/api/admin/assistant-test", {"ollama_port": OLLAMA_PORT, "ollama_model": "dronehulp"})
-            check("test: verbinding goed", d["ok"], d)
-            s, d = await j("POST", "/api/admin/assistant-test", {"ollama_port": 1, "ollama_model": "dronehulp"})
-            check("test: niet bereikbaar wordt gemeld", not d["ok"] and "niet bereikbaar" in d["message"])
-            s, d = await j("POST", "/api/assistant/chat", {"messages": [{"role": "user", "content": "hoi"}]})
-            check("aan, model onbekend bij Ollama: nette melding", s == 200 and d["notice"] == "model_missing")
-            await j("POST", "/api/admin/settings", {"ollama_model": "dronehulp"})
-            s, d = await j("POST", "/api/assistant/chat", {"messages": [{"role": "user", "content": "hoi"}]})
-            check("aan en bereikbaar: antwoord met system prompt", d["ok"] and "system=True" in d["reply"] and "hoi" in d["reply"], d)
-            s, d = await j("POST", "/api/assistant/chat", {"messages": [{"role": "user", "content": "Hoe werken meerdere Crazyradio sticks?"}]})
-            check("kennisbank: passende kennis wordt meegegeven", "kennis=True" in d["reply"], d)
-            s, d = await j("POST", "/api/assistant/chat", {"messages": [{"role": "user", "content": "hoi"}]})
-            check("kennisbank: niets passends, dan geen kennis", "kennis=False" in d["reply"], d)
-            await j("POST", "/api/admin/settings", {"assistant_use_knowledge": False})
-            s, d = await j("POST", "/api/assistant/chat", {"messages": [{"role": "user", "content": "Hoe werken meerdere Crazyradio sticks?"}]})
-            check("kennisbank uit: geen kennis meegegeven", "kennis=False" in d["reply"], d)
-            await j("POST", "/api/admin/settings", {"assistant_use_knowledge": True})
-            await j("POST", "/api/admin/settings", {"ollama_port": 1})
-            s, d = await j("POST", "/api/assistant/chat", {"messages": [{"role": "user", "content": "hoi"}]})
-            check("aan, Ollama onbereikbaar: nette melding", s == 200 and d["notice"] == "unreachable")
 
             print("Scripts")
             msgs = []
@@ -243,7 +190,6 @@ async def main():
             proc.wait(5)
         except subprocess.TimeoutExpired:
             proc.kill()
-        await ollama.cleanup()
         shutil.rmtree(tmp, ignore_errors=True)
     await shared_password_and_shutdown()
     print(f"\n{sum(RESULTS)} van {len(RESULTS)} tests gelukt")
@@ -302,7 +248,7 @@ async def shared_password_and_shutdown():
             s_, d = await j("POST", "/api/admin/login", {"password": "nieuw-wachtwoord1"})
             check("nieuw wachtwoord werkt", d["ok"])
             check("nieuwe hash staat in het preset-bestand", json.load(open(env["CF_ADMIN_PRESET"]))["manual_url"].endswith("standaard-handleiding"))
-            s_, d = await j("POST", "/api/admin/settings", {"ollama_model": "xyz"})
+            s_, d = await j("POST", "/api/admin/settings", {"scripts_dir": "mijnscripts"})
             check("andere instellingen zijn wel lokaal te wijzigen", d["ok"])
             saved = json.load(open(env["CF_ADMIN_FILE"]))
             check("lokaal bestand bevat geen wachtwoordhash", "password_hash" not in saved)
