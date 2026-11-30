@@ -35,7 +35,7 @@ LOCK_SECONDS = 60         # ...dan zo lang geen nieuwe pogingen
 DEFAULTS = {
     "manual_url": "https://www.bitcraze.io/documentation/tutorials/",
     "mapping_enabled": False,     # missie en live kaart (kamer in kaart brengen) tonen
-    "second_drone": False,        # tweede drone gebruiken (standaard één drone per laptop)
+    "multi_drone": False,         # meerdere drones gebruiken (uit: één drone per laptop, aan: tot MULTI_MAX)
     "buzz_enabled": True,         # Buzz, de AI-assistent
     "buzz_provider": "ollama",    # ollama (taalmodel op deze laptop) of mock (vaste antwoorden, om te testen)
     "buzz_model": "qwen3.5:2b",
@@ -69,7 +69,7 @@ LIMIT_KEYS = {
 LABELS = {
     "manual_url": "Handleiding (webadres)",
     "mapping_enabled": "Mapping (missie en live kaart)",
-    "second_drone": "Tweede drone gebruiken",
+    "multi_drone": "Meerdere drones gebruiken",
     "buzz_enabled": "Buzz aan",
     "buzz_provider": "Buzz: bron van de antwoorden",
     "buzz_model": "Buzz: model in Ollama",
@@ -94,6 +94,7 @@ _sessions = {}            # token -> verloopt op
 _fails = {"count": 0, "until": 0.0}
 _data = {}
 _managed = False
+MULTI_MAX = 9             # zoveel drones met "Meerdere drones gebruiken" (toetsen 1 t/m 9 kiezen een drone)
 limit_notes = []          # wat er door nieuwe plafonds is teruggezet (voor het logboek)
 
 
@@ -149,6 +150,8 @@ def load():
     global _data, _managed
     raw = _read_json(ADMIN_FILE)
     preset = _read_json(PRESET_FILE)
+    if "multi_drone" not in raw and "second_drone" in raw:      # oude naam van deze schakelaar
+        raw["multi_drone"] = raw["second_drone"]
     _data = {k: raw.get(k, preset.get(k, v)) for k, v in DEFAULTS.items()}
     _managed = bool(preset.get("password_hash"))
     _data["password_hash"] = preset["password_hash"] if _managed else raw.get("password_hash", "")
@@ -160,7 +163,7 @@ def load():
 
 def _push():
     """Instellingen van Admin die de rest van het programma moet weten."""
-    config.set_drone_max(2 if _data.get("second_drone") else 1)
+    config.set_drone_max(MULTI_MAX if _data.get("multi_drone") else 1)
     limit_notes[:] = config.set_limits({LIMIT_KEYS[k]: _data[k] for k in LIMIT_KEYS})
 
 

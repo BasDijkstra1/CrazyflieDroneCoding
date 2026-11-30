@@ -170,7 +170,10 @@ class Hub:
         """Een gevonden drone toevoegen aan de instellingen, met een vrije naam en startplek."""
         s = config.current_settings()
         if len(s["drones"]) >= config.drone_max():
-            self.log("Een tweede drone gebruiken staat uit. Een beheerder zet dat aan op de admin-pagina.", "warn")
+            if config.drone_max() < 2:
+                self.log("Meerdere drones gebruiken staat uit. Een beheerder zet dat aan op de admin-pagina.", "warn")
+            else:
+                self.log(f"Er zijn al {config.drone_max()} drones, meer kan niet.", "warn")
             return None
         used = {d["name"] for d in config.all_drones()}
         name = next(c for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if c not in used)

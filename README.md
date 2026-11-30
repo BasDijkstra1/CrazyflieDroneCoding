@@ -111,7 +111,7 @@ geblokkeerd. Je vergeet het wachtwoord? Stop het paneel, verwijder `admin.json` 
 wachtwoord (de overige admin-instellingen zijn dan ook weer standaard).
 
 Functies (Admin): **Mapping** zet de missie, de live kaart en Eerdere vluchten in het paneel aan
-(standaard uit). **Tweede drone gebruiken** laat drone B meedoen (standaard alleen A). B blijft in
+(standaard uit). **Meerdere drones gebruiken** laat meer dan één drone meedoen, tot 9 (standaard één). Extra drones blijven in
 `settings.json` bewaard als hij uit staat.
 
 Instelbaar: handleiding-URL, radio-adres per drone (radio, kanaal, snelheid, adres), poort
