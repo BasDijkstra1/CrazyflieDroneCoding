@@ -272,10 +272,15 @@ async def admin_get(request):
 async def admin_post(request):
     require_admin(request)
     data = await body(request)
+    hub = request.app["hub"]
+    if "second_drone" in data and bool(data["second_drone"]) != (config.drone_max() >= 2):
+        problem = hub.check_drone_max(2 if data["second_drone"] else 1)
+        if problem:
+            return web.json_response({"ok": False, "errors": [problem]})
     errors = admin.save(data)
     if not errors:
+        hub.sync_drones()
         from gui.server import broadcast       # de plafonds zijn veranderd: pagina's krijgen de nieuwe waarden
-        hub = request.app["hub"]
         for note in admin.limit_notes:
             hub.log(f"Grens van Admin: {note}", "warn")
         await broadcast(request.app, json.dumps(hub.config_message()))

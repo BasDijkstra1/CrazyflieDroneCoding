@@ -86,7 +86,8 @@ async def main():
             s_, d = await j("GET", "/api/settings")
             lim = d["limits"]["MAX_HEIGHT"]
             check("instellingen bevatten de grenzen met plafond", lim["limit"] == 1.0 and lim["hard"] == 1.2, lim)
-            check("Mapping staat standaard uit", d["settings"]["MAPPING_ENABLED"] is False)
+            check("Mapping staat standaard uit", d["mapping"] is False and "MAPPING_ENABLED" not in d["settings"])
+            check("standaard één drone", [x["name"] for x in d["settings"]["drones"]] == ["A"], d["settings"]["drones"])
             new = d["settings"]
             new["MAX_HEIGHT"] = 1.1
             s_, d = await j("POST", "/api/settings", new)
@@ -100,11 +101,23 @@ async def main():
             s_, d = await j("POST", "/api/admin/settings", {"limit_max_height": 1.0})
             s_, d = await j("GET", "/api/settings")
             check("lager plafond zet de hoogte van de student mee omlaag", d["settings"]["MAX_HEIGHT"] == 1.0, d["settings"]["MAX_HEIGHT"])
-            new = d["settings"]
-            new["MAPPING_ENABLED"] = True
-            s_, d = await j("POST", "/api/settings", new)
+            s_, d = await j("POST", "/api/admin/settings", {"mapping_enabled": True})
+            check("Admin zet Mapping aan", d["ok"], d)
             s_, d = await j("GET", "/api/settings")
-            check("Mapping aanzetten via Instellingen", d["settings"]["MAPPING_ENABLED"] is True)
+            check("Mapping staat aan voor de pagina", d["mapping"] is True)
+            s_, d = await j("POST", "/api/admin/settings", {"second_drone": True})
+            check("Admin zet de tweede drone aan", d["ok"], d)
+            s_, d = await j("GET", "/api/settings")
+            check("tweede drone staat nu in de lijst", [x["name"] for x in d["settings"]["drones"]] == ["A", "B"], d["settings"]["drones"])
+            s_, d = await j("POST", "/api/admin/settings", {"second_drone": False})
+            s_, d = await j("GET", "/api/settings")
+            check("tweede drone weer uit: alleen A, B blijft bewaard", [x["name"] for x in d["settings"]["drones"]] == ["A"])
+            s_, d = await j("POST", "/api/settings", d["settings"])
+            check("opslaan met één drone werkt", d["ok"], d)
+            await j("POST", "/api/admin/settings", {"second_drone": True})
+            s_, d = await j("GET", "/api/settings")
+            check("B komt terug met zijn eigen instellingen", [x["name"] for x in d["settings"]["drones"]] == ["A", "B"])
+            await j("POST", "/api/admin/settings", {"second_drone": False})
 
             print("Standaard scripts")
             s, d = await j("GET", "/api/scripts")
@@ -159,7 +172,7 @@ async def main():
             ok = await collect(lambda m: m["kind"] == "exit")
             outs = [m["text"] for m in msgs if m["kind"] == "out"]
             errs = " ".join(m["text"] for m in msgs if m["kind"] == "err")
-            check("output in de console", ok and any(t.startswith("hallo 2") for t in outs), outs)
+            check("output in de console", ok and any(t.startswith("hallo 1") for t in outs), outs)
             check("foutmelding apart in de console", "ValueError: bewust" in errs, errs)
 
             msgs.clear()

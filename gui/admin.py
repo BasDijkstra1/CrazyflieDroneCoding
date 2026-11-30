@@ -34,6 +34,8 @@ LOCK_SECONDS = 60         # ...dan zo lang geen nieuwe pogingen
 
 DEFAULTS = {
     "manual_url": "https://www.bitcraze.io/documentation/tutorials/",
+    "mapping_enabled": False,
+    "second_drone": False,
     "bind_host": "127.0.0.1",
     "port": 8080,
     "scripts_dir": "scripts",
@@ -62,6 +64,8 @@ LIMIT_KEYS = {
 
 LABELS = {
     "manual_url": "Handleiding (webadres)",
+    "mapping_enabled": "Tabblad Mapping (kamer in kaart brengen)",
+    "second_drone": "Tweede drone gebruiken",
     "bind_host": "Luister op adres (herstart nodig)",
     "port": "Poort (herstart nodig)",
     "scripts_dir": "Map met scripts",
@@ -149,6 +153,7 @@ def load():
 def _push_limits():
     """Geeft de plafonds door aan config, dat ze afdwingt bij het opslaan van instellingen."""
     limit_notes[:] = config.set_limits({LIMIT_KEYS[k]: _data[k] for k in LIMIT_KEYS})
+    config.set_drone_max(2 if _data.get("second_drone") else 1)
 
 
 def managed():

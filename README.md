@@ -146,7 +146,7 @@ Studenten stellen zelf grenzen in (Instellingen of de schuifjes in het Panel), m
 
 De border is een vierkant rond de startplek. De drone remt af vlak bij de rand en kan op de rand alleen naar binnen. De rand is blauw op de live kaart en telt in de afstandsbalken en het 3D-beeld als een blauwe muur. Het geldt voor handbesturing en voor de automatische kamerpatronen (muur volgen, raster, stuiteren) blijven binnen de kamer die je bij Mapping instelt. Scripts vliegen er buiten om.
 
-Het tabblad **Mapping** (missie en live kaart) staat standaard uit en zet je aan in Instellingen bij *Functies*.
+Op de admin-pagina (kaart *Functies*) zet je twee dingen aan of uit. **Tabblad Mapping** (missie en live kaart, met de instellingen voor kamer en missie) staat standaard uit. **Tweede drone gebruiken** staat standaard uit: het paneel werkt dan met één drone (A). Aan: drone B komt erbij, met kaart, kiezen en missie voor twee drones. Drone B blijft in `settings.json` bewaard als hij uit staat.
 
 ### Veiligheid van het paneel
 

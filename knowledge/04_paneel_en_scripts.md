@@ -13,4 +13,4 @@ De standaard scripts staan in de map standaard_scripts, eigen scripts in de map 
 Hier staan de handleiding-URL, het radio-adres per drone, het radioplan en de systeeminstellingen. Het paneel afsluiten kan alleen hier.
 
 ## Tabblad Mapping
-Het tabblad Mapping (kamer in kaart brengen met de live kaart) staat standaard uit. Zet het aan in Instellingen, bij Functies. Het tabblad verschijnt dan naast Panel en Scripts en opent meteen. Daar staan de missie en de live kaart. Kamerafmetingen, zoekpatroon en missieduur pas je aan met de knop Instellingen voor mapping.
+Het tabblad Mapping (kamer in kaart brengen met de live kaart) staat standaard uit. Een beheerder zet het aan op de admin-pagina, bij Functies. Daar staat ook "Tweede drone gebruiken" (standaard uit, dan werkt het paneel met één drone). Het tabblad verschijnt dan naast Panel en Scripts en opent meteen. Daar staan de missie en de live kaart. Kamerafmetingen, zoekpatroon en missieduur pas je aan met de knop Instellingen voor mapping.

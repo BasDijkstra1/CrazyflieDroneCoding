@@ -66,8 +66,11 @@ function onConfig(msg) {
   const first = cfg === null;
   const oldNames = cfg ? Object.keys(cfg.drones).join() : '';
   const hadMapping = !!cfg?.mapping;
+  // Een oudere server (nog niet herstart) kent de border-velden niet: dan veilige waarden gebruiken
+  msg.border = msg.border || { range: 2, max: 3, height_max: 1 };
+  msg.limits = msg.limits || { speed: 0.3, height: 0.8 };
   cfg = msg;
-  applyLimits();
+  try { applyLimits(); } catch (e) { console.error('applyLimits', e); }
   // Tabblad Mapping: alleen als het in Instellingen is aangezet. Net aangezet: meteen openen.
   $('tab-mapping').classList.toggle('hidden', !cfg.mapping);
   if (!cfg.mapping && !$('view-mapping').classList.contains('hidden')) showView('panel');
@@ -83,6 +86,8 @@ function onConfig(msg) {
   $('map-legend').innerHTML = Object.entries(cfg.drones).map(([n, d]) =>
     `<span><i class="swatch" style="background:${colors[n]}"></i>${n} · ${Math.round(d.height * 100)} cm</span>`).join('');
 
+  const count = Object.keys(cfg.drones).length;
+  $('drone-hint').textContent = count > 1 ? `1 – ${count} om te kiezen` : '';
   if (first || oldNames !== Object.keys(cfg.drones).join()) {
     buildCards();
     if (first) { buildBars(); buildMotors(); }
@@ -580,3 +585,10 @@ document.querySelectorAll('#cam-mode button').forEach(b => b.addEventListener('c
 initDecks({ $, send });
 initPanels({ $, map, colors, getCfg: () => cfg, setReplay: r => { replay = r; if (!r && cfg) map.configure(cfg, colors); } });
 connect();
+
+// Een fout in de pagina zelf zichtbaar maken (anders ziet niemand waarom iets ontbreekt)
+function showPageError(text) {
+  try { addLog({ t: Date.now() / 1000, level: 'error', text: `Fout in de pagina: ${text}` }); } catch (e) { /* ok */ }
+}
+window.addEventListener('error', e => showPageError(e.message));
+window.addEventListener('unhandledrejection', e => showPageError(String(e.reason)));

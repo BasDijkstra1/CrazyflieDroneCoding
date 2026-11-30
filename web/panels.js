@@ -62,10 +62,8 @@ function fillSettings(s) {
       return `<label>${esc(label)}${unit ? ` (${esc(unit)})` : ''}${input}${hint ? `<small class="lim">${esc(hint)}</small>` : ''}</label>`;
     }).join('')}</div></div>`).join('');
   const toggle = () => {
-    const on = $('settings-form').querySelector('[data-key="MAPPING_ENABLED"]')?.checked;
-    $('settings-form').querySelectorAll('[data-mapping]').forEach(g => g.classList.toggle('hidden', !on));
+    $('settings-form').querySelectorAll('[data-mapping]').forEach(g => g.classList.toggle('hidden', !schema.mapping));
   };
-  $('settings-form').querySelector('[data-key="MAPPING_ENABLED"]')?.addEventListener('change', toggle);
   toggle();
   $('settings-drones').innerHTML = '';
   s.drones.forEach(d => addDroneRow(d));

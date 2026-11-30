@@ -171,6 +171,7 @@ async def get_settings(request):
         "patterns": config.PATTERNS,
         "defaults": config.DEFAULTS,
         "limits": config.limits_info(),
+        "mapping": bool(admin.get("mapping_enabled")),
     })
 
 

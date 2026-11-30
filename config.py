@@ -42,7 +42,6 @@ DEFAULTS = {
     "MAX_SPEED": 0.30,           # m/s, hoogste snelheid bij handbesturing en missie
     "BORDER_RANGE": 2.00,          # m, border: de drone blijft binnen dit bereik rond zijn startplek
     "OBSTACLE_MIN": 0.30,        # m, handbesturing stuurt niet verder naar een obstakel toe
-    "MAPPING_ENABLED": False,    # tabblad Mapping (kamer in kaart brengen) aan of uit
 }
 
 # ---------------------------------------------------------------------------
@@ -65,11 +64,8 @@ HARD_MAX_HEIGHT = LIMITS["MAX_HEIGHT"][2]   # de hoogte kan nergens hoger, ook n
 _limits = {k: v[2] for k, v in LIMITS.items()}
 
 # Beschrijving voor het instellingenscherm: sleutel, label, eenheid, min, max, stap
-# "mapping": de groep is alleen te zien als het tabblad Mapping aan staat.
+# "mapping": de groep is alleen te zien als Admin het tabblad Mapping heeft aangezet.
 SCHEMA = [
-    {"group": "Functies", "fields": [
-        ["MAPPING_ENABLED", "Tabblad Mapping aan (kamer in kaart brengen)", "", None, None, None],
-    ]},
     {"group": "Veiligheid en border", "fields": [
         ["MAX_HEIGHT", "Maximale hoogte", "m", 0.3, 1.2, 0.05],
         ["BORDER_RANGE", "Bereik van de border rond de startplek", "m", 0.5, 10.0, 0.1],
@@ -138,8 +134,30 @@ CACHE_DIR = os.path.join(ROOT, "cache")
 _settings = {}
 
 
+_drone_max = 99     # hoeveel drones in gebruik zijn (Admin: 1, of 2 met "Tweede drone"); de rest blijft bewaard maar uit
+
+
+def set_drone_max(n):
+    """Admin bepaalt hoeveel drones meedoen. De overige drones blijven in settings.json staan."""
+    global _drone_max
+    _drone_max = max(1, int(n))
+    if _settings:
+        _apply(_settings)
+
+
+def drone_max():
+    return _drone_max
+
+
+def all_drones():
+    """Alle drones uit de instellingen, ook de drones die nu niet meedoen."""
+    return copy.deepcopy(_settings["drones"])
+
+
 def current_settings():
-    return copy.deepcopy(_settings)
+    s = copy.deepcopy(_settings)
+    s["drones"] = s["drones"][:_drone_max]
+    return s
 
 
 def resolve_drones(drone_list, room_width):
@@ -255,7 +273,7 @@ def _apply(s):
     ROOM = (0.0, 0.0, float(s["ROOM_LENGTH"]), float(s["ROOM_WIDTH"]))
     MAP_MIN = (ROOM[0] - MAP_PADDING, ROOM[1] - MAP_PADDING)
     MAP_MAX = (ROOM[2] + MAP_PADDING, ROOM[3] + MAP_PADDING)
-    DRONES = resolve_drones(s["drones"], ROOM[3])
+    DRONES = resolve_drones(s["drones"][:_drone_max], ROOM[3])
 
 
 def _normalize(raw):
@@ -263,7 +281,6 @@ def _normalize(raw):
     for key in DEFAULTS:
         if key in raw:
             s[key] = raw[key]
-    s["MAPPING_ENABLED"] = bool(s["MAPPING_ENABLED"])
     for d in s["drones"]:
         d.setdefault("start_yaw", 0.0)
         if isinstance(d.get("start"), tuple):
@@ -359,6 +376,10 @@ def save(new):
     errors = validate(s)
     if errors:
         return errors
+    if _settings:
+        # Drones die nu niet meedoen blijven bewaard
+        names = {d["name"] for d in s["drones"]}
+        s["drones"] += [d for d in _settings["drones"][_drone_max:] if d["name"] not in names]
     with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
         json.dump(s, f, indent=2, ensure_ascii=False)
     _apply(s)
