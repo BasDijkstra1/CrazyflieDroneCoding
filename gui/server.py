@@ -74,9 +74,7 @@ async def handle_command(hub, ws, msg):
     elif kind == "preflight":
         background(drone.preflight)
     elif kind == "takeoff":
-        # Controle en stilstaan wachten kan seconden duren: niet in de server-lus, anders komen
-        # noodstop en motoren uit pas daarna aan.
-        background(drone.takeoff)
+        drone.takeoff()
     elif kind == "land":
         drone.land()
     elif kind == "kill":
