@@ -70,6 +70,8 @@ class DroneLink:
         # offline, connecting, reconnecting, connected, testing, flying, mission, error
         self.status = "offline"
         self.mode = "idle"        # idle, manual, mission, test
+        self._preparing = False   # bezig met controle voor het opstijgen
+        self._stop_at = 0.0       # laatste noodstop, motoren uit of landen
         self.scf = None
         self.guard = None
         self.led_on = False
@@ -436,6 +438,16 @@ class DroneLink:
         if self.status != "connected" or self.mode != "idle":
             self.hub.log(f"{self.name}: kan nu niet opstijgen ({self.status})", "warn")
             return
+        if self._preparing:
+            return                    # al bezig met voorbereiden
+        self._preparing = True
+        asked = time.time()
+        try:
+            self._takeoff(asked)
+        finally:
+            self._preparing = False
+
+    def _takeoff(self, asked):
         ok, _ = self.preflight()
         if not ok:
             self.hub.log(f"{self.name}: opstijgen geweigerd, los eerst de punten hierboven op", "warn")
@@ -445,6 +457,10 @@ class DroneLink:
             if not ok:
                 self.hub.log(f"{self.name}: opstijgen geweigerd. {why}", "warn")
                 return
+        # Noodstop, motoren uit of landen tijdens de voorbereiding: niet alsnog opstijgen.
+        if self._stop_at >= asked or self.status != "connected" or self.mode != "idle":
+            self.hub.log(f"{self.name}: opstijgen afgebroken", "warn")
+            return
         self.guard.killed = False
         self._land_request.clear()
         self.target_z = self.cfg["height"]
@@ -494,6 +510,7 @@ class DroneLink:
                 -wx * math.sin(a) + wy * math.cos(a), reason)
 
     def land(self):
+        self._stop_at = time.time()
         if self.mode == "manual":
             self._land_request.set()
             self.hub.log(f"{self.name}: landen")
@@ -509,18 +526,32 @@ class DroneLink:
         self._on_lost()
 
     def kill(self):
-        """Motoren direct uit. De drone valt naar beneden."""
+        """
+        Motoren direct uit en ontarmen. De drone valt naar beneden.
+        Eerst drie keer stop (een los pakketje kan verloren gaan), dan ontarmen: daarna voert de
+        firmware zelf ook geen stuurcommando's meer uit tot er opnieuw gearmd wordt.
+        """
+        self._stop_at = time.time()
         if self.guard is None:
             return
         self.guard.killed = True
         self._land_request.set()
-        try:
-            self.scf.cf.commander.send_stop_setpoint()
-        except Exception:
-            pass
+        cf = self.scf.cf if self.scf else None
+        if cf is not None:
+            for _ in range(3):
+                try:
+                    cf.commander.send_stop_setpoint()
+                except Exception:
+                    pass
+            platform = getattr(cf, "platform", None)
+            if platform is not None and hasattr(platform, "send_arming_request"):
+                try:
+                    platform.send_arming_request(False)
+                except Exception:
+                    pass
         if self.mode == "mission":
             self.hub.mission.stop_drone(self.name)
-        self.hub.log(f"{self.name}: motoren uit", "error")
+        self.hub.log(f"{self.name}: motoren uit en ontarmd", "error")
 
     def _manual_loop(self):
         cmd = self.guard

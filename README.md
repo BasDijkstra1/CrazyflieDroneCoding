@@ -187,7 +187,7 @@ een verslag.
 5. **Klaarzetten.** Zet elke drone plat op zijn startplek met de neus in de x-richting
    (of de richting die je bij "Richting" invulde). Zet de drones aan.
 6. **Starten.** Druk op **Start**. De rest gaat vanzelf: verbinden, controle, opstijgen,
-   verkennen, landen, kaart en verslag. **Noodstop** (of de spatiebalk) laat alles landen.
+   verkennen, landen, kaart en verslag. **Noodstop** (of de spatiebalk) zet alle motoren direct uit en ontarmt.
 
 De resultaten staan in `data/<datum_tijd>/` en onder **Eerdere vluchten** in de interface.
 
@@ -221,7 +221,7 @@ Kaart en verslag opnieuw maken: `python build_map.py data/<map>`.
 
 ## Veiligheid
 
-- **Noodstop** bovenaan (spatiebalk) stopt de missie en laat alle drones landen.
+- **Noodstop** bovenaan (spatiebalk) zet bij alle drones direct de motoren uit, ontarmt ze en stopt de missie. Rustig landen doe je met Landen.
   **Motoren uit** per drone zet de motoren direct uit; de drone valt dan.
 - **Controle voor de start:** accu, decks, sensordata, recht op de grond, niets boven de drone,
   radiokwaliteit. Een drone die niet door de controle komt, stijgt niet op.
