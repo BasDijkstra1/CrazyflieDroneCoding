@@ -152,6 +152,21 @@ function buildCrazyflie(accent) {
 }
 
 export class Drone3D {
+  // Vloer, mist en schaduw passend bij licht of donker
+  _applyTheme() {
+    if (!window.CFTheme) return;
+    const get = n => window.CFTheme.color(n);
+    const col = n => { const v = get(n); return v ? new THREE.Color(v) : null; };
+    const fog = col('--scene-fog');
+    if (fog) this.scene.fog.color.copy(fog);
+    const mats = Array.isArray(this.grid.material) ? this.grid.material : [this.grid.material];
+    const g1 = col('--scene-grid-1'), g2 = col('--scene-grid-2');
+    if (g1) mats[0].color.copy(g1);
+    if (g2 && mats[1]) mats[1].color.copy(g2);
+    const sh = parseFloat(get('--scene-shadow'));
+    if (!isNaN(sh)) this.shadowBase = sh;
+  }
+
   constructor(container) {
     this.container = container;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -181,6 +196,7 @@ export class Drone3D {
     this.floor = new THREE.Group();
     const grid = new THREE.GridHelper(600, 60, 0x2c2f36, 0x1a1c20);
     this.floor.add(grid);
+    this.grid = grid;
     const shadow = new THREE.Mesh(
       new THREE.CircleGeometry(7, 40),
       new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }),
@@ -190,6 +206,8 @@ export class Drone3D {
     this.shadow = shadow;
     this.scene.add(this.floor);
     this.scene.add(shadow);
+    this._applyTheme();
+    window.addEventListener('themechange', () => this._applyTheme());
 
     this.accent = 0x4ea7fc;
     this.drone = buildCrazyflie(this.accent);
@@ -288,7 +306,7 @@ export class Drone3D {
     this.shadow.position.y = -zcm - 1.0;
     const s = 1 + zcm / 120;
     this.shadow.scale.set(s, s, s);
-    this.shadow.material.opacity = 0.45 / s;
+    this.shadow.material.opacity = (this.shadowBase ?? 0.45) / s;
 
     // Propellers
     this.drone.userData.props.forEach((p, i) => {

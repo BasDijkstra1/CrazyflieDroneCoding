@@ -524,3 +524,6 @@ document.querySelectorAll('#cam-mode button').forEach(b => b.addEventListener('c
 initDecks({ $, send });
 initPanels({ $, map, colors, getCfg: () => cfg, setReplay: r => { replay = r; if (!r && cfg) map.configure(cfg, colors); } });
 connect();
+
+// Licht of donker
+$('theme-toggle').addEventListener('click', () => window.CFTheme && window.CFTheme.toggle());

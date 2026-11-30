@@ -84,6 +84,13 @@ async def main():
             s, d = await j("POST", "/api/admin/password", {"old": "testwachtwoord", "new": "nieuwwachtwoord"})
             check("wachtwoord wijzigen", d["ok"])
 
+            print("Lichte weergave")
+            r = await http.get(BASE + "/web/theme.js")
+            check("theme.js wordt geserveerd", r.status == 200)
+            r = await http.get(BASE + "/")
+            html = await r.text()
+            check("themaknop en theme.js in de pagina", 'id="theme-toggle"' in html and "/web/theme.js" in html)
+
             print("Waypoints verwijderd")
             s_, d = await j("GET", "/api/settings")
             check("geen patroon Eigen route meer", s_ == 200 and "route" not in d["patterns"], d["patterns"])
