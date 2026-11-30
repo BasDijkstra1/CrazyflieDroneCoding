@@ -8,3 +8,13 @@ Namen: alleen letters, cijfers, - en _, eindigend op .py. Een cijfer ervoor houd
 Past een student een standaard script aan, dan wordt dat een eigen kopie op zijn laptop. Met
 "Terugzetten" in het paneel komt het standaard script weer terug. Eigen kopieën verdwijnen
 bij schoon starten.
+
+Aanpassen
+---------
+Bovenin elk vliegscript staat een blok "Pas dit aan" met getallen zoals HOOGTE, SNELHEID en
+afstanden. Meestal hoef je alleen die te veranderen. Houd de hoogte onder 1,2 m en de snelheid
+tussen 0,1 en 0,3 m/s. Let op: een script stuurt de drone zelf aan, de grenzen van het paneel
+(obstakelstop, maximale hoogte) gelden dan niet. De noodstop werkt wel.
+
+Brushless: elk vliegscript armt eerst met send_arming_request(True) en wacht 1 seconde.
+Laat die regels staan als je een nieuw script maakt.
