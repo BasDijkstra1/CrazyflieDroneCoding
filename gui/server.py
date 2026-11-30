@@ -18,7 +18,7 @@ from aiohttp import WSMsgType, web
 
 import config
 from core.errors import explain
-from gui import admin, api, assistant
+from gui import admin, api
 from gui import scripts as scripts_mod
 from gui.hub import Hub
 
@@ -218,7 +218,6 @@ async def on_startup(app):
     app["broadcaster"] = asyncio.create_task(broadcaster(app))
     # Meteen zoeken welke drones aan staan.
     asyncio.get_running_loop().run_in_executor(None, app["hub"].scan)
-    app["warm_up"] = asyncio.create_task(assistant.warm_up())
 
 
 async def on_shutdown(app):

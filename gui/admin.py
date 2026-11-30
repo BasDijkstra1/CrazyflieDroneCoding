@@ -1,6 +1,6 @@
 """
 Admin: wachtwoord (alleen als hash opgeslagen), inlog-sessies en de systeeminstellingen
-die niet bij de drones zelf horen (handleiding-URL, Ollama, poort, scriptmap).
+die niet bij de drones zelf horen (handleiding-URL, poort, scriptmap).
 
 Opgeslagen in admin.json naast de app (alleen leesbaar voor de eigenaar).
 De drone-instellingen (radio-adres e.d.) blijven in settings.json staan.
@@ -32,22 +32,8 @@ MIN_PASSWORD = 8
 LOCK_AFTER = 5            # fout wachtwoord zo vaak achter elkaar...
 LOCK_SECONDS = 60         # ...dan zo lang geen nieuwe pogingen
 
-DEFAULT_PROMPT = (
-    "Je bent een behulpzame assistent die alleen vragen beantwoordt over de Crazyflie-drone "
-    "en dit control panel: verbinden, Crazyradio, sensoren, decks, vliegen, veiligheid, "
-    "de kaart en het schrijven van Python-scripts met cflib. "
-    "Gaat een vraag ergens anders over, zeg dan vriendelijk dat je alleen over de drone kunt helpen. "
-    "Antwoord in het Nederlands, kort en duidelijk. Verzin niets: weet je het niet, zeg dat dan."
-)
-
 DEFAULTS = {
     "manual_url": "https://www.bitcraze.io/documentation/tutorials/",
-    "assistant_enabled": True,
-    "ollama_host": "127.0.0.1",
-    "ollama_port": 11434,
-    "ollama_model": "llama3.2:3b",
-    "ollama_system_prompt": DEFAULT_PROMPT,
-    "ollama_timeout": 120,
     "bind_host": "127.0.0.1",
     "port": 8080,
     "scripts_dir": "scripts",
@@ -55,17 +41,10 @@ DEFAULTS = {
     "auto_open_browser": True,
     "fullscreen": True,
     "clean_start": True,
-    "assistant_use_knowledge": True,
 }
 
 LABELS = {
     "manual_url": "Handleiding (webadres)",
-    "assistant_enabled": "Assistent aan",
-    "ollama_host": "Ollama-host",
-    "ollama_port": "Ollama-poort",
-    "ollama_model": "Modelnaam",
-    "ollama_system_prompt": "System prompt (houdt de assistent bij de drone)",
-    "ollama_timeout": "Time-out (s)",
     "bind_host": "Luister op adres (herstart nodig)",
     "port": "Poort (herstart nodig)",
     "scripts_dir": "Map met scripts",
@@ -73,7 +52,6 @@ LABELS = {
     "auto_open_browser": "Browser automatisch openen",
     "fullscreen": "Browser in volledig scherm openen",
     "clean_start": "Schoon starten na opstarten laptop",
-    "assistant_use_knowledge": "Kennisbank over de drone meegeven aan de assistent",
 }
 
 _lock = threading.Lock()
@@ -175,22 +153,16 @@ def validate(new):
                 errors.append(f"{LABELS[key]}: vul een getal in")
                 continue
         else:
-            value = str(value).strip() if key != "ollama_system_prompt" else str(value)
+            value = str(value).strip()
         s[key] = value
     if errors:
         return None, errors
     if not re.match(r"^https?://\S+$", s["manual_url"]):
         errors.append("Handleiding: de URL moet beginnen met http:// of https://")
-    if not 1 <= s["port"] <= 65535 or not 1 <= s["ollama_port"] <= 65535:
+    if not 1 <= s["port"] <= 65535:
         errors.append("Poort: kies een getal tussen 1 en 65535")
-    if not s["ollama_host"] or re.search(r"[\s/]", s["ollama_host"]):
-        errors.append("Ollama-host: vul alleen een naam of IP-adres in, bijvoorbeeld 127.0.0.1")
-    if not 1 <= s["ollama_timeout"] <= 600:
-        errors.append("Time-out: kies tussen 1 en 600 seconden")
     if s["script_max_seconds"] < 0:
         errors.append("Maximale scripttijd: 0 of hoger")
-    if s["assistant_enabled"] and not s["ollama_model"]:
-        errors.append("Assistent aan: vul eerst een modelnaam in")
     if not s["bind_host"]:
         errors.append("Luister op adres: vul bijvoorbeeld 127.0.0.1 in")
     if not re.match(r"^[\w.\-/]+$", s["scripts_dir"]) or ".." in s["scripts_dir"]:
