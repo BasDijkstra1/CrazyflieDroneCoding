@@ -34,6 +34,14 @@ def main():
         print("Start via start.bat, of typ:  python -m pip install -r requirements.txt")
         sys.exit(1)
 
+    if args.sim:
+        # Nepdrones krijgen eigen instellingen en vluchten: zo raakt de simulatie het echte paneel niet,
+        # ook niet als die tegelijk draait (start de simulatie dan met een andere --port)
+        import os
+        root = os.path.dirname(os.path.abspath(__file__))
+        os.environ.setdefault("CF_SETTINGS_FILE", os.path.join(root, "settings_sim.json"))
+        os.environ.setdefault("CF_DATA_DIR", os.path.join(root, "data_sim"))
+
     from gui import admin, cleanstart
     from gui.server import run
 

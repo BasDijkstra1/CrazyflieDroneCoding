@@ -30,8 +30,10 @@ accu, de decks en de uitkomst van de motortest. Daaronder staan de knoppen om te
 verbinden, en het **logboek**. In het logboek staat alles wat het paneel doet en wat er misgaat. Kijk
 daar altijd als iets niet lukt.
 
-**In het midden** zie je je drone in 3D. Hij beweegt en kantelt zoals de echte drone. De lijnen om hem
-heen zijn de afstanden van de Multi-ranger.
+**In het midden** zie je je drone in 3D. Hij beweegt en kantelt zoals de echte drone, met de decks die
+er echt op zitten: de Multi-ranger met zijn vijf sensoren, het Flow deck eronder, de Color LED met zijn
+lichtkap, enzovoort. De lijnen om hem heen zijn de gemeten afstanden; ze komen alleen van sensoren die
+er echt op zitten. Zet je de LED aan, dan licht ook de Color LED op.
 
 **Rechts** staat de besturing: controle voor de start, armen, opstijgen, landen, de toetsen om te
 sturen, de schuifjes voor snelheid en hoogte, en de sensoren (afstanden, gyroscoop, versnelling en

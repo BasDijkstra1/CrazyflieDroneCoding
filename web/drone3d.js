@@ -228,6 +228,7 @@ DECK_BUILDERS.bcColorLedTop = (m, accent) => {
   const g = DECK_BUILDERS.bcColorLedBot(m, accent);
   g.children[1].rotation.x = 0;              // kap naar boven
   g.userData.depth = 0.1;
+  g.userData.height = 1.15;
   return g;
 };
 
@@ -242,7 +243,7 @@ function addDecks(drone, decks, accent, m) {
     drone.add(g);
     if (g.userData.ranger !== undefined) drone.userData.sensors.ranger = top + g.userData.ranger;
     drone.userData.glow.push(...(g.userData.glow || []));
-    top += STEP;
+    top += Math.max(STEP, (g.userData.height ?? 0) + 0.2);   // de lichtkap van de Color LED is hoog
   }
   // Onbekende decks (servo, GPS, ...): een kaal printje bovenop
   for (const id of ids.filter(d => !TOP_ORDER.includes(d) && !BOTTOM_ORDER.includes(d))) {

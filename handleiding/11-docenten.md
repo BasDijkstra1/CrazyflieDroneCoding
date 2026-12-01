@@ -73,6 +73,33 @@ curl -fsSL https://raw.githubusercontent.com/BasDijkstra1/CrazyflieDroneCoding/m
 Daarna de laptop één keer herstarten. Een eigen gedeeld admin-wachtwoord (`deploy/admin_preset.json`)
 zet je er met een USB-stick bij; zonder dat bestand geldt het standaardwachtwoord.
 
+## Oefenen zonder drone
+
+Met nepdrones kun je het paneel laten zien of uitproberen zonder echte drone. Het gewone paneel draait
+op de laptop al op de vaste poort, dus start de simulatie op een andere poort in een terminal in de map
+van het paneel:
+
+```
+./start.sh --sim --port 8081
+```
+
+Open daarna http://localhost:8081. Op Windows dubbelklik je `start_simulatie.bat`. De nepdrones vliegen
+in een kamer met een doos erin. Bovenin staat **Simulatie**, zodat je weet dat er niets echt vliegt.
+
+Bij een verbonden nepdrone staat op zijn kaart de keuzelijst **Storing nadoen**. Daarmee zie je wat het
+paneel doet als er iets misgaat:
+
+| Storing | Wat je ziet |
+| --- | --- |
+| Verbinding valt weg | De verbinding is een paar seconden weg en het paneel verbindt opnieuw |
+| Accu bijna leeg | Op de grond: opstijgen geweigerd. In de lucht: de drone landt zelf |
+| Vloer slecht zichtbaar | Een waarschuwing dat het Flow deck de vloer slecht ziet |
+| Obstakel voor (5 s) | De drone remt af en duwt terug |
+| Hand eronder (5 s) | Zonder Hoogte vasthouden stijgt hij mee, met Hoogte vasthouden blijft hij op dezelfde hoogte |
+| Gecrasht / omgevallen | Op de grond: opstijgen geweigerd. In de lucht: de motoren gaan uit |
+| Motor 2 kapot | De motortest meldt dat motor 2 geen vermogen krijgt |
+| Alles herstellen | Alles werkt weer normaal |
+
 ## Deze handleiding aanpassen
 
 De handleiding staat als Markdown in de map `handleiding/` van de repository. Pas een bestand aan,

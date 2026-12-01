@@ -54,6 +54,10 @@ Een deck is een klein extra printplaatje dat je op of onder de drone klikt. In d
 | --- | --- | --- |
 | Flow deck v2 | onderkant | meet hoe hoog de drone is (0,2 tot 3 m) en of hij over de vloer schuift, met een kleine camera die naar de vloer kijkt |
 | Multi-ranger | bovenkant | meet de afstand tot het dichtstbijzijnde voorwerp voor, achter, links, rechts en boven, tot ongeveer 4 m |
+| Color LED deck | bovenkant | een felle gekleurde LED onder een ronde lichtkap, zodat je de drone goed ziet |
+
+Welke decks er op jouw drone zitten, leest het paneel zelf uit bij het verbinden. Je ziet ze als
+labels op de kaart van je drone en op de 3D-drone in het midden van het scherm.
 
 Zonder Flow deck weet de drone niet waar hij is en kan hij niet zelf stil blijven hangen. Het paneel
 laat hem dan niet opstijgen; verbinden en de motortest kunnen wel.

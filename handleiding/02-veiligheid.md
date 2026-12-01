@@ -20,7 +20,19 @@ Druk op de **spatiebalk** of op de rode knop **Noodstop** bovenin. Alle motoren 
 drone wordt ontarmd. Hij valt dan naar beneden, dus doe dit alleen als het echt nodig is: als hij op
 iets of iemand af gaat, of als je de controle kwijt bent.
 
+De spatiebalk werkt altijd, ook als er een venster of Instellingen open staat. Alleen als je in een
+tekstvak typt, is een spatie gewoon een spatie.
+
 Rustig naar beneden gaan doe je met **Landen** (toets L).
+
+## Meldingen
+
+Belangrijke meldingen komen in een venster bovenin het scherm: de noodstop, een bijna lege accu, een
+verbinding die wegvalt, opstijgen dat geweigerd wordt en fouten. Komen er meer tegelijk, dan staan ze
+onder elkaar in hetzelfde venster. Het venster houdt niets tegen: je kunt gewoon doorsturen, landen
+of de noodstop gebruiken. Klik op **OK** of druk op Enter als je het gelezen hebt.
+
+Alle andere meldingen staan in het logboek links.
 
 ## De accu (LiPo)
 

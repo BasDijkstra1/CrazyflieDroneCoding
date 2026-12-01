@@ -4,7 +4,9 @@ __pycache__/
 *.pyc
 admin.json
 settings.json
+settings_sim.json
 data/
+data_sim/
 cache/
 _to_delete/
 # Boot-stempel voor schoon starten: per laptop, anders blokkeert hij update.sh
