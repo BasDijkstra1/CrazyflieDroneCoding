@@ -23,6 +23,8 @@ lampjes. Zet de drone voor het vliegen altijd zo neer dat de voorkant van je af 
 
 Van boven gezien, met de voorkant van je af:
 
+![De drone van boven: voorkant, M1 tot M4 en de lampjes](drone-bovenaanzicht.svg)
+
 | Motor | Plek |
 | --- | --- |
 | M1 | rechtsvoor |

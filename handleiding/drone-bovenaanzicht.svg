@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 500" font-family="Inter, Arial, sans-serif" font-size="15">
+  <title>Crazyflie van boven: voorkant, motoren M1 tot M4 en de lampjes</title>
+  <!-- voorkant -->
+  <line x1="320" y1="92" x2="320" y2="42" stroke="#5e6ad2" stroke-width="4"/>
+  <polygon points="307,46 320,22 333,46" fill="#5e6ad2"/>
+  <text x="342" y="44" fill="#5e6ad2" font-weight="600">VOORKANT (antenne)</text>
+  <!-- propellers -->
+  <g fill="none" stroke="#8a8f98" stroke-width="2" stroke-dasharray="6 5">
+    <circle cx="200" cy="150" r="58"/><circle cx="440" cy="150" r="58"/>
+    <circle cx="440" cy="370" r="58"/><circle cx="200" cy="370" r="58"/>
+  </g>
+  <!-- armen en printplaat -->
+  <g stroke="#8a8f98" stroke-width="10" stroke-linecap="round">
+    <line x1="200" y1="150" x2="440" y2="370"/><line x1="440" y1="150" x2="200" y2="370"/>
+  </g>
+  <rect x="275" y="215" width="90" height="90" rx="12" fill="#3a3d44" stroke="#8a8f98" stroke-width="2"/>
+  <rect x="312" y="200" width="16" height="20" rx="4" fill="#8a8f98"/>
+  <!-- motoren -->
+  <g fill="#8a8f98"><circle cx="200" cy="150" r="16"/><circle cx="440" cy="150" r="16"/>
+    <circle cx="440" cy="370" r="16"/><circle cx="200" cy="370" r="16"/></g>
+  <!-- namen, buiten de propellers -->
+  <g fill="#8a8f98">
+    <text x="520" y="146" font-weight="700" font-size="22">M1</text><text x="520" y="168" font-size="13">rechtsvoor</text>
+    <text x="520" y="366" font-weight="700" font-size="22">M2</text><text x="520" y="388" font-size="13">rechtsachter</text>
+    <text x="60" y="366" font-weight="700" font-size="22">M3</text><text x="60" y="388" font-size="13">linksachter</text>
+    <text x="60" y="146" font-weight="700" font-size="22">M4</text><text x="60" y="168" font-size="13">linksvoor</text>
+  </g>
+  <!-- lampjes -->
+  <circle cx="405" cy="182" r="8" fill="#e5484d"/>
+  <circle cx="235" cy="182" r="8" fill="#30a46c"/>
+  <circle cx="405" cy="338" r="8" fill="#3e63dd"/>
+  <circle cx="235" cy="338" r="8" fill="#3e63dd"/>
+  <!-- legenda -->
+  <g font-size="13" fill="#8a8f98">
+    <circle cx="70" cy="465" r="7" fill="#e5484d"/><text x="84" y="470">M1: rood (status, accu)</text>
+    <circle cx="260" cy="465" r="7" fill="#30a46c"/><text x="274" y="470">M4: rood/groen (radio)</text>
+    <circle cx="450" cy="465" r="7" fill="#3e63dd"/><text x="464" y="470">M2 en M3: blauw</text>
+  </g>
+</svg>

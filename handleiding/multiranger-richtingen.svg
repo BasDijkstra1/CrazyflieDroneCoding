@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 430" font-family="Inter, Arial, sans-serif" font-size="15">
+  <title>Multi-ranger: de vijf meetrichtingen, met de hoeken die script 09 gebruikt</title>
+  <defs>
+    <marker id="p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5e6ad2"/>
+    </marker>
+  </defs>
+  <!-- drone, klein -->
+  <g stroke="#8a8f98" stroke-width="6" stroke-linecap="round">
+    <line x1="230" y1="180" x2="290" y2="240"/><line x1="290" y1="180" x2="230" y2="240"/>
+  </g>
+  <rect x="242" y="192" width="36" height="36" rx="7" fill="#8a8f98" fill-opacity="0.35" stroke="#8a8f98" stroke-width="2"/>
+  <circle cx="260" cy="210" r="7" fill="#5e6ad2"/>
+  <!-- stralen -->
+  <g stroke="#5e6ad2" stroke-width="3" marker-end="url(#p)">
+    <line x1="260" y1="170" x2="260" y2="50"/>
+    <line x1="260" y1="250" x2="260" y2="370"/>
+    <line x1="220" y1="210" x2="80" y2="210"/>
+    <line x1="300" y1="210" x2="440" y2="210"/>
+  </g>
+  <g fill="#8a8f98">
+    <text x="272" y="62" font-weight="600">voor · range.front · 0°</text>
+    <text x="272" y="372" font-weight="600">achter · range.back · 180°</text>
+    <text x="30" y="196" font-weight="600">links</text>
+    <text x="30" y="234" font-size="13">range.left · 90°</text>
+    <text x="440" y="196" font-weight="600">rechts</text>
+    <text x="400" y="234" font-size="13">range.right · 270°</text>
+      </g>
+  <text x="20" y="400" fill="#8a8f98" font-size="13">De stip is boven (range.up), recht omhoog. Bereik tot ongeveer 4 m.</text>
+  <text x="20" y="416" fill="#8a8f98" font-size="13">Onder de drone meet het Flow deck de hoogte (range.zrange).</text>
+</svg>
