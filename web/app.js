@@ -421,22 +421,63 @@ function onParam(msg) {
 
 // ------------------------------------------------------------ besturing
 
+// Gamecontroller (Xbox-indeling, modus 2): linker stick = omhoog/omlaag en draaien, rechter stick =
+// vooruit/achteruit en opzij. A = opstijgen, B = landen, Back/View = noodstop voor alle drones.
+// Werkt naast het toetsenbord; de grenzen van het paneel gelden net zo.
+const PAD_DEAD = 0.15;                  // kleine uitslag van een stick telt niet (sticks staan nooit precies op 0)
+const PAD_TAKEOFF = 0, PAD_LAND = 1, PAD_STOP = 8;
+const padHeld = {};
+let padName = null;
+
+function stick(v) {
+  if (Math.abs(v) < PAD_DEAD) return 0;
+  return Math.sign(v) * (Math.abs(v) - PAD_DEAD) / (1 - PAD_DEAD);
+}
+
+function readPad() {
+  const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+  const pad = pads.find(p => p.mapping === 'standard') || pads[0];
+  if ((pad?.id || null) !== padName) {
+    padName = pad?.id || null;
+    addLog({ t: Date.now() / 1000, level: 'info',
+             text: padName ? `Gamecontroller verbonden: ${padName}` : 'Gamecontroller losgekoppeld' });
+  }
+  if (!pad) return null;
+  // Knoppen alleen bij indrukken laten werken, niet zolang je ze vasthoudt
+  const edge = i => {
+    const down = !!pad.buttons[i]?.pressed;
+    const hit = down && !padHeld[i];
+    padHeld[i] = down;
+    return hit;
+  };
+  if (edge(PAD_STOP)) send({ type: 'emergency' });
+  if (edge(PAD_TAKEOFF)) send({ type: 'takeoff', drone: selected });
+  if (edge(PAD_LAND)) send({ type: 'land', drone: selected });
+  const a = pad.axes;
+  return { lx: stick(a[0] || 0), ly: stick(a[1] || 0), rx: stick(a[2] || 0), ry: stick(a[3] || 0) };
+}
+
+const clamp1 = v => Math.max(-1, Math.min(1, v));
+
 let lastWasZero = true;
 setInterval(() => {
   document.querySelectorAll('#pad button').forEach(b => b.classList.toggle('on', pressed.has(b.dataset.key)));
+  const pad = readPad();
   const t = state?.drones[selected];
   const manual = t?.mode === 'manual';
-  $('pad-center').textContent = manual ? (pressed.size ? '●' : 'hover') : '–';
+  const padActive = pad && (pad.lx || pad.ly || pad.rx || pad.ry);
+  $('pad-center').textContent = manual ? (pressed.size || padActive ? '●' : 'hover') : '–';
   if (!manual) { lastWasZero = true; return; }
 
   const on = k => (pressed.has(k) ? 1 : 0);
+  const p = pad || { lx: 0, ly: 0, rx: 0, ry: 0 };
   const speed = parseFloat($('speed').value);
   const cmd = {
     type: 'move', drone: selected,
-    vx: (on('w') - on('s')) * speed,
-    vy: (on('a') - on('d')) * speed,
-    yaw: (on('q') - on('e')) * 60,
-    dz: (on('r') - on('f')) * 0.3,
+    vx: clamp1(on('w') - on('s') - p.ry) * speed,
+    vy: clamp1(on('a') - on('d') - p.rx) * speed,
+    yaw: clamp1(on('q') - on('e') - p.lx) * 60,
+    dz: clamp1(on('r') - on('f') - p.ly) * 0.3,
   };
   const zero = !cmd.vx && !cmd.vy && !cmd.yaw && !cmd.dz;
   if (!zero || !lastWasZero) send(cmd);   // ingedrukt: blijven sturen, losgelaten: één keer nul

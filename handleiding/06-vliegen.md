@@ -54,10 +54,31 @@ drone beweegt, en met **Maximale hoogte** hoe hoog hij mag.
 
 "Vooruit" is de richting van de voorkant van de drone. Heb je hem gedraaid, dan draait vooruit mee.
 
+## Met een gamecontroller
+
+Een Xbox-controller (of een andere controller met dezelfde indeling) werkt ook, via USB of Bluetooth.
+Sluit hem aan en druk één keer op een knop: pas dan laat de browser hem aan het paneel zien. In het
+logboek staat dan "Gamecontroller verbonden".
+
+| Controller | Beweging |
+| --- | --- |
+| Linker stick omhoog / omlaag | hoger / lager |
+| Linker stick links / rechts | draaien naar links / rechts |
+| Rechter stick omhoog / omlaag | vooruit / achteruit |
+| Rechter stick links / rechts | links / rechts |
+| A | opstijgen |
+| B | landen |
+| Back (twee vierkantjes) | noodstop voor alle drones |
+
+Hoe verder je de stick duwt, hoe sneller, tot de snelheid van het schuifje. Laat je los, dan blijft de
+drone hangen. Een heel klein beetje uitslag telt niet mee. De grenzen hieronder gelden ook voor de
+controller.
+
 ## Wat het paneel tegenhoudt
 
 - **Obstakels**: met een Multi-ranger stopt de drone voor een muur of voorwerp. In de laatste 25 cm
-  remt hij al af. Standaard komt hij niet dichter dan 30 cm. Wegsturen van het obstakel kan altijd.
+  remt hij al af, en eerder naarmate hij sneller vliegt. Standaard komt hij niet dichter dan 30 cm;
+  komt hij toch dichterbij, dan schuift hij vanzelf rustig terug. Wegsturen van het obstakel kan altijd.
 - **Hoogte**: hoger dan de maximale hoogte gaat niet. Nooit hoger dan 1,2 m.
 - **Andere drone**: bij meerdere drones stuurt het paneel niet naar een andere drone toe als die
   dichterbij is dan de ingestelde afstand.

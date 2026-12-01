@@ -208,7 +208,7 @@ Kaart en verslag opnieuw maken: `python build_map.py data/<map>`.
 
 ## Veiligheid
 
-- **Noodstop** bovenaan (spatiebalk) zet bij alle drones direct de motoren uit, ontarmt ze en stopt de missie. Rustig landen doe je met Landen.
+- **Noodstop** bovenaan (spatiebalk, of Back op de gamecontroller) zet bij alle drones direct de motoren uit, ontarmt ze en stopt de missie. Rustig landen doe je met Landen.
   **Motoren uit** per drone zet de motoren direct uit; de drone valt dan.
 - **Controle voor de start:** accu, decks, sensordata, recht op de grond, niets boven de drone,
   radiokwaliteit. Een drone die niet door de controle komt, stijgt niet op.
@@ -410,8 +410,9 @@ plafond nooit voorbij de vaste grens. De hoogte kan nooit boven 1,2 m.
 | Automatisch landen onder | 3,4 V | 3,4 V | 3,0 V |
 | Opstijgen vanaf | 3,7 V | 3,7 V | 3,3 V |
 
-Bij een **obstakel** (Multi-ranger) remt de drone af in de laatste 25 cm voor de ingestelde afstand en
-gaat hij niet verder dan die afstand. Bij handbesturing zijn er geen muren op basis van de geschatte
+Bij een **obstakel** (Multi-ranger) remt de drone af voor de ingestelde afstand (25 cm
+ervoor, plus 0,6 s reactietijd keer de snelheid) en gaat hij niet verder dan die afstand. Komt hij er
+toch binnen, dan duwt hij zich met hooguit 0,15 m/s terug. Bij handbesturing zijn er geen muren op basis van de geschatte
 positie (geen kamerrand en geen border): die schatting van het Flow deck loopt weg, en dan stopte de
 drone voor een muur die er niet was.
 
