@@ -188,7 +188,8 @@ function onState(msg) {
   $('check-all').textContent = msg.check_busy ? 'Bezig met zoeken en testen…' : 'Zoeken, verbinden en motortest';
   $('scan').disabled = anyBusy || (msg.scan && msg.scan.busy);
   $('scan-deep').disabled = $('scan').disabled;
-  for (const [name, t] of Object.entries(msg.drones)) {
+  for (const [name, raw] of Object.entries(msg.drones)) {
+    const t = msg.drones[name] = restFilter(name, raw);
     if (!replay) map.update(name, t);
     const h = history[name];
     if (h && t.updated && t.updated !== h.updated) {
@@ -268,6 +269,31 @@ function fmt(v, digits = 2, unit = '') {
   return v === null || v === undefined ? '–' : `${v.toFixed(digits)}${unit}`;
 }
 
+// Ligt de drone stil op de grond (niet gearmd, motoren uit, geen echte beweging), dan tonen we hem
+// ook stil. Het Flow deck laat de geschatte positie dan langzaam weglopen en de IMU ruist een beetje;
+// dat zag eruit alsof de drone bewoog. Pak je hem op of kantel je hem, dan volgt alles meteen weer.
+const STILL_GYRO = 6;      // °/s: daarboven draait de drone echt
+const STILL_ACC = 0.06;    // g: zoveel mag de versnelling van 1 g afwijken
+const STILL_AFTER = 400;   // ms zonder beweging voordat we de weergave stilzetten
+
+function restFilter(name, t) {
+  const h = history[name];
+  if (!h || !t) return t;
+  const now = performance.now();
+  const g = t.gyro || [0, 0, 0], a = t.acc || [0, 0, 1];
+  const busy = t.mode !== 'idle' || /gearmd/.test(t.firmware || '') || (t.motors || []).some(m => m > 0)
+    || !LIVE.includes(t.status);
+  const moving = Math.hypot(...g) > STILL_GYRO || Math.abs(Math.hypot(...a) - 1) > STILL_ACC;
+  if (busy || moving) {
+    h.lastMove = now;
+    h.anchor = null;
+    return t;
+  }
+  if (now - (h.lastMove || 0) < STILL_AFTER) return t;
+  if (!h.anchor) h.anchor = { x: t.x, y: t.y, z: t.z, roll: t.roll, pitch: t.pitch, yaw: t.yaw };
+  return { ...t, ...h.anchor, gyro: [0, 0, 0], still: true };
+}
+
 function renderSelected() {
   if (!state || !selected) return;
   const t = state.drones[selected];
@@ -335,7 +361,7 @@ function renderSelected() {
   sparkAcc.data = h.acc; sparkAcc.draw();
   const xyz = (vals, d) => ['x', 'y', 'z'].map((a, i) =>
     `<span><i style="background:${AXIS_COLORS[i]}"></i>${a} ${live ? vals[i].toFixed(d) : '–'}</span>`).join('');
-  $('val-gyro').innerHTML = xyz(t.gyro, 1);
+  $('val-gyro').innerHTML = xyz(t.gyro, 1) + (t.still ? '<span style="color:var(--faint)">ligt stil</span>' : '');
   $('val-acc').innerHTML = xyz(t.acc, 2);
 
   // Motoren
