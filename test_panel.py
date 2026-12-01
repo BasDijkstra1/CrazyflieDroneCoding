@@ -137,6 +137,17 @@ async def main():
             s_, d = await j("POST", "/api/settings", new)
             check("border groter dan het plafond (3 m) geweigerd", not d["ok"], d)
 
+            print("Controller-indeling opslaan")
+            s_, d = await j("GET", "/api/settings")
+            new = d["settings"]
+            check("standaardindeling van de controller", new["CONTROLLER"]["buttons"].get("0") == "takeoff", new["CONTROLLER"])
+            new["CONTROLLER"] = {"axes": {"0": {"action": "vy", "invert": True}}, "buttons": {"3": "hold", "4": "nonsens"}}
+            s_, d = await j("POST", "/api/settings", new)
+            s_, d = await j("GET", "/api/settings")
+            check("eigen indeling opgeslagen, onzin weggelaten", d["settings"]["CONTROLLER"] ==
+                  {"axes": {"0": {"action": "vy", "invert": True}}, "buttons": {"3": "hold"}}, d["settings"]["CONTROLLER"])
+            check("acties voor het tabblad Controller", "hold" in d["controller_actions"]["buttons"])
+
             print("Buzz is weg (komt later terug)")
             r = await http.get(BASE + "/api/buzz/status")
             check("geen Buzz meer in het paneel", r.status == 404)

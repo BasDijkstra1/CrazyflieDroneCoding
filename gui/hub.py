@@ -102,7 +102,7 @@ class Hub:
             "mission": self.mission.snapshot(),
             "scan": self.scan_state,
             "check_busy": self.check_busy,
-            "gamepad": self.gamepad.name,
+            "gamepad": self.gamepad.snapshot(),
             "logs": self.drain_logs(),
         }
 

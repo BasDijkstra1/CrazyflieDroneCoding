@@ -41,7 +41,22 @@ DEFAULTS = {
     "OBSTACLE_MIN": 0.30,        # m, handbesturing stuurt niet verder naar een obstakel toe
     "OBSTACLE_PUSH": 0.30,       # m/s, zo snel schuift de drone weg van een obstakel dat te dichtbij komt
     "CLIMB_SPEED": 0.30,         # m/s, hoogste stijg- en daalsnelheid (ook als er iets onder de drone komt)
+    # Controller: welke knop en welke stick wat doet (Instellingen, tabblad Controller).
+    # Nummers zoals Linux ze geeft; bij een Xbox-controller: as 0/1 linker stick, 3/4 rechter stick.
+    "CONTROLLER": {
+        "axes": {"0": {"action": "yaw", "invert": True}, "1": {"action": "dz", "invert": False},
+                 "3": {"action": "vy", "invert": False}, "4": {"action": "vx", "invert": False}},
+        "buttons": {"0": "takeoff", "1": "land", "6": "emergency"},
+    },
 }
+
+# Wat een knop of stick van de controller kan doen
+CONTROLLER_AXIS_ACTIONS = {"none": "Niets", "vx": "Vooruit / achteruit", "vy": "Links / rechts",
+                           "yaw": "Draaien", "dz": "Hoger / lager"}
+CONTROLLER_BUTTON_ACTIONS = {"none": "Niets", "takeoff": "Opstijgen", "land": "Landen",
+                             "emergency": "Noodstop (alle drones)", "kill": "Motoren uit (deze drone)",
+                             "arm": "Armen", "disarm": "Ontarmen", "hold": "Hoogte vasthouden aan/uit",
+                             "next_drone": "Volgende drone", "faster": "Sneller", "slower": "Langzamer"}
 
 # ---------------------------------------------------------------------------
 # Grenzen met een plafond. De student stelt de waarde zelf in, maar niet verder dan het plafond.
@@ -198,6 +213,9 @@ def validate(s):
             continue
         if key not in s:
             errors.append(f"{key} ontbreekt")
+        elif isinstance(default, bool):
+            if not isinstance(s[key], bool):
+                errors.append(f"{key} moet ja of nee zijn")
         elif isinstance(default, float) and not isinstance(s[key], (int, float)):
             errors.append(f"{key} moet een getal zijn")
     if errors:
@@ -270,6 +288,21 @@ def _apply(s):
     DRONES = resolve_drones(s["drones"][:_drone_max], ROOM[3])
 
 
+def clean_controller(c):
+    """Alleen geldige nummers en acties; een kapotte of oude indeling wordt de standaard."""
+    if not isinstance(c, dict):
+        return copy.deepcopy(DEFAULTS["CONTROLLER"])
+    axes, buttons = {}, {}
+    for k, v in (c.get("axes") or {}).items():
+        if str(k).isdigit() and isinstance(v, dict) and v.get("action") in CONTROLLER_AXIS_ACTIONS \
+                and v.get("action") != "none":
+            axes[str(int(k))] = {"action": v["action"], "invert": bool(v.get("invert"))}
+    for k, v in (c.get("buttons") or {}).items():
+        if str(k).isdigit() and v in CONTROLLER_BUTTON_ACTIONS and v != "none":
+            buttons[str(int(k))] = v
+    return {"axes": axes, "buttons": buttons}
+
+
 def _normalize(raw):
     s = copy.deepcopy(DEFAULTS)
     for key in DEFAULTS:
@@ -277,6 +310,7 @@ def _normalize(raw):
             s[key] = raw[key]
     if s["PATTERN"] not in PATTERNS:
         s["PATTERN"] = DEFAULTS["PATTERN"]     # bijv. het oude patroon 'route' (Waypoints bestaat niet meer)
+    s["CONTROLLER"] = clean_controller(s.get("CONTROLLER"))
     for d in s["drones"]:
         d.setdefault("start_yaw", 0.0)
         if isinstance(d.get("start"), tuple):

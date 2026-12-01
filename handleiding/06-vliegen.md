@@ -63,7 +63,13 @@ drone beweegt, en met **Maximale hoogte** hoe hoog hij mag.
 
 Een Xbox-controller werkt ook. Steek hem met een USB-kabel in de laptop: het paneel leest hem zelf en
 binnen een paar seconden staat in het logboek "Controller verbonden via USB". De controller stuurt de
-drone die in beeld is. Andere controllers met dezelfde indeling werken meestal ook.
+drone die in beeld is. Andere controllers werken meestal ook.
+
+Wat elke knop en stick doet, stel je zelf in: **Instellingen**, tabblad **Controller**. Dat tabblad
+zie je alleen als er een controller verbonden is. Druk op een knop of beweeg een stick, dan licht de
+regel op. Kies daar wat hij doet, zet **omkeren** aan als een richting andersom voelt, en sla op.
+Knoppen kunnen ook armen, ontarmen, de motoren uitzetten, hoogte vasthouden aan of uit zetten, een
+andere drone kiezen of de snelheid in stappen hoger of lager zetten.
 
 | Controller | Beweging |
 | --- | --- |
@@ -78,6 +84,14 @@ drone die in beeld is. Andere controllers met dezelfde indeling werken meestal o
 Hoe verder je de stick duwt, hoe sneller, tot de snelheid van het schuifje. Laat je los, dan blijft de
 drone hangen. Een heel klein beetje uitslag telt niet mee. De grenzen hieronder gelden ook voor de
 controller.
+
+## Hoogte vasthouden
+
+De drone meet zijn hoogte vanaf wat er onder hem ligt. Houd je je hand eronder, dan denkt hij dat hij
+te laag hangt en gaat hij omhoog. Zet je boven **Motoren uit** de schakelaar **Hoogte vasthouden** aan,
+dan negeert het paneel wat er onder de drone schuift: hij blijft op dezelfde hoogte. Haal je de hand
+weg, dan blijft hij ook op die hoogte. Uit (standaard): hij volgt de ondergrond, zoals de firmware dat
+zelf doet.
 
 ## Wat het paneel tegenhoudt
 

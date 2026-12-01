@@ -46,7 +46,9 @@ async def handle_command(hub, ws, msg):
                 hub.log(explain(e), "error")
         threading.Thread(target=run, daemon=True, name=getattr(func, "__name__", "actie")).start()
 
-    if kind == "select":
+    if kind == "hold_height" and drone:
+        drone.set_hold_height(bool(msg.get("on")))
+    elif kind == "select":
         hub.selected = msg.get("drone")         # de controller stuurt de drone die in beeld is
     elif kind == "move" and drone:
         drone.move(float(msg.get("vx", 0)), float(msg.get("vy", 0)),
@@ -187,6 +189,7 @@ async def get_settings(request):
         "defaults": config.DEFAULTS,
         "limits": config.limits_info(),
         "mapping": bool(admin.get("mapping_enabled")),
+        "controller_actions": {"axes": config.CONTROLLER_AXIS_ACTIONS, "buttons": config.CONTROLLER_BUTTON_ACTIONS},
     })
 
 

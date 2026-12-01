@@ -4,7 +4,7 @@ import { Drone3D } from './drone3d.js';
 import { ask } from './dialog.js';
 import { LiveMap } from './livemap.js';
 import { Spark, AXIS_COLORS } from './charts.js';
-import { initPanels, startReplay, stopReplay } from './panels.js';
+import { initPanels, startReplay, stopReplay, onGamepad } from './panels.js';
 import { initScripts, onScriptMessage } from './scripts.js';
 import { initDecks, onConfigDecks, onToc, renderDecks, deckChips } from './decks.js';
 
@@ -183,6 +183,7 @@ function select(name) {
 // ------------------------------------------------------------ state
 
 function onState(msg) {
+  onGamepad(msg.gamepad);
   state = msg;
   if (msg.scan) renderScan(msg.scan);
   const anyBusy = msg.check_busy || msg.mission.active || msg.mission.busy;
@@ -367,6 +368,7 @@ function renderSelected() {
   $('btn-motor').disabled = !(t.status === 'connected' && t.mode === 'idle');
   $('btn-reset').disabled = !(t.status === 'connected' && t.mode === 'idle');
   $('led-toggle').setAttribute('aria-checked', String(!!t.led));
+  $('hold-toggle').setAttribute('aria-checked', String(!!t.hold_height));
 
   // Afstanden (Multi-ranger en Flow deck)
   for (const [k] of RANGE_ROWS) {
@@ -640,6 +642,8 @@ document.addEventListener('click', e => {
 $('btn-check').addEventListener('click', () => send({ type: 'preflight', drone: selected }));
 $('btn-proptest').addEventListener('click', () => send({ type: 'prop_test', drone: selected }));
 $('btn-reset').addEventListener('click', () => send({ type: 'reset_estimator', drone: selected }));
+$('hold-toggle').addEventListener('click', () =>
+  send({ type: 'hold_height', drone: selected, on: !state?.drones[selected]?.hold_height }));
 $('led-toggle').addEventListener('click', () =>
   send({ type: 'led', drone: selected, on: !state?.drones[selected]?.led }));
 $('param-get').addEventListener('click', () => {

@@ -162,6 +162,42 @@ d.mode = "manual"
 d.move(0, 0, 0, 1.0)
 check("omhoog sturen niet sneller dan de stijgsnelheid", abs(d._cmd[3] - 0.25) < 1e-9, d._cmd)
 
+print("Hoogte vasthouden boven een hand")
+d = link((1.0, 1.0))
+d._follow_ground(0.10, 0.40, False)
+check("uit: een hand eronder verandert het doel niet", d.ground_offset == 0.0)
+d.hold_height = True
+d._follow_ground(0.10, 0.40, False)
+check("aan: hand 30 cm onder de drone, doel 30 cm lager", abs(d.ground_offset + 0.30) < 1e-9, d.ground_offset)
+d._follow_ground(0.11, 0.10, False)
+check("kleine schommeling telt niet", abs(d.ground_offset + 0.30) < 1e-9, d.ground_offset)
+d._follow_ground(0.40, 0.11, False)
+check("hand weg: doel weer terug", abs(d.ground_offset + 0.01) < 1e-9, d.ground_offset)
+d._follow_ground(0.10, 0.40, True)
+check("zelf stijgen of dalen telt niet als hand", abs(d.ground_offset + 0.01) < 1e-9, d.ground_offset)
+d.set_hold_height(False)
+check("uitzetten: weer de ondergrond volgen", d.ground_offset == 0.0)
+
+print("Controller: knoppen en sticks instellen")
+import copy
+from gui.gamepad import Gamepad, AX_LX, AX_RY
+g = Gamepad(FakeHub())
+g.axes = {AX_LX: -32767, AX_RY: -32767}
+saved = copy.deepcopy(config.CONTROLLER)
+v = g.values()
+check("standaard: stick vooruit is vooruit, linker stick draait", v["vx"] > 0 and v["yaw"] < 0, v)
+config.CONTROLLER["axes"]["0"]["invert"] = False
+check("draaien omkeren werkt", g.values()["yaw"] > 0)
+config.CONTROLLER = {"axes": {"4": {"action": "dz", "invert": False}}, "buttons": {}}
+v = g.values()
+check("rechter stick kan ook hoger/lager worden", v["dz"] > 0 and v["vx"] == 0, v)
+clean = config.clean_controller({"axes": {"x": {"action": "vx"}, "2": {"action": "vliegen"}, "3": {"action": "vy"}},
+                                 "buttons": {"0": "takeoff", "1": "ontploffen"}})
+check("onzin in de indeling wordt weggelaten", clean == {"axes": {"3": {"action": "vy", "invert": False}},
+                                                          "buttons": {"0": "takeoff"}}, clean)
+check("kapotte indeling wordt de standaard", config.clean_controller("x") == config.DEFAULTS["CONTROLLER"])
+config.CONTROLLER = saved
+
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"\n{sum(RESULTS)} van {len(RESULTS)} tests gelukt")
 sys.exit(0 if all(RESULTS) else 1)

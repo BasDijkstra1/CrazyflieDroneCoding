@@ -15,6 +15,7 @@ export function initPanels(c) {
   $('open-settings').addEventListener('click', openSettings);
   $('open-sessions').addEventListener('click', openSessions);
   $('settings-add').addEventListener('click', () => addDroneRow());
+  document.querySelectorAll('[data-stab]').forEach(b => b.addEventListener('click', () => showSettingsTab(b.dataset.stab)));
   $('settings-save').addEventListener('click', saveSettings);
   $('settings-defaults').addEventListener('click', () => fillSettings(schema.defaults));
   $('replay-close').addEventListener('click', stopReplay);
@@ -36,18 +37,103 @@ async function openSettings() {
   const { $ } = ctx;
   schema = await (await fetch('/api/settings')).json();
   fillSettings(schema.settings);
+  showSettingsTab('general');
   $('settings-errors').classList.add('hidden');
   showVersion($('version-text'));
   $('settings').classList.remove('hidden');
 }
 
+// ---- tabblad Controller: alleen zichtbaar als er een controller verbonden is
+
+let pad = null;          // laatste toestand van de controller (van de server)
+let ctrlMap = null;      // indeling die nu in het tabblad staat
+let ctrlBuiltFor = '';   // welke knoppen/sticks er in het tabblad staan
+
+function showSettingsTab(tab) {
+  const { $ } = ctx;
+  if (tab === 'controller' && !pad) tab = 'general';
+  document.querySelectorAll('[data-stab]').forEach(b => b.classList.toggle('active', b.dataset.stab === tab));
+  $('settings-general').classList.toggle('hidden', tab !== 'general');
+  $('settings-controller').classList.toggle('hidden', tab !== 'controller');
+  if (tab === 'controller') buildController(true);
+}
+
+export function onGamepad(state) {
+  const { $ } = ctx;
+  pad = state || null;
+  $('settings-tabs').classList.toggle('hidden', !pad);
+  if (!pad && !$('settings-controller').classList.contains('hidden')) showSettingsTab('general');
+  if (pad && !$('settings-controller').classList.contains('hidden')) buildController(false);
+}
+
+function buildController(force) {
+  const { $ } = ctx;
+  if (!pad || !schema) return;
+  const key = JSON.stringify([Object.keys(pad.axes), Object.keys(pad.buttons)]);
+  if (force || key !== ctrlBuiltFor || !ctrlMap) {
+    ctrlBuiltFor = key;
+    ctrlMap = ctrlMap || JSON.parse(JSON.stringify(schema.settings.CONTROLLER || { axes: {}, buttons: {} }));
+    const acts = schema.controller_actions;
+    const options = (list, value) => Object.entries(list).map(([k, l]) =>
+      `<option value="${k}" ${k === value ? 'selected' : ''}>${esc(l)}</option>`).join('');
+    $('ctrl-name').textContent = pad.name;
+    $('ctrl-axes').innerHTML = Object.keys(pad.axes).map(n => {
+      const m = ctrlMap.axes[n] || { action: 'none', invert: false };
+      return `<div class="ctrl-row" data-axis="${n}"><span class="lamp"></span>
+        <div><div>${esc(pad.axis_names[n] || 'As ' + n)} <span class="muted small">(as ${n})</span></div><div class="meter"><i></i></div></div>
+        <select class="select">${options(acts.axes, m.action)}</select>
+        <label><input type="checkbox" ${m.invert ? 'checked' : ''}> omkeren</label></div>`;
+    }).join('');
+    $('ctrl-buttons').innerHTML = Object.keys(pad.buttons).map(n => {
+      const a = ctrlMap.buttons[n] || 'none';
+      return `<div class="ctrl-row" data-button="${n}"><span class="lamp"></span>
+        <div>${esc(pad.button_names[n] || 'Knop ' + n)} <span class="muted small">(knop ${n})</span></div>
+        <select class="select">${options(acts.buttons, a)}</select><span></span></div>`;
+    }).join('');
+    $('settings-controller').querySelectorAll('select, input').forEach(el => el.addEventListener('change', readController));
+  }
+  // live: wat er nu ingedrukt of bewogen wordt
+  $('ctrl-axes').querySelectorAll('[data-axis]').forEach(row => {
+    const v = pad.axes[row.dataset.axis] || 0;
+    row.classList.toggle('live', Math.abs(v) > 0.3);
+    const bar = row.querySelector('.meter i');
+    bar.style.left = `${50 + Math.min(v, 0) * 50}%`;
+    bar.style.width = `${Math.abs(v) * 50}%`;
+  });
+  $('ctrl-buttons').querySelectorAll('[data-button]').forEach(row =>
+    row.classList.toggle('live', !!pad.buttons[row.dataset.button]));
+}
+
+function readController() {
+  const { $ } = ctx;
+  const m = { axes: {}, buttons: {} };
+  $('ctrl-axes').querySelectorAll('[data-axis]').forEach(row => {
+    const action = row.querySelector('select').value;
+    if (action !== 'none') m.axes[row.dataset.axis] = { action, invert: row.querySelector('input').checked };
+  });
+  $('ctrl-buttons').querySelectorAll('[data-button]').forEach(row => {
+    const action = row.querySelector('select').value;
+    if (action !== 'none') m.buttons[row.dataset.button] = action;
+  });
+  // Knoppen en sticks die nu niet te zien zijn, houden hun indeling
+  for (const [k, v] of Object.entries((ctrlMap || {}).axes || {})) if (!(k in (pad?.axes || {}))) m.axes[k] = v;
+  for (const [k, v] of Object.entries((ctrlMap || {}).buttons || {})) if (!(k in (pad?.buttons || {}))) m.buttons[k] = v;
+  ctrlMap = m;
+}
+
 function fillSettings(s) {
   const { $ } = ctx;
+  ctrlMap = JSON.parse(JSON.stringify(s.CONTROLLER || { axes: {}, buttons: {} }));
+  ctrlBuiltFor = '';
+  if (!$('settings-controller').classList.contains('hidden')) buildController(true);
   const limits = schema.limits || {};
   $('settings-form').innerHTML = schema.schema.map(g => `
     <div class="sgroup"><h4>${esc(g.group)}</h4><div class="sgrid">${g.fields.map(([key, label, unit, lo, hi, step]) => {
       let input, hint = '';
-      if (key === 'PATTERN') {
+      if (typeof s[key] === 'boolean') {
+        input = `<select data-key="${key}" data-bool="1"><option value="0" ${s[key] ? '' : 'selected'}>Nee</option>` +
+          `<option value="1" ${s[key] ? 'selected' : ''}>Ja</option></select>`;
+      } else if (key === 'PATTERN') {
         input = `<select data-key="${key}">${Object.entries(schema.patterns).map(([k, l]) =>
             `<option value="${k}" ${k === s[key] ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
       } else {
@@ -91,8 +177,9 @@ function readSettings() {
   const { $ } = ctx;
   const s = {};
   $('settings-form').querySelectorAll('[data-key]').forEach(el => {
-    s[el.dataset.key] = el.tagName === 'SELECT' ? el.value : parseFloat(el.value);
+    s[el.dataset.key] = el.dataset.bool ? el.value === '1' : el.tagName === 'SELECT' ? el.value : parseFloat(el.value);
   });
+  s.CONTROLLER = ctrlMap || schema.settings.CONTROLLER;
   s.drones = [...$('settings-drones').children].map(tr => {
     const f = k => tr.querySelector(`[data-f=${k}]`).value.trim();
     return { name: f('name'), uri: f('uri'), height: parseFloat(f('height')),

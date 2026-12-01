@@ -39,6 +39,8 @@ OBSTACLE_REACT = 0.6  # s: per m/s snelheid begint het afremmen zoveel eerder (r
 OBSTACLE_IGNORE = 0.05 # m: kortere metingen zijn geen obstakel maar een fout of iets op de drone zelf
 PUSH_AFTER = 0.15     # s: pas terugduwen als een obstakel zo lang binnen de grens blijft (geen losse uitschieters)
 SQUAL_LOW = 30        # kwaliteit van het Flow deck (motion.squal): daaronder ziet hij de vloer slecht
+GROUND_JUMP = 0.03    # m per meting (50 ms): zo'n sprong in de hoogtemeting is iets dat onder de drone schuift;
+                      # zelf stijgen of dalen gaat hooguit 1,5 cm per meting (0,3 m/s)
 ARM_WAIT = 1.0        # s tussen armen en opstijgen
 PARAM_WAIT = 10.0     # s: zo lang wachten op de parameterwaarden na het verbinden
 FLOW_ON_HEIGHT = 0.15 # m: tot deze hoogte stijgt de drone op zonder het Flow deck (alleen IMU en hoogtemeter)
@@ -89,6 +91,8 @@ class DroneLink:
         self.scf = None
         self.guard = None
         self.led_on = False
+        self.hold_height = False  # schakelaar in het paneel: niet reageren op wat er onder de drone schuift
+        self.ground_offset = 0.0  # m: zoveel is de ondergrond onder de drone hoger (-) of lager (+) geworden
         self.target_z = cfg["height"]
         self.decks_present = None  # lijst met deck-ids, bijv. ["bcFlow2", "bcBuzzer"]
         self.deck_results = {}     # deck-id -> {"busy", "ok", "text"}
@@ -155,7 +159,7 @@ class DroneLink:
         data["watch"] = {n: self.raw.get(n) for n in self.watch_names}
         data["camera"] = self.camera.snapshot()
         data.update(status=self.status, mode=self.mode, target_z=self.target_z,
-                    led=self.led_on, checks=self.checks, blocked=self.blocked,
+                    led=self.led_on, hold_height=self.hold_height, checks=self.checks, blocked=self.blocked,
                     reconnect_try=self.reconnect_try, motor_result=self.motor_result,
                     nearest=None if near is None else {"name": near[0], "dist": near[1]})
         return data
@@ -668,6 +672,8 @@ class DroneLink:
         dt = 1 / config.LOOP_HZ
         low_since = None
         squal_since, squal_warned = None, False
+        last_zr = None
+        self.ground_offset = 0.0
         spun = False
         try:
             ok, why = self.ensure_armed()
@@ -729,8 +735,14 @@ class DroneLink:
                     self.blocked = reason
                 self.target_z = _clamp(self.target_z + dz * (now - last), MIN_HEIGHT, config.MAX_HEIGHT)
                 last = now
+                zr = self.t.get("zrange")
+                if zr != last_zr:                 # nieuwe meting van de hoogtemeter
+                    self._follow_ground(zr, last_zr, bool(dz))
+                    last_zr = zr
+                # Hoogte boven wat er nu onder ligt: het doel min wat er bij is gekomen
+                z_send = _clamp(self.target_z + self.ground_offset, 0.05, config.HARD_MAX_HEIGHT)
                 # Positieve yawrate is met de klok mee in send_hover_setpoint.
-                cmd.send_hover_setpoint(vx, vy, -yaw, self.target_z)
+                cmd.send_hover_setpoint(vx, vy, -yaw, z_send)
                 time.sleep(dt)
 
             if not cmd.killed and self.scf is not None:
@@ -895,6 +907,24 @@ class DroneLink:
         time.sleep(0.1)
         self.param_set("kalman.resetEstimation", 0, quiet=True)
         self.hub.log(f"{self.name}: positie op nul gezet")
+
+    def set_hold_height(self, on):
+        self.hold_height = on
+        if not on:
+            self.ground_offset = 0.0
+        self.hub.log(f"{self.name}: hoogte vasthouden {'aan: reageert niet op wat eronder komt' if on else 'uit: volgt de ondergrond'}")
+
+    def _follow_ground(self, zr, last_zr, climbing):
+        """
+        De drone meet zijn hoogte vanaf wat er onder hem ligt. Schuift er een hand onder, dan springt die
+        meting omlaag en wil hij omhoog. Met "hoogte vasthouden" schuift het paneel het doel even hard mee,
+        zodat hij op dezelfde hoogte blijft. Gaat de hand weg, dan springt de meting terug en het doel ook.
+        """
+        if not self.hold_height or zr is None or last_zr is None or climbing:
+            return
+        jump = zr - last_zr
+        if abs(jump) > GROUND_JUMP:
+            self.ground_offset += jump
 
     def set_led(self, on):
         # Bit 7 zet de handmatige LED-besturing aan, bits 0-6 zijn de LED's.

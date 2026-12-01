@@ -173,6 +173,10 @@
           </div>
         </div>
         <div id="blocked" class="warnline hidden"></div>
+        <div class="toggle-row" title="Aan: schuift er iets onder de drone (een hand, een doos), dan blijft hij op dezelfde hoogte in plaats van omhoog te gaan">
+          <span>Hoogte vasthouden (niet reageren op wat eronder komt)</span>
+          <button id="hold-toggle" class="switch" role="switch" aria-checked="false"><i></i></button>
+        </div>
         <button id="btn-kill" class="btn btn-danger block">Motoren uit</button>
       </section>
 
@@ -319,6 +323,20 @@
       <div class="panel-head"><div class="panel-title">Instellingen <span id="version-text" class="muted small mono"></span></div>
         <button class="btn btn-ghost btn-sm" data-close>Sluiten <kbd>Esc</kbd></button></div>
       <div class="modal-body">
+        <div id="settings-tabs" class="seg hidden" style="margin-bottom:12px;width:max-content">
+          <button data-stab="general" class="active">Algemeen</button>
+          <button data-stab="controller">Controller</button>
+        </div>
+        <div id="settings-controller" class="hidden">
+          <p class="note">Druk op een knop of beweeg een stick: de regel licht op. Kies per knop en per stick wat
+            hij doet. Omkeren draait de richting van een stick om. Opslaan onderaan.</p>
+          <div id="ctrl-name" class="section-title mt"></div>
+          <div class="ctrl-grid">
+            <div><div class="section-title">Sticks en trekkers</div><div id="ctrl-axes"></div></div>
+            <div><div class="section-title">Knoppen</div><div id="ctrl-buttons"></div></div>
+          </div>
+        </div>
+        <div id="settings-general">
         <p class="note">Meet alles vanaf de hoek van de kamer linksonder: x langs de lengte, y langs de breedte.
           Elke drone krijgt een eigen strook van de kamer. Wordt opgeslagen in settings.json.</p>
         <div id="settings-form"></div>
@@ -328,6 +346,7 @@
           <tbody id="settings-drones"></tbody>
         </table>
         <button id="settings-add" class="btn btn-sm mt">Drone toevoegen</button>
+        </div>
         <div id="settings-errors" class="errors hidden"></div>
       </div>
       <div class="modal-foot">
