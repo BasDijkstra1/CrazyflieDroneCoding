@@ -26,6 +26,8 @@ from drivers import log_names, open_link, param_names, watch_log
 from gui.aideck import CameraStream
 
 GYRO_STILL = 4.0      # graden per seconde: daaronder staat de drone stil
+SETTLE_XY = 0.01      # m: zoveel mag x of y in een seconde schommelen voor het opstijgen
+SETTLE_Z = 0.03       # m: idem voor de hoogte (de hoogtemeter ruist op de grond meer)
 MAX_YAW_RATE = 90.0   # graden/s
 MAX_CLIMB = 0.5       # m/s
 MIN_HEIGHT = 0.15
@@ -395,9 +397,12 @@ class DroneLink:
              f"Accu {v:.2f} V" + ("" if v >= config.BATTERY_TAKEOFF_MIN else
                                   f", te laag (minimaal {config.BATTERY_TAKEOFF_MIN:.2f} V). Laad de accu op"))
         level = abs(t["roll"]) < 10 and abs(t["pitch"]) < 10
-        on_ground = t["z"] < 0.1
+        # Hoogte op de grond: liefst de hoogtemeter zelf; de geschatte z kan op de grond al wegdrijven
+        height = t["zrange"] if t["zrange"] is not None else t["z"]
+        on_ground = height < 0.1
         item(level and on_ground, "Staat recht op de grond" if level and on_ground else
-             "Staat niet recht op de grond. Zet hem plat neer op de startplek")
+             f"Staat niet recht op de grond (kanteling {t['roll']:.0f}° / {t['pitch']:.0f}°, hoogte "
+             f"{height * 100:.0f} cm). Zet hem plat neer op de startplek")
         up = t["ranges"].get("up")
         item(up is None or up > 0.5, "Niets vlak boven de drone" if up is None or up > 0.5 else
              f"Er zit iets {up:.2f} m boven de drone. Haal het weg of kies een andere plek")
@@ -822,13 +827,19 @@ class DroneLink:
                 samples.append((time.time(), t["x"], t["y"], t["z"]))
             samples = [s_ for s_ in samples if time.time() - s_[0] <= 1.0]
             if len(samples) >= 5 and time.time() - samples[0][0] > 0.8:
-                spread = max(max(s_[i] for s_ in samples) - min(s_[i] for s_ in samples) for i in (1, 2, 3))
-                if spread < 0.01:
+                spread_xy = max(max(s_[i] for s_ in samples) - min(s_[i] for s_ in samples) for i in (1, 2))
+                spread_z = max(s_[3] for s_ in samples) - min(s_[3] for s_ in samples)
+                # De hoogtemeter ruist vlak boven de grond meer dan de positie: z mag 3 cm, x en y 1 cm
+                if spread_xy < SETTLE_XY and spread_z < SETTLE_Z:
                     self.hub.log(f"{self.name}: staat stil, positie vergrendeld", "ok")
                     return True, ""
             time.sleep(0.1)
-        return False, ("De positieschatting wordt niet rustig. Heeft de drone een Flow deck, ligt er een "
-                       "vloer met een patroon onder en is het licht genoeg?")
+        detail = ""
+        if len(samples) >= 2:
+            detail = (f" (spreiding x/y {spread_xy * 100:.1f} cm, hoogte {spread_z * 100:.1f} cm)"
+                      if "spread_xy" in locals() else "")
+        return False, ("De positieschatting wordt niet rustig" + detail + ". Heeft de drone een Flow deck, "
+                       "ligt er een vloer met een patroon onder en is het licht genoeg?")
 
     def reset_estimator(self):
         self.param_set("kalman.resetEstimation", 1, quiet=True)
