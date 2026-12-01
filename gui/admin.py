@@ -36,6 +36,7 @@ DEFAULTS = {
     "manual_url": "/handleiding/",          # eigen handleiding (werkt zonder internet); mag ook een webadres zijn
     "mapping_enabled": False,     # missie en live kaart (kamer in kaart brengen) tonen
     "multi_drone": False,         # meerdere drones gebruiken (uit: één drone per laptop, aan: tot MULTI_MAX)
+    "takeoff_imu": False,         # opstijgen zonder Flow deck tot 15 cm (voor vloeren waar het Flow deck op de grond te weinig ziet)
     "buzz_enabled": True,         # Buzz, de AI-assistent
     "buzz_provider": "ollama",    # ollama (taalmodel op deze laptop) of mock (vaste antwoorden, om te testen)
     "buzz_model": "qwen3.5:2b",
@@ -70,6 +71,7 @@ LABELS = {
     "manual_url": "Handleiding (webadres)",
     "mapping_enabled": "Mapping (missie en live kaart)",
     "multi_drone": "Meerdere drones gebruiken",
+    "takeoff_imu": "Opstijgen op IMU (Flow deck pas vanaf 15 cm)",
     "buzz_enabled": "Buzz aan",
     "buzz_provider": "Buzz: bron van de antwoorden",
     "buzz_model": "Buzz: model in Ollama",

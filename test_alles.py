@@ -341,7 +341,14 @@ def opstijgen_op_imu_flow_deck_komt_erbij():
     assert a.connect()
     time.sleep(1.0)
     hist = a.scf.body.param.history
+    from gui import admin
     a.takeoff()
+    assert ("motion.disable", "1") not in hist, hist  # standaard: Flow deck gewoon aan
+    a.land()
+    time.sleep(3.0)
+    admin._data["takeoff_imu"] = True                 # Admin: opstijgen op IMU
+    a.takeoff()
+    admin._data["takeoff_imu"] = False
     assert ("motion.disable", "1") in hist, hist      # vlak boven de grond zonder Flow deck
     off = hist.index(("motion.disable", "1"))
     assert hist.index(("kalman.resetEstimation", "1"), off) > off   # eerst uit, dan positie op nul

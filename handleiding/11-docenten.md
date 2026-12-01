@@ -6,7 +6,7 @@ De knop **Admin** opent de beheerpagina, beveiligd met een wachtwoord. Daar staa
 
 | Kaart | Wat je instelt |
 | --- | --- |
-| Functies | **Mapping** (missie, live kaart en eerdere vluchten) en **Meerdere drones gebruiken** (uit: één drone, aan: tot 9) |
+| Functies | **Mapping** (missie, live kaart en eerdere vluchten), **Meerdere drones gebruiken** (uit: één drone, aan: tot 9) en **Opstijgen op IMU** (Flow deck pas vanaf 15 cm, standaard uit) |
 | Buzz | Buzz aan of uit, de bron van de antwoorden (Ollama of vaste testantwoorden), het model en het adres van Ollama. Met **Controleren** zie je of het model op de laptop staat |
 | Grenzen voor studenten | De plafonds voor hoogte, snelheid, afstand tot obstakels en de accuspanningen |
 | Handleiding | Het adres dat de knop Handleiding opent (standaard deze handleiding) |

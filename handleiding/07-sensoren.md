@@ -30,9 +30,10 @@ Het Flow deck zit onder de drone en heeft twee sensoren:
 Dat werkt alleen boven een vloer met een patroon. Boven een egale, witte of glimmende vloer weet hij
 niet goed of hij beweegt. Leg zo nodig een kleed of mat met een print neer.
 
-Op de grond zit de camera te dicht bij de vloer om scherp te zien, en er valt weinig licht onder.
-Daarom gebruikt het paneel de camera pas vanaf 15 cm hoogte (de parameter `motion.disable` staat
-daaronder op 1).
+Hoe goed het Flow deck de vloer ziet, staat bij **Onder** achter "vloer". Goed is boven 30. Op de
+grond zit de camera te dicht bij de vloer om scherp te zien en valt er weinig licht onder; daarom
+schommelt de positie dan. Met **Opstijgen op IMU** in Admin gebruikt de drone de camera pas vanaf
+15 cm (de parameter `motion.disable` staat daaronder op 1).
 
 Let op: de afstandsmeter meet in een kegel. Vlieg je hoog en dicht bij een muur, dan kan hij de muur
 meten in plaats van de vloer.

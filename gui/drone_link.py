@@ -23,6 +23,7 @@ from core.errors import explain
 from core.sensors import (RANGE_NAMES, decode_supervisor, mm_to_m, supervisor_problem,
                           supervisor_text, to_world)
 from drivers import log_names, open_link, param_names, watch_log
+from gui import admin
 from gui.aideck import CameraStream
 
 GYRO_STILL = 4.0      # graden per seconde: daaronder staat de drone stil
@@ -784,6 +785,8 @@ class DroneLink:
         """
         if "motion.disable" not in (self.params or []):
             return False
+        if on and not admin.get("takeoff_imu"):
+            return False
         try:
             self.param_set("motion.disable", 1 if on else 0, quiet=True)
         except Exception:
@@ -844,7 +847,7 @@ class DroneLink:
         if self.flow_ground_mode(True):
             self.hub.log(f"{self.name}: opstijgen op IMU en hoogtemeter, Flow deck komt erbij op "
                          f"{FLOW_ON_HEIGHT * 100:.0f} cm")
-        elif "motion.disable" not in (self.params or []):
+        elif admin.get("takeoff_imu") and "motion.disable" not in (self.params or []):
             self.hub.log(f"{self.name}: deze firmware kan het Flow deck niet tijdelijk uitzetten "
                          f"(motion.disable ontbreekt); opstijgen gaat met het Flow deck aan", "warn")
         self.reset_estimator()
