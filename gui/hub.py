@@ -38,6 +38,10 @@ class Hub:
         self.mission_names = set()
         self.clients = set()
         self.app = None            # webserver, als die er is
+        self.loop = None           # asyncio-lus van de webserver (voor de noodstop via de controller)
+        self.selected = None       # drone die in het paneel gekozen is (voor de controller)
+        from gui.gamepad import Gamepad
+        self.gamepad = Gamepad(self)
         self.scan_state = {"busy": False, "time": None, "found": [], "progress": 0.0}
         self._scan_lock = threading.Lock()
         self.check_busy = False
@@ -98,6 +102,7 @@ class Hub:
             "mission": self.mission.snapshot(),
             "scan": self.scan_state,
             "check_busy": self.check_busy,
+            "gamepad": self.gamepad.name,
             "logs": self.drain_logs(),
         }
 

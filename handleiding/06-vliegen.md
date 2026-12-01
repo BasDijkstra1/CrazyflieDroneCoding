@@ -61,9 +61,9 @@ drone beweegt, en met **Maximale hoogte** hoe hoog hij mag.
 
 ## Met een gamecontroller
 
-Een Xbox-controller (of een andere controller met dezelfde indeling) werkt ook, via USB of Bluetooth.
-Sluit hem aan en druk één keer op een knop: pas dan laat de browser hem aan het paneel zien. In het
-logboek staat dan "Gamecontroller verbonden".
+Een Xbox-controller werkt ook. Steek hem met een USB-kabel in de laptop: het paneel leest hem zelf en
+binnen een paar seconden staat in het logboek "Controller verbonden via USB". De controller stuurt de
+drone die in beeld is. Andere controllers met dezelfde indeling werken meestal ook.
 
 | Controller | Beweging |
 | --- | --- |

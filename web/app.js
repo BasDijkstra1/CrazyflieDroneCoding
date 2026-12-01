@@ -171,6 +171,7 @@ function select(name) {
     return;
   }
   selected = name;
+  send({ type: 'select', drone: name });   // de controller via USB stuurt deze drone
   pressed.clear();
   for (const [n, c] of Object.entries(cards)) c.el.classList.toggle('selected', n === name);
   $('view-title').textContent = `Drone ${name}`;
@@ -464,6 +465,10 @@ function stick(v) {
 }
 
 function readPad() {
+  if (state?.gamepad) {                    // het paneel leest de controller zelf (USB): niet dubbel sturen
+    if (padName !== 'server') padName = 'server';
+    return null;
+  }
   const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
   const pad = pads.find(p => p.mapping === 'standard') || pads[0];
   if ((pad?.id || null) !== padName) {

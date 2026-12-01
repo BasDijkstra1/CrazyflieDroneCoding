@@ -361,6 +361,49 @@ def opstijgen_op_imu_flow_deck_komt_erbij():
 
 
 @test
+def xbox_controller_via_usb_bestuurt_de_drone():
+    import struct
+    from gui.hub import Hub
+    from gui.gamepad import Gamepad, EVENT, JS_AXIS, JS_BUTTON, JS_INIT
+    hub = Hub(sim=True, echo=False)
+    fifo = os.path.join(TMP, "js0")
+    os.mkfifo(fifo)
+    pad = Gamepad(hub, pattern=fifo)
+    pad._find_loop = lambda: pad._read(fifo)        # meteen deze "controller" lezen
+    pad.start()
+    w = open(fifo, "wb", buffering=0)
+    ev = lambda value, kind, num: w.write(EVENT.pack(0, value, kind, num))   # noqa: E731
+    ev(0, JS_BUTTON | JS_INIT, 0)                   # beginstand: A niet ingedrukt, geen opstijgen
+    time.sleep(0.3)
+    assert pad.name is not None
+    a = hub.drones["A"]
+    hub.selected = "A"
+    assert a.connect()
+    time.sleep(1.0)
+    ev(1, JS_BUTTON, 0); ev(0, JS_BUTTON, 0)        # A: opstijgen
+    end = time.time() + 15
+    while a.mode != "manual" and time.time() < end:
+        time.sleep(0.2)
+    assert a.mode == "manual", a.mode
+    time.sleep(2.5)
+    x0 = a.t["x"]
+    ev(-32767, JS_AXIS, 4)                          # rechter stick omhoog: vooruit
+    time.sleep(2.0)
+    ev(0, JS_AXIS, 4)
+    assert a.t["x"] > x0 + 0.1, (x0, a.t["x"])
+    ev(1, JS_BUTTON, 1); ev(0, JS_BUTTON, 1)        # B: landen
+    end = time.time() + 8
+    while a.mode != "idle" and time.time() < end:
+        time.sleep(0.2)
+    assert a.mode == "idle"
+    w.close()
+    time.sleep(0.3)
+    assert pad.name is None                          # losgekoppeld gemerkt
+    pad.stop()
+    a.disconnect()
+
+
+@test
 def zonder_drone_zoeken_voegt_de_drone_toe():
     from gui.hub import Hub
     from drivers.crazyflie import merge_duplicates

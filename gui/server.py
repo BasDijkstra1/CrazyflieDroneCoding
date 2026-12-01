@@ -46,7 +46,9 @@ async def handle_command(hub, ws, msg):
                 hub.log(explain(e), "error")
         threading.Thread(target=run, daemon=True, name=getattr(func, "__name__", "actie")).start()
 
-    if kind == "move" and drone:
+    if kind == "select":
+        hub.selected = msg.get("drone")         # de controller stuurt de drone die in beeld is
+    elif kind == "move" and drone:
         drone.move(float(msg.get("vx", 0)), float(msg.get("vy", 0)),
                    float(msg.get("yaw", 0)), float(msg.get("dz", 0)))
     elif kind == "emergency":
@@ -240,6 +242,9 @@ async def on_startup(app):
     app["broadcaster"] = asyncio.create_task(broadcaster(app))
     # Meteen zoeken welke drones aan staan.
     asyncio.get_running_loop().run_in_executor(None, app["hub"].scan)
+    # Xbox-controller via USB, gelezen door het paneel zelf (gui/gamepad.py)
+    app["hub"].loop = asyncio.get_running_loop()
+    app["hub"].gamepad.start()
 
 
 async def on_shutdown(app):
