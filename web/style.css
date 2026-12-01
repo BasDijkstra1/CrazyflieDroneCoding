@@ -388,7 +388,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .sc-item { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--muted); padding: 6px 10px; border-radius: 6px; cursor: pointer; font-family: var(--mono); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sc-item:hover { background: var(--hover); color: var(--text); }
 .sc-item.active { background: var(--panel-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-strong); }
-.pad { padding: 10px 14px; }
+.pad-text { padding: 10px 14px; }
 .sc-main { display: grid; grid-template-rows: auto minmax(0, 1.6fr) auto minmax(120px, 1fr); min-width: 0; min-height: 0; }
 .sc-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
 .sc-bar .grow-1 { flex: 1; }
@@ -408,6 +408,14 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .sc-console-bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--panel-2); }
 .sc-console-bar .grow-1 { flex: 1; }
 #console { overflow-y: auto; padding: 8px 14px; background: var(--console-bg); font: 12px/1.55 var(--mono); min-height: 0; }
+.sc-out { display: flex; min-height: 0; }
+.sc-out #console { flex: 1; min-width: 0; }
+.sc-sim { width: min(46%, 520px); display: flex; flex-direction: column; border-left: 1px solid var(--border); background: var(--panel); min-height: 0; }
+.sc-sim.hidden { display: none; }
+.sc-sim-head { display: flex; align-items: center; gap: 8px; padding: 4px 8px 4px 12px; border-bottom: 1px solid var(--border); }
+.sc-sim-head #sc-sim-info { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#sc-sim-canvas { flex: 1; width: 100%; min-height: 0; display: block; }
+.select-sm { height: 26px; font-size: 12px; padding: 0 6px; }
 .cl { white-space: pre-wrap; word-break: break-word; }
 .cl-out { color: var(--text); } .cl-err { color: var(--danger-text); } .cl-start { color: var(--accent-hi); } .cl-exit { color: var(--muted); }
 .pill.live { color: var(--ok); }

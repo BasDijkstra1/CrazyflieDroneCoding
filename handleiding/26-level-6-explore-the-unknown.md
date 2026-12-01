@@ -12,7 +12,7 @@ De drone verkent een ruimte die hij niet kent en slaat op wat hij ziet. Daarvan 
 
 1. Zet de drone in het midden van de ruimte en draai `09_rondkijken_radar.py`. Hij draait één rondje
    en meet de muren.
-2. Open `radar.csv` (naast het script). Elke regel is één meting: de hoek, welke sensor, de afstand
+2. Open `radar.csv` (in de map `scripts` van het paneel). Elke regel is één meting: de hoek, welke sensor, de afstand
    en een x en y in meter. Welke hoek bij welke sensor hoort, zie je in de tekening bij
    [Sensoren](07-sensoren.md).
 3. Maak een spreidingsdiagram van x tegen y. Herken je de ruimte?

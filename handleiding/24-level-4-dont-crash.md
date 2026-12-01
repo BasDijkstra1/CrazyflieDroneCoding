@@ -13,7 +13,7 @@ Je laat de drone zelf beslissen op basis van wat de sensoren zien: doorvliegen o
 1. Draai `06_duwen_met_je_hand.py`. Duw de drone met je hand door de ruimte en laat hem landen met
    je hand erboven.
 2. Lees in het script het stuk met `if dichtbij(...)`. Wat doet de drone bij elke kant?
-3. Draai `07_vooruit_tot_de_muur.py` met de drone 2 meter voor een muur.
+3. Draai `07_vooruit_tot_de_muur.py` eerst met **Simuleren**, daarna met de drone 2 meter voor een muur.
 4. Zet STOP_BIJ op 0.8 en daarna op 0.3. Wat verandert er?
 
 ## Begrijpen

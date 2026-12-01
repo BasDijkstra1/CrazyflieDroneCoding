@@ -1,5 +1,5 @@
 """Level 6: rondkijken. Drone A draait langzaam één rondje op de plek en meet aan alle vier de kanten
-hoe ver de muren zijn. De metingen komen in een CSV-bestand naast dit script, zodat je er een kaart
+hoe ver de muren zijn. De metingen komen in een CSV-bestand in de map met eigen scripts, zodat je er een kaart
 van kunt maken (bijvoorbeeld in een spreadsheet of met matplotlib). Multi-ranger nodig."""
 import csv
 import math
@@ -25,7 +25,7 @@ cflib.crtp.init_drivers()
 URI = cf_script.uri("A")
 HOEK = {"voor": 0, "links": 90, "achter": 180, "rechts": 270}
 
-pad = os.path.join(os.path.dirname(os.path.abspath(__file__)), BESTAND)
+pad = os.path.abspath(BESTAND)     # in de map met eigen scripts
 punten = []
 with SyncCrazyflie(URI, cf=Crazyflie(rw_cache=cf_script.cache())) as scf:
     print("Armen...")

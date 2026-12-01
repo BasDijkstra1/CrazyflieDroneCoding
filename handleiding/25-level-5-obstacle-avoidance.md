@@ -12,7 +12,8 @@ De drone moet van A naar B, ook als er iets in de weg staat. Stoppen is niet gen
 
 1. Open `08_van_a_naar_b.py` en lees het hele script. Het vliegen, meten en de veiligheid staan al
    klaar. Alleen `kies_actie()` doet nog weinig.
-2. Draai het zonder iets te veranderen. De drone stopt voor de doos.
+2. Draai het zonder iets te veranderen, eerst met **Simuleren** (kamer met doos). De drone stopt
+   voor de doos.
 3. Schrijf in `kies_actie()` wat de drone moet doen als er iets voor hem staat.
 4. Test eerst met de doos ver opzij, dan in het midden.
 

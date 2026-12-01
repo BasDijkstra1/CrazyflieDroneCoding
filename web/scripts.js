@@ -62,6 +62,7 @@ function updateButtons() {
   const has = current !== null;
   $('sc-save').disabled = !has || !dirty();
   $('sc-run').disabled = !has || running;
+  $('sc-sim-run').disabled = !has || running;
   $('sc-stop').disabled = !running;
   const m = meta[current] || {};
   $('sc-delete').disabled = !has || running || (m.standard && !m.modified);
@@ -86,7 +87,7 @@ async function refreshList(select) {
   $('sc-list').innerHTML = data.scripts.map(s =>
     `<button class="sc-item ${s.name === current ? 'active' : ''}" data-name="${esc(s.name)}">${esc(s.name)}` +
     (s.standard ? `<span class="sc-tag">${s.modified ? 'aangepast' : 'standaard'}</span>` : '') + '</button>').join('')
-    || '<div class="muted small pad">Nog geen scripts. Maak er een met “Nieuw”.</div>';
+    || '<div class="muted small pad-text">Nog geen scripts. Maak er een met “Nieuw”.</div>';
   if (select) await openScript(select, true);
   return data;
 }
@@ -111,11 +112,13 @@ async function save() {
   return true;
 }
 
-async function run(freeRadio) {
+async function run(freeRadio, simulate) {
   if (current === null || running) return;
+  if (simulate) { simTrailReset(); $('sc-sim').classList.remove('hidden'); drawSim(); }
   const r = await api('/api/script-run', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: current, code: area().value, free_radio: !!freeRadio }),
+    body: JSON.stringify({ name: current, code: area().value, free_radio: !!freeRadio,
+                           simulate: !!simulate, world: $('sc-world').value }),
   });
   saved = area().value; updateButtons();
   if (r.needs_disconnect) {
@@ -148,7 +151,87 @@ function setRunning(on, started) {
   updateButtons();
 }
 
+// ---- Simulatie: bovenaanzicht van de nagebootste drone (zie sim_cflib/cflib/_wereld.py)
+
+let simState = null;
+
+function simTrailReset() { simState = null; $('sc-sim-info').textContent = 'starten…'; }
+
+function cssVar(name, fallback) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+}
+
+function drawSim() {
+  const c = $('sc-sim-canvas');
+  if (!c || $('sc-sim').classList.contains('hidden')) return;
+  const dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth, h = c.clientHeight;
+  if (!w || !h) return;
+  c.width = w * dpr; c.height = h * dpr;
+  const g = c.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const s = simState;
+  const room = s ? s.room : [4.5, 3.5];
+  const pad = 18;
+  const scale = Math.min((w - 2 * pad) / room[0], (h - 2 * pad) / room[1]);
+  const ox = (w - room[0] * scale) / 2, oy = (h + room[1] * scale) / 2;
+  const P = (x, y) => [ox + x * scale, oy - y * scale];      // y omhoog op het scherm
+  const muted = cssVar('--muted', '#8a8f98'), border = cssVar('--border-strong', '#3a3d44');
+  // raster per halve meter
+  g.strokeStyle = border; g.globalAlpha = 0.35; g.lineWidth = 1;
+  for (let x = 0; x <= room[0] + 1e-6; x += 0.5) { const [a, b] = P(x, 0), [, d] = P(x, room[1]); g.beginPath(); g.moveTo(a, b); g.lineTo(a, d); g.stroke(); }
+  for (let y = 0; y <= room[1] + 1e-6; y += 0.5) { const [a, b] = P(0, y), [e] = P(room[0], y); g.beginPath(); g.moveTo(a, b); g.lineTo(e, b); g.stroke(); }
+  g.globalAlpha = 1;
+  // muren
+  g.strokeStyle = muted; g.lineWidth = 2;
+  const [rx, ry] = P(0, room[1]); g.strokeRect(rx, ry, room[0] * scale, room[1] * scale);
+  if (!s) return;
+  // obstakels
+  g.fillStyle = 'rgba(242, 153, 74, 0.35)'; g.strokeStyle = '#f2994a'; g.lineWidth = 1.5;
+  for (const [x0, y0, x1, y1] of s.boxes) {
+    const [a, b] = P(x0, y1); g.fillRect(a, b, (x1 - x0) * scale, (y1 - y0) * scale); g.strokeRect(a, b, (x1 - x0) * scale, (y1 - y0) * scale);
+  }
+  // startplek
+  const [sx, sy] = P(s.start[0], s.start[1]);
+  g.strokeStyle = muted; g.lineWidth = 1; g.beginPath(); g.arc(sx, sy, 6, 0, Math.PI * 2); g.stroke();
+  // gevlogen spoor
+  if (s.trail.length > 1) {
+    g.strokeStyle = cssVar('--accent-hi', '#828fff'); g.lineWidth = 2; g.beginPath();
+    s.trail.forEach(([x, y], i) => { const [a, b] = P(x, y); i ? g.lineTo(a, b) : g.moveTo(a, b); });
+    g.stroke();
+  }
+  // afstanden van de Multi-ranger
+  const [dx, dy] = P(s.x, s.y);
+  const dirs = { front: 0, left: 90, back: 180, right: -90 };
+  g.setLineDash([4, 4]); g.lineWidth = 1;
+  for (const [k, off] of Object.entries(dirs)) {
+    const d = s.ranges[k];
+    if (d === null || d === undefined) continue;
+    const a = (s.yaw + off) * Math.PI / 180;
+    g.strokeStyle = d < 0.4 ? '#eb5757' : d < 1 ? '#f2c94c' : '#4cb782';
+    g.beginPath(); g.moveTo(dx, dy); g.lineTo(dx + Math.cos(a) * d * scale, dy - Math.sin(a) * d * scale); g.stroke();
+  }
+  g.setLineDash([]);
+  // drone met neus
+  const a = s.yaw * Math.PI / 180, r = Math.max(6, 0.08 * scale);
+  g.fillStyle = s.crashed ? '#eb5757' : s.motors ? cssVar('--accent', '#5e6ad2') : muted;
+  g.beginPath(); g.arc(dx, dy, r, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#fff'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(dx, dy); g.lineTo(dx + Math.cos(a) * r * 1.6, dy - Math.sin(a) * r * 1.6); g.stroke();
+  $('sc-sim-info').textContent = (s.crashed ? 'BOTSING · ' : '') +
+    `x ${s.x.toFixed(2)} m · y ${s.y.toFixed(2)} m · hoogte ${s.z.toFixed(2)} m` + (s.armed ? ' · gearmd' : '');
+}
+
+window.addEventListener('resize', () => drawSim());
+
 export function onScriptMessage(msg) {
+  if (msg.type === 'script_sim') {
+    simState = msg.state;
+    $('sc-sim').classList.remove('hidden');
+    drawSim();
+    return;
+  }
   if (msg.type === 'script_status') {
     $('console').innerHTML = '';
     (msg.log || []).forEach(l => line(l.kind, l.text, l.t));
@@ -172,6 +255,7 @@ function insertAtCursor(text) {
 function onKey(e) {
   const a = area();
   if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); save(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'Enter') { e.preventDefault(); run(false, true); return; }
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); return; }
   if (e.key === 'Tab') {
     e.preventDefault();
@@ -214,6 +298,8 @@ export function initScripts(ctx) {
   $('sc-new').addEventListener('click', createNew);
   $('sc-save').addEventListener('click', save);
   $('sc-run').addEventListener('click', () => run());
+  $('sc-sim-run').addEventListener('click', () => run(false, true));
+  $('sc-sim-close').addEventListener('click', () => $('sc-sim').classList.add('hidden'));
   $('sc-stop').addEventListener('click', () => api('/api/script-stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }));
   $('sc-estop').addEventListener('click', () => send({ type: 'emergency' }));
   $('sc-clear').addEventListener('click', () => { $('console').innerHTML = ''; });

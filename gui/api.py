@@ -199,7 +199,8 @@ async def script_run(request):
     try:
         if isinstance(data.get("code"), str):
             r.save(name, data["code"])           # altijd het scherm uitvoeren, niet een oude versie
-        return web.json_response(await r.start(name, bool(data.get("free_radio"))))
+        return web.json_response(await r.start(name, bool(data.get("free_radio")), bool(data.get("simulate")),
+                                               str(data.get("world") or "doos")))
     except scripts_mod.ScriptError as e:
         return fail(str(e))
 

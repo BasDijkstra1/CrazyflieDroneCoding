@@ -26,6 +26,9 @@ def drones():
 
 def uri(name=None):
     d = drones()
+    if os.environ.get("CF_SCRIPT_SIM") == "1":
+        print("Simulatie: het script vliegt met een nagebootste drone op het scherm")
+        return d.get(name, DEFAULT_URI) if name else DEFAULT_URI
     if not d:
         print(f"Geen drone in het paneel, standaardadres {DEFAULT_URI}")
         return DEFAULT_URI

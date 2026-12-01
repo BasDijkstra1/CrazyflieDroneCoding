@@ -235,6 +235,38 @@ async def main():
             check("foutmelding apart in de console", "ValueError: bewust" in errs, errs)
 
             msgs.clear()
+            sim_states = []
+            code = ("import time\nimport cflib.crtp\nfrom cflib.crazyflie import Crazyflie\n"
+                    "from cflib.crazyflie.syncCrazyflie import SyncCrazyflie\n"
+                    "from cflib.positioning.motion_commander import MotionCommander\n"
+                    "with SyncCrazyflie('radio://0/80/2M/E7E7E7E7E7', cf=Crazyflie()) as scf:\n"
+                    "    scf.cf.platform.send_arming_request(True)\n    time.sleep(0.5)\n"
+                    "    with MotionCommander(scf, default_height=0.3) as mc:\n        mc.forward(5.0, velocity=1.0)\n"
+                    "print('klaar')\n")
+            await j("PUT", "/api/scripts/" + name, {"code": code})
+            s, d = await j("POST", "/api/script-run", {"name": name, "simulate": True, "world": "leeg"})
+            check("script simuleren starten", d["ok"], d)
+            end = time.time() + 25
+            ok = False
+            while time.time() < end and not ok:
+                try:
+                    m = await ws.receive(timeout=0.5)
+                except asyncio.TimeoutError:
+                    continue
+                if m.type == aiohttp.WSMsgType.TEXT:
+                    dd = json.loads(m.data)
+                    if dd.get("type") == "script_sim":
+                        sim_states.append(dd["state"])
+                    elif dd.get("type") == "script":
+                        for e in dd.get("lines") or [dd]:
+                            msgs.append(e)
+                            ok = ok or e.get("kind") == "exit"
+            texts = " ".join(e.get("text", "") for e in msgs)
+            check("simulatie stuurt de toestand van de drone", sim_states and sim_states[-1]["z"] >= 0, len(sim_states))
+            check("simulatie-regels niet in de console", "@@SIM" not in texts, texts[-200:])
+            check("in de simulatie kan de drone tegen de muur botsen", "BOTSING" in texts and sim_states[-1]["crashed"], texts[-300:])
+
+            msgs.clear()
             s, d = await j("PUT", "/api/scripts/" + name, {"code": "import time\nprint('bezig', flush=True)\ntime.sleep(60)\n"})
             await j("POST", "/api/script-run", {"name": name})
             await collect(lambda m: m["kind"] == "out" and m["text"] == "bezig")

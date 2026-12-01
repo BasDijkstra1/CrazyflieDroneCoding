@@ -48,7 +48,7 @@ function connect() {
     else if (msg.type === 'state') onState(msg);
     else if (msg.type === 'param') onParam(msg);
     else if (msg.type === 'toc') onToc(msg);
-    else if (msg.type === 'script' || msg.type === 'script_status') onScriptMessage(msg);
+    else if (msg.type === 'script' || msg.type === 'script_status' || msg.type === 'script_sim') onScriptMessage(msg);
   };
 }
 

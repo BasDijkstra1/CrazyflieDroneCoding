@@ -30,6 +30,26 @@ FLUSH_EVERY = 0.1        # s: uitvoer van een script gaat in pakketjes naar de b
 MAX_PER_FLUSH = 200      # regels per pakketje; print een script sneller, dan slaan we regels over
 DISCONNECT_WAIT = 8.0    # s: zo lang mag het loskoppelen van de drones duren voor het script start
 RADIO_FREE_WAIT = 1.0    # s: daarna even wachten tot de Crazyradio echt vrij is
+SIM_PREFIX = "@@SIM "    # zo begint een regel met de toestand van de gesimuleerde drone (niet in de console)
+WORLDS = ("leeg", "doos")
+
+
+def sim_world(kind="doos"):
+    """De kamer voor Simuleren: afmetingen uit Instellingen, startplek van de eerste drone."""
+    import math
+    L, W = float(config.ROOM_LENGTH), float(config.ROOM_WIDTH)
+    first = next(iter(config.DRONES.values()), None)
+    start = list(first["start"]) if first else [0.5, W / 2]
+    yaw = float(first.get("start_yaw", 0.0)) if first else 0.0
+    boxes = []
+    if kind == "doos":
+        # Een doos van 40 x 60 cm, 1,5 m voor de startplek: om tegenaan te vliegen of omheen te gaan
+        a = math.radians(yaw)
+        cx, cy = start[0] + 1.5 * math.cos(a), start[1] + 1.5 * math.sin(a)
+        hx, hy = (0.2, 0.3) if abs(math.cos(a)) >= abs(math.sin(a)) else (0.3, 0.2)
+        if 0.3 < cx < L - 0.3 and 0.3 < cy < W - 0.3:
+            boxes.append([round(cx - hx, 2), round(cy - hy, 2), round(cx + hx, 2), round(cy + hy, 2)])
+    return {"room": [L, W], "start": start, "start_yaw": yaw, "boxes": boxes, "ceiling": 2.5}
 BACKLOG = 500
 
 
@@ -88,6 +108,8 @@ class ScriptRunner:
         self._pending = collections.deque(maxlen=MAX_PER_FLUSH)   # regels die nog naar de browser moeten
         self._skipped = 0
         self._last_flush = 0.0
+        self.simulating = False   # draait het script tegen de gesimuleerde drone?
+        self._sim_state = None    # laatste toestand van de gesimuleerde drone
 
     # ---- bestanden
 
@@ -149,6 +171,7 @@ class ScriptRunner:
 
     def status(self):
         return {"running": self.running(), "name": self.name if self.running() else None,
+                "simulating": self.simulating and self.running(),
                 "log": list(self.log)}
 
     def _busy_drones(self):
@@ -159,13 +182,19 @@ class ScriptRunner:
         flying = [n for n, d in self.hub.drones.items() if d.mode != "idle"]
         return connected, flying
 
-    async def start(self, name, free_radio=False):
-        """Geeft {"ok": True} of {"ok": False, "error": ..., "needs_disconnect": [...]}."""
+    async def start(self, name, free_radio=False, simulate=False, world="doos"):
+        """
+        Geeft {"ok": True} of {"ok": False, "error": ..., "needs_disconnect": [...]}.
+        simulate=True: het script krijgt een nagebootste cflib (map sim_cflib/) en vliegt in een kamer op
+        het scherm. Geen radio nodig, en er is geen bescherming: botsen kan.
+        """
         if self.running():
             return {"ok": False, "error": f"{self.name} draait al. Stop dat script eerst."}
         p = _run_path(name)
         if not os.path.exists(p):
             return {"ok": False, "error": "Sla het script eerst op"}
+        if simulate:
+            return await self._launch(name, p, simulate=True, world=world if world in WORLDS else "doos")
         connected, flying = self._busy_drones()
         if flying:
             return {"ok": False, "error": f"Drone {', '.join(flying)} is bezig. Laat eerst landen."}
@@ -183,13 +212,22 @@ class ScriptRunner:
                 return {"ok": False, "error": "Loskoppelen van de drone duurt te lang. Zet de drone uit en "
                                               "aan, of haal de Crazyradio eruit en steek hem er weer in"}
             await asyncio.sleep(RADIO_FREE_WAIT)   # cflib geeft de USB-stick net na het sluiten vrij
+        return await self._launch(name, p)
 
+    async def _launch(self, name, p, simulate=False, world="doos"):
         env = os.environ.copy()
         env["PYTHONUNBUFFERED"] = "1"
         env["PYTHONPATH"] = config.ROOT + os.pathsep + env.get("PYTHONPATH", "")
         env["CF_DRONES"] = json.dumps({n: c["uri"] for n, c in config.DRONES.items()})
         env["CF_SIM"] = "1" if self.sim else "0"
         env["CF_CACHE"] = config.CACHE_DIR      # zelfde cache als het paneel: verbinden gaat dan sneller
+        if simulate:
+            env["PYTHONPATH"] = os.path.join(config.ROOT, "sim_cflib") + os.pathsep + env["PYTHONPATH"]
+            env["CF_SIM"] = "0"                    # cf_script.stop_if_sim() moet hier niet stoppen
+            env["CF_SCRIPT_SIM"] = "1"
+            env["CF_SIM_WORLD"] = json.dumps(sim_world(world))
+        self.simulating = simulate
+        self._sim_state = None
         self.proc = await asyncio.create_subprocess_exec(
             sys.executable, "-u", p, cwd=scripts_dir(), env=env,
             stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
@@ -200,7 +238,7 @@ class ScriptRunner:
         self._pending.clear()
         self._skipped = 0
         self.log.clear()
-        await self._emit("start", f"▶ {name} gestart")
+        await self._emit("start", f"▶ {name} gestart" + (" in de simulatie" if simulate else ""))
         proc = self.proc
         asyncio.create_task(self._pump(proc.stdout, "out"))
         asyncio.create_task(self._pump(proc.stderr, "err"))
@@ -225,7 +263,13 @@ class ScriptRunner:
             if not line:
                 await self._flush()
                 return
-            text = line.decode("utf-8", "replace").rstrip("\r\n")[:MAX_LINE]
+            text = line.decode("utf-8", "replace").rstrip("\r\n")
+            if self.simulating and kind == "out" and text.startswith(SIM_PREFIX):
+                self._sim_state = text[len(SIM_PREFIX):]     # alleen de laatste toestand telt
+                if time.time() - self._last_flush >= FLUSH_EVERY:
+                    await self._flush()
+                continue
+            text = text[:MAX_LINE]
             entry = {"kind": kind, "text": text, "t": round(time.time() - (self.started or time.time()), 2)}
             self.log.append(entry)
             if len(self._pending) >= MAX_PER_FLUSH:
@@ -236,6 +280,12 @@ class ScriptRunner:
 
     async def _flush(self):
         self._last_flush = time.time()
+        if self._sim_state is not None:
+            raw, self._sim_state = self._sim_state, None
+            try:
+                await self.send({"type": "script_sim", "state": json.loads(raw)})
+            except ValueError:
+                pass
         if not self._pending and not self._skipped:
             return
         lines = list(self._pending)
@@ -297,7 +347,7 @@ class ScriptRunner:
             self._stopping = True
             self._kill_group(self.proc, signal.SIGKILL)
             await self._emit("err", "NOODSTOP: script direct gestopt, motoren worden uitgezet")
-        if was_running and not self.sim:
+        if was_running and not self.sim and not self.simulating:
             loop = asyncio.get_running_loop()
             uris = [c["uri"] for c in config.DRONES.values()]
             await loop.run_in_executor(None, self._stop_motors, uris)

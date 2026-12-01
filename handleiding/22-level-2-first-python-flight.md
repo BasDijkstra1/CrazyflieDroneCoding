@@ -12,7 +12,8 @@ Je laat de drone vliegen met een Python-script in plaats van met de toetsen.
 1. Open `00_voorbeeld_zonder_drone.py` en druk op **Uitvoeren**. Kijk wat er in de console komt.
 2. Maak expres een fout in de laatste regel en draai het opnieuw. Lees de foutmelding.
 3. Open `02_hover_5_seconden.py`. Lees het hele script voordat je het uitvoert.
-4. Voer het uit. De drone armt, stijgt op naar 0,4 m, hangt 5 seconden en landt.
+4. Druk eerst op **Simuleren** en kijk naar de kamer rechts onder. Voer het daarna uit met
+   **Uitvoeren**. De drone armt, stijgt op naar 0,4 m, hangt 5 seconden en landt.
 5. Open `03_vierkant_vliegen.py` en pas in het blok **Pas dit aan** de ZIJDE aan naar 0.3.
    Voer het uit.
 

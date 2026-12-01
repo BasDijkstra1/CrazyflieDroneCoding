@@ -270,15 +270,21 @@
     <aside class="sc-side">
       <div class="section-title">Scripts <button id="sc-new" class="btn btn-sm">Nieuw</button></div>
       <div id="sc-list"></div>
-      <p class="note pad">Standaard scripts komen uit <span class="mono">standaard_scripts/</span>, eigen scripts staan in <span class="mono">scripts/</span>. Met <span class="mono">import cf_script</span> krijg je de radio-adressen uit de instellingen.</p>
+      <p class="note pad-text"><b>Simuleren</b>: het script vliegt met een nagebootste drone op het scherm. <b>Uitvoeren</b>: met de echte drone. Een script heeft geen bescherming zoals het paneel: botsen kan.</p>
+      <p class="note pad-text">Standaard scripts komen uit <span class="mono">standaard_scripts/</span>, eigen scripts staan in <span class="mono">scripts/</span>.</p>
     </aside>
     <section class="sc-main">
       <div class="sc-bar">
         <span id="sc-name" class="mono grow-1">Geen script gekozen</span>
-        <span class="help-key">Ctrl+S opslaan · Ctrl+Enter uitvoeren</span>
+        <span class="help-key">Ctrl+S opslaan · Ctrl+Enter uitvoeren · Ctrl+Shift+Enter simuleren</span>
         <button id="sc-save" class="btn btn-sm">Opslaan</button>
         <button id="sc-delete" class="btn btn-sm btn-danger-soft">Verwijderen</button>
-        <button id="sc-run" class="btn btn-sm btn-primary">Uitvoeren</button>
+        <select id="sc-world" class="select select-sm" title="Kamer voor de simulatie">
+          <option value="doos">Kamer met doos</option>
+          <option value="leeg">Lege kamer</option>
+        </select>
+        <button id="sc-sim-run" class="btn btn-sm" title="Het script uitvoeren met een nagebootste drone op het scherm. Botsen kan.">Simuleren</button>
+        <button id="sc-run" class="btn btn-sm btn-primary" title="Het script uitvoeren met de echte drone">Uitvoeren</button>
         <button id="sc-stop" class="btn btn-sm">Stop</button>
       </div>
       <div class="editor">
@@ -296,7 +302,15 @@
         <button id="sc-clear" class="btn btn-sm btn-ghost">Wissen</button>
         <button id="sc-estop" class="btn btn-sm btn-stop" title="Script direct stoppen en motoren uit">Noodstop</button>
       </div>
-      <div id="console" role="log" aria-live="polite"></div>
+      <div class="sc-out">
+        <div id="console" role="log" aria-live="polite"></div>
+        <div id="sc-sim" class="sc-sim hidden">
+          <div class="sc-sim-head"><span class="section-title" style="margin:0">Simulatie</span>
+            <span id="sc-sim-info" class="muted small mono"></span>
+            <button id="sc-sim-close" class="btn btn-ghost btn-sm" title="Simulatie verbergen">✕</button></div>
+          <canvas id="sc-sim-canvas" aria-label="Bovenaanzicht van de gesimuleerde drone"></canvas>
+        </div>
+      </div>
     </section>
   </main>
 

@@ -8,13 +8,37 @@ bibliotheek `cflib` van Bitcraze.
 - **Links** staan de scripts. Scripts met "standaard" erachter heeft je docent klaargezet.
 - **In het midden** staat de editor met je code.
 - **Onder** zie je de console: alles wat je script print, en foutmeldingen in rood.
-- **Uitvoeren** start het script, **Stop** stopt het. **Noodstop** stopt het script en zet de motoren uit.
+- **Simuleren** start het script met een nagebootste drone. Rechts naast de console zie je de kamer van
+  boven, met de drone, zijn spoor en wat de Multi-ranger meet.
+- **Uitvoeren** start het script met de echte drone, **Stop** stopt het. **Noodstop** stopt het script
+  en zet de motoren uit.
 
 Pas je een standaard script aan en sla je het op, dan wordt het jouw eigen kopie (dan staat er
 "aangepast"). Met **Terugzetten** krijg je het origineel terug. Een nieuw script maak je met **Nieuw**.
 
 Een script heeft de radio nodig. Is je drone in het paneel verbonden, dan vraagt het paneel of het
 die verbinding mag verbreken. Na het script verbind je weer in het tabblad Panel.
+
+## Paneel en scripts: het verschil
+
+Het tabblad Panel is om snel en veilig met de hand te vliegen. Daar houdt het paneel de drone weg van
+muren en obstakels. Een script stuurt de drone zelf, zonder die bescherming: je code bepaalt alles,
+dus botsen kan. Daarom eerst **Simuleren**, dan pas **Uitvoeren**.
+
+## Simuleren
+
+Met Simuleren vliegt je script in een kamer op het scherm. Er is geen drone of radio voor nodig. Met de
+keuze naast de knop kies je een **lege kamer** of een **kamer met doos** (een doos van 40 bij 60 cm,
+1,5 m voor de startplek). De kamer heeft de afmetingen uit Instellingen.
+
+- Vliegt het script tegen een muur, de doos of het plafond, dan staat in de console **BOTSING** en
+  stort de drone neer, net als in het echt.
+- Vergeet je te armen, dan meldt de console dat de motoren niet draaien.
+- De simulatie kent de functies die in de voorbeeldscripts staan: `MotionCommander`, `Multiranger`,
+  `LogConfig` met `SyncLogger`, en de commando's van `cf.commander`. Andere functies van cflib zitten
+  er niet in; die geven een foutmelding.
+- Een drone in de simulatie is netter dan een echte: geen wind, geen wegdrijvend Flow deck en een
+  sensor die nooit mist. Werkt het in de simulatie, test het dan nog laag en langzaam met de echte drone.
 
 ## De voorbeelden
 
@@ -35,7 +59,7 @@ Begin met 00, dan 01, dan 02. Bovenin elk vliegscript staat een blok "Pas dit aa
 die je het eerst wilt veranderen, zoals hoogte en snelheid.
 
 Let op: een script stuurt de drone zelf. De obstakelstop en de maximale hoogte van het paneel gelden
-dan niet. De noodstop werkt wel.
+dan niet. De noodstop werkt wel. Probeer een script daarom eerst met **Simuleren**.
 
 ## Een script, regel voor regel
 
