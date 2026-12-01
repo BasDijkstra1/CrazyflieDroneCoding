@@ -28,7 +28,7 @@ sensoren in. Beweegt hij in die tijd, dan klopt die meting niet.
 | M1 brandt continu rood | Accu bijna leeg | Landen en laden |
 | M3 knippert, M2 brandt | Accu wordt geladen | Wachten |
 | M2 en M3 knipperen ongeveer eens per seconde | Bootloader, voor het bijwerken van de firmware | Uit en weer aanzetten |
-| M1 knippert vijf keer kort rood, dan een pauze | Een zelftest is niet gelukt | Zie hoofdstuk 10 |
+| M1 knippert vijf keer kort rood, dan een pauze | Een zelftest is niet gelukt | Zie hoofdstuk 9 |
 
 ## Laden
 

@@ -479,25 +479,4 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .lim { display: block; color: var(--faint); font-size: 11px; margin-top: 2px; }
 .empty-drones { padding: 4px 0 10px; }
 
-/* ---------- Buzz ---------- */
-.buzz-dock { position: fixed; right: 14px; bottom: 10px; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
-.buzz-dock > * { pointer-events: auto; }
-.buzz-dock buzz-assistant { width: 104px; }
-.buzz-quick { display: flex; gap: 6px; align-items: center; padding: 6px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--border-strong); box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
-.buzz-quick input { width: 250px; height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--panel-2); outline: none; }
-.buzz-quick input:focus, .buzz-form input:focus { border-color: var(--accent-hi); }
-
-/* Chatvenster: zijpaneel rechts; staat de handleiding open, dan links daarnaast */
-.buzz-side { position: fixed; top: 0; bottom: 0; right: 0; width: min(400px, 94vw); z-index: 59;
-  display: flex; flex-direction: column; background: var(--bg); border-left: 1px solid var(--border); box-shadow: -8px 0 24px rgba(0, 0, 0, .25); }
-.buzz-side.hidden { display: none; }
-.buzz-log { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px; }
-.buzz-empty { color: var(--muted); font-size: 12.5px; line-height: 1.5; }
-.buzz-msg { padding: 7px 10px; border-radius: 10px; font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 88%; }
-.buzz-msg.jij { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 3px; }
-.buzz-msg.buzz { align-self: flex-start; background: var(--panel-2); border: 1px solid var(--border); border-bottom-left-radius: 3px; }
-.buzz-msg.fout { align-self: flex-start; color: var(--danger-text); border: 1px solid rgba(235, 87, 87, .35); }
-.buzz-msg.denkt { align-self: flex-start; color: var(--muted); font-style: italic; }
-.buzz-form { display: flex; gap: 6px; padding: 10px; border-top: 1px solid var(--border); }
-.buzz-form input { flex: 1; min-width: 0; height: 30px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--panel-2); outline: none; }
 .btn-ghost.active { background: var(--tint-08); color: var(--text); }

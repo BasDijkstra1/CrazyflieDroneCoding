@@ -33,7 +33,3 @@ De drone moet van A naar B, ook als er iets in de weg staat. Stoppen is niet gen
 
 - de drone met de doos in het midden bij B komt zonder iets te raken
 - je in je eigen woorden kunt uitleggen hoe `kies_actie()` beslist
-
-## Vraag het Buzz
-
-"Hoe kies ik tussen links en rechts?" of "Hoe weet de drone dat hij weer in het midden is?"

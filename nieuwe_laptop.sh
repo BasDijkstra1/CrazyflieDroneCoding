@@ -7,7 +7,7 @@
 # of met de testversie:  ... | bash -s dev
 #
 # Wat het doet: git installeren, de repository ophalen naar ~/CrazyflieDroneCoding, dan
-# install_ubuntu.sh --service (pakketten, Python, Crazyradio, service, iconen, Ollama en het taalmodel).
+# install_ubuntu.sh --service (pakketten, Python, Crazyradio, service en iconen).
 # Staat de map er al, dan haalt het alleen de nieuwste versie op en installeert het opnieuw.
 set -euo pipefail
 

@@ -35,7 +35,3 @@ nu met Python. Vergelijk de waarde met wat het paneel laat zien.
 - de drone verbonden is en de motortest goed ging
 - je kunt aanwijzen waar de voorkant, M1 tot en met M4 en de decks zitten
 - je weet bij welke spanning je de accu moet wisselen
-
-## Vraag het Buzz
-
-"Waarom moet de drone stil liggen als je hem aanzet?" of "Wat doet het Flow deck?"

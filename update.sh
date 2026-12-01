@@ -62,18 +62,6 @@ else
     exit 1
 fi
 
-# Taalmodel voor Buzz (de AI-assistent). Alleen als Ollama op deze laptop staat; mislukt het, dan gaat de update door.
-if command -v ollama >/dev/null 2>&1; then
-    MODEL="$(.venv/bin/python -c 'from gui import admin; print(admin.get("buzz_model"))' 2>/dev/null | tail -1)"
-    MODEL="${MODEL:-qwen3.5:2b}"
-    if ! ollama list 2>/dev/null | awk '{print $1}' | grep -qx "$MODEL"; then
-        echo "==> Taalmodel $MODEL voor Buzz ophalen (een paar GB, eenmalig)"
-        ollama pull "$MODEL" || echo "Model ophalen mislukt. Later opnieuw: ollama pull $MODEL"
-    fi
-else
-    echo "Let op: Ollama staat niet op deze laptop. Buzz heeft het nodig: curl -fsSL https://ollama.com/install.sh | sh"
-fi
-
 if ! command -v wmctrl >/dev/null 2>&1; then
     echo "==> wmctrl installeren (voor volledig scherm)"
     sudo apt-get install -y wmctrl || echo "wmctrl installeren mislukt; het paneel gaat dan in kioskmodus of op de eerste klik naar volledig scherm."

@@ -79,7 +79,6 @@ class Hub:
                        "height_max": config.limits_info()["MAX_HEIGHT"]["limit"],
                        "speed_max": config.limits_info()["MAX_SPEED"]["limit"]},
             "mapping": bool(admin.get("mapping_enabled")),
-            "buzz": bool(admin.get("buzz_enabled")),
             "flight_time": config.FLIGHT_TIME,
             "pattern": config.PATTERN,
             "patterns": config.PATTERNS,

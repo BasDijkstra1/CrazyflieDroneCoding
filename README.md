@@ -14,14 +14,14 @@ curl -fsSL https://raw.githubusercontent.com/BasDijkstra1/CrazyflieDroneCoding/m
 
 Met `| bash -s dev` krijg je de testversie. Het script haalt de repository op naar
 `~/CrazyflieDroneCoding` en draait `install_ubuntu.sh --service`: pakketten, Python-omgeving,
-Crazyradio, de service, het icoon om te starten, het update-icoon, Ollama en het taalmodel voor Buzz.
+Crazyradio, de service, het icoon om te starten en het update-icoon.
 Daarna één keer herstarten. Duurt het lang, dan is het meestal het taalmodel (een paar GB).
 
 ## Installeren en starten op Ubuntu (22.04 of nieuwer)
 
 ```bash
 cd crazyflie_mapping
-./install_ubuntu.sh              # pakketten, .venv, Crazyradio, iconen, Ollama (--no-ollama: zonder)
+./install_ubuntu.sh              # pakketten, .venv, Crazyradio en iconen
 ./start.sh --sim                 # proberen met nepdrones
 ./start.sh                       # met echte drones
 ```
@@ -387,27 +387,15 @@ andere snelheid antwoordt, telt maar één keer. Later kan een laptop een vaste 
 ## Handleiding
 
 De eigen handleiding voor cursisten staat als Markdown in `handleiding/` (drone, veiligheid, accu en
-lampjes, het paneel, verbinden, vliegen, sensoren, Python-scripts, Buzz, problemen oplossen en een deel
+lampjes, het paneel, verbinden, vliegen, sensoren, Python-scripts, problemen oplossen en een deel
 voor docenten). De knop **Handleiding** in het paneel toont hem, ook zonder internet (`/handleiding/`).
 Pas een bestand aan, push, en na een update staat de nieuwe tekst op alle laptops. In Admin kun je de
 knop ook naar een webadres laten wijzen.
 
 ## Buzz, de AI-assistent
 
-Buzz staat rechtsonder in het paneel. Voor een **snelle vraag** klik je op Buzz, typ je de vraag en
-antwoordt Buzz in een tekstballon. **Chat met Buzz** (knop bovenin, links naast Handleiding) opent een
-apart chatvenster met het hele gesprek, ook de snelle vragen. Staat de handleiding open, dan staat de chat
-ernaast. Met **Nieuw gesprek** begin je opnieuw.
-Hij krijgt het script en de console uit het tabblad Scripts mee, en de status van de drone. Bij een
-foutmelding in de console helpt hij met zoeken in plaats van het antwoord voor te zeggen.
-
-- Het figuurtje komt uit `dhrzwakenberg/dcc-buzz`, het brein uit `dhrzwakenberg/dcc-buzz-brain`. Ze staan
-  als kopie in `web/vendor/buzz/` en `vendor/buzz_brain/` (zie `vendor/LEESMIJ.txt`). Bijwerken:
-  `bash tools/buzz_bijwerken.sh`, daarna testen en pushen.
-- Het brein draait in het paneel zelf; er is geen aparte server nodig. Het taalmodel komt van Ollama op
-  de laptop (standaard `qwen3.5:2b`). `./update.sh` haalt het model op als het er nog niet staat.
-- Admin, kaart "Buzz": aan of uit, bron (Ollama of vaste antwoorden om te testen), model en adres van
-  Ollama. Met **Controleren** zie je of Ollama antwoordt en of het model op de laptop staat.
+Buzz zit er tijdelijk niet in; een collega voegt hem later zelf toe. De vorige versie staat in de
+geschiedenis van git (tot en met versie 1.41).
 
 ## Grenzen
 

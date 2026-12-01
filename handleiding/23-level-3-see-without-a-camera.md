@@ -37,7 +37,3 @@ welke vloer klopt de afstand het best?
 - je een tabel hebt met echte afstand tegenover gemeten afstand
 - je twee situaties kunt noemen waarin een sensor zich vergist
 - je zelf een waarde aan een logscript kunt toevoegen
-
-## Vraag het Buzz
-
-"Hoe meet het Flow deck hoe ver de drone schuift?" of "Waarom ziet de sensor soms niets?"

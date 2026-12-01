@@ -83,4 +83,4 @@ waar. Twee die je vaak ziet:
 | `NameError: name 'x' is not defined` | Je gebruikt een naam die nog geen waarde heeft. Typfout? |
 | `IndentationError` | De inspringing klopt niet. Python let op spaties aan het begin van een regel |
 
-Snap je de fout niet, vraag het dan aan Buzz. Buzz kijkt mee met je script en de console.
+Snap je de fout niet, kijk dan in hoofdstuk 9 of vraag het je docent.

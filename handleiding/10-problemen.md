@@ -1,4 +1,4 @@
-# 10. Problemen oplossen
+# 9. Problemen oplossen
 
 Kijk eerst in het **logboek** links in het paneel. Daar staat bijna altijd wat er mis is en wat je kunt
 doen.
@@ -20,7 +20,6 @@ doen.
 | Accu laadt niet | Drone staat uit | Zet de drone aan tijdens het laden (hoofdstuk 3) |
 | Script doet niets met de drone | Niet gearmd, of de verbinding in het paneel staat nog open | Arm in je script (hoofdstuk 8) en laat het paneel de verbinding sluiten |
 | Instellingen opslaan lukt niet | Een waarde is boven het plafond, of een drone vliegt | Lees de melding; land eerst |
-| Buzz antwoordt niet | Taalmodel staat niet op de laptop of Buzz staat uit | Vraag je docent (Admin, kaart Buzz, Controleren) |
 | Het scherm reageert niet meer | De pagina is oud of vastgelopen | Ververs de pagina met Ctrl+Shift+R; helpt het niet, start het paneel opnieuw |
 
 Blijft het probleem, noteer dan wat je deed, wat je zag en het versienummer (bij Instellingen), en meld

@@ -35,7 +35,3 @@ De drone verkent een ruimte die hij niet kent en slaat op wat hij ziet. Daarvan 
 
 - je een kaart van de ruimte hebt gemaakt van je eigen metingen
 - je twee oorzaken kunt noemen waarom de kaart niet precies klopt
-
-## Vraag het Buzz
-
-"Hoe maak ik van een hoek en een afstand een x en y?" of "Hoe teken ik een CSV met matplotlib?"

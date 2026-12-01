@@ -603,25 +603,6 @@ def andere_drone_zonder_flow_deck_verbinden_en_testen():
 
 
 
-@test
-def buzz_herkent_het_geinstalleerde_model():
-    from gui import buzz
-
-    class FakeOllama:
-        def models(self):
-            return [{"name": "qwen3.5:2b", "size": 1}, {"name": "llama3.2:latest", "size": 2}]
-
-    assert buzz.has_model("qwen3.5:2b", ["qwen3.5:2b"]) and buzz.has_model("llama3.2", ["llama3.2:latest"])
-    assert not buzz.has_model("qwen3.5:2b", ["qwen3:4b"])
-    brain, _ = buzz._get_brain()
-    real = brain.providers["ollama"]
-    brain.providers["ollama"] = FakeOllama()
-    try:
-        s = buzz.status()
-        assert s["ollama"] is True and s["error"] == "" and "qwen3.5:2b" in s["models"], s
-    finally:
-        brain.providers["ollama"] = real
-
 def main():
     ok = 0
     start = time.time()

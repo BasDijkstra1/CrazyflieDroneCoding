@@ -19,7 +19,7 @@ from aiohttp import web
 
 import config
 from core.errors import explain
-from gui import admin, buzz, cleanstart, manual
+from gui import admin, cleanstart, manual
 from gui import scripts as scripts_mod
 
 COOKIE = "cf_admin"
@@ -77,25 +77,6 @@ def require_admin(request):
 
 
 # ------------------------------------------------------------ openbaar
-
-# ------------------------------------------------------------ Buzz (AI-assistent)
-
-async def buzz_status(request):
-    loop = asyncio.get_running_loop()
-    return web.json_response(await loop.run_in_executor(None, buzz.status))
-
-
-async def buzz_ask(request):
-    data = await body(request)
-    loop = asyncio.get_running_loop()
-    result = await loop.run_in_executor(None, buzz.ask, data.get("message"), data.get("context"), data.get("mode"))
-    return web.json_response(result)
-
-
-async def buzz_reset(request):
-    buzz.reset()
-    return web.json_response({"ok": True})
-
 
 async def version_info(request):
     import version
@@ -343,9 +324,6 @@ def setup_routes(app):
     r = app.router
     r.add_get("/api/public", public)
     r.add_get("/api/version", version_info)
-    r.add_get("/api/buzz/status", buzz_status)
-    r.add_post("/api/buzz/ask", buzz_ask)
-    r.add_post("/api/buzz/reset", buzz_reset)
     r.add_get("/manual-proxy", manual_proxy)
     r.add_get("/handleiding", lambda request: web.HTTPFound("/handleiding/"))
     r.add_get("/handleiding/", handleiding)

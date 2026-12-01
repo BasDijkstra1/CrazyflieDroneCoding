@@ -37,7 +37,3 @@ liniaal hoe ver je ernaast zit. Lukt het beter met de toetsen of met de controll
 - je zonder hulp kunt armen, opstijgen, vier kanten op vliegen, draaien en landen
 - je de noodstop hebt gevonden zonder te kijken
 - je kunt uitleggen waarom de drone stopt voor een muur
-
-## Vraag het Buzz
-
-"Waarom heeft de Brushless armen nodig?" of "Wat doet de drone als ik niets indruk?"

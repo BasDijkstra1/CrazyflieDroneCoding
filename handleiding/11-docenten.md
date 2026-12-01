@@ -1,4 +1,4 @@
-# 11. Voor docenten
+# 10. Voor docenten
 
 ## Admin
 
@@ -7,7 +7,6 @@ De knop **Admin** opent de beheerpagina, beveiligd met een wachtwoord. Daar staa
 | Kaart | Wat je instelt |
 | --- | --- |
 | Functies | **Mapping** (missie, live kaart en eerdere vluchten), **Meerdere drones gebruiken** (uit: één drone, aan: tot 9) en **Opstijgen op IMU** (Flow deck pas vanaf 15 cm, standaard uit) |
-| Buzz | Buzz aan of uit, de bron van de antwoorden (Ollama of vaste testantwoorden), het model en het adres van Ollama. Met **Controleren** zie je of het model op de laptop staat |
 | Grenzen voor studenten | De plafonds voor hoogte, snelheid, afstand tot obstakels en de accuspanningen |
 | Handleiding | Het adres dat de knop Handleiding opent (standaard deze handleiding) |
 | Drone-verbinding | Het radio-adres per drone |
@@ -60,13 +59,12 @@ pushen en updaten staan ze in het tabblad Scripts.
 
 Op elke laptop: dubbelklik op het icoon **Control Panel updaten**, of draai in de map van het paneel
 `./update.sh` (of `./update.sh dev` voor de testversie). Het script haalt de nieuwste versie op, werkt
-de Python-pakketten bij, haalt zo nodig het taalmodel voor Buzz op en start het paneel opnieuw. Het
+de Python-pakketten bij en start het paneel opnieuw. Het
 versienummer staat bij Instellingen.
 
 ## Nieuwe of gewiste laptop
 
-Op een kale Ubuntu 24.04-laptop zet één regel in een terminal alles klaar, ook Ollama en het taalmodel
-voor Buzz:
+Op een kale Ubuntu 24.04-laptop zet één regel in een terminal alles klaar:
 
 ```
 curl -fsSL https://raw.githubusercontent.com/BasDijkstra1/CrazyflieDroneCoding/main/nieuwe_laptop.sh | bash

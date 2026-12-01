@@ -36,7 +36,3 @@ Pas `07_vooruit_tot_de_muur.py` aan:
 - de drone zelf stopt voor de muur, op de afstand die jij kiest
 - je kunt uitleggen wat er gebeurt als de sensor niets ziet (`None`)
 - minstens één van de uitbreidingen werkt
-
-## Vraag het Buzz
-
-"Hoe laat ik de drone afremmen in plaats van meteen stoppen?" Buzz geeft je een hint, niet de code.

@@ -16,7 +16,6 @@ brengen) en een live kaart, en bovenin de knop **Eerdere vluchten**.
 
 | Knop | Wat het doet |
 | --- | --- |
-| Chat met Buzz | Opent het chatvenster met Buzz, de AI-assistent (hoofdstuk 9) |
 | Handleiding | Deze handleiding in een zijpaneel |
 | ⛶ | Volledig scherm aan of uit |
 | ◐ | Lichte of donkere weergave |

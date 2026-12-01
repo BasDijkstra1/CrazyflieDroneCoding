@@ -33,8 +33,3 @@ Kopieer het script eerst, zodat het origineel blijft.
 - je een script kunt openen, aanpassen, uitvoeren en stoppen
 - je een foutmelding kunt lezen en weet in welke regel het misging
 - je eigen variant van het vierkant goed vliegt
-
-## Vraag het Buzz
-
-"Wat betekent `with MotionCommander(...) as mc`?" of "Mijn script geeft een fout in regel 20, wat
-moet ik controleren?"
