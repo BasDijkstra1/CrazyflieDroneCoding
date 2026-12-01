@@ -54,8 +54,10 @@ class Hub:
 
     # ------------------------------------------------------------ logboek
 
-    def log(self, text, level="info"):
-        entry = {"t": time.time(), "text": text, "level": level}
+    def log(self, text, level="info", popup=None):
+        """popup: ook als venster met OK laten zien. Standaard bij fouten (level "error")."""
+        entry = {"t": time.time(), "text": text, "level": level,
+                 "popup": level == "error" if popup is None else bool(popup)}
         self._logs.put(entry)
         self.log_history.append(entry)   # zo staat het logboek er na verversen van de pagina weer
         logger = self.csv_logger
@@ -129,7 +131,7 @@ class Hub:
         if hit:
             self.log("NOODSTOP: alle motoren uit", "error")
         else:
-            self.log("Noodstop gedrukt, maar er is geen drone met het paneel verbonden", "warn")
+            self.log("Noodstop gedrukt, maar er is geen drone met het paneel verbonden", "warn", popup=True)
         self.mission.stop()
 
     # ------------------------------------------------------------ zoeken en testen

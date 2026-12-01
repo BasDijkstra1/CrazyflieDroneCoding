@@ -1,7 +1,7 @@
 // Hoofdscript: websocket, drone-kaarten, besturing en alle live waarden.
 
 import { Drone3D } from './drone3d.js';
-import { ask } from './dialog.js';
+import { ask, notify } from './dialog.js';
 import { LiveMap } from './livemap.js';
 import { Spark, AXIS_COLORS } from './charts.js';
 import { initPanels, startReplay, stopReplay, onGamepad } from './panels.js';
@@ -139,7 +139,17 @@ function buildCards() {
       <div class="chips" data-ref="chips"></div>
       <div class="btn-row">
         <button class="btn btn-sm" data-ref="conn">Verbinden</button>
-        <button class="btn btn-sm btn-ghost hidden" data-ref="fail" title="Laat de verbinding wegvallen">Uitval testen</button>
+        <select class="select select-sm hidden" data-ref="fail" title="Alleen in de simulatie: doe een storing na en kijk welke melding het paneel geeft">
+          <option value="">Storing nadoen…</option>
+          <option value="link">Verbinding valt weg</option>
+          <option value="battery">Accu bijna leeg</option>
+          <option value="floor">Vloer slecht zichtbaar</option>
+          <option value="front">Obstakel voor (5 s)</option>
+          <option value="under">Hand eronder (5 s)</option>
+          <option value="crash">Gecrasht / omgevallen</option>
+          <option value="motor">Motor 2 kapot</option>
+          <option value="reset">Alles herstellen</option>
+        </select>
       </div>`;
     const ref = k => el.querySelector(`[data-ref="${k}"]`);
     const refs = { el, pill: ref('pill'), volt: ref('volt'), batt: ref('batt'), link: ref('link'), conn: ref('conn'), fail: ref('fail'), checks: ref('checks'), motors: ref('motors'), chips: ref('chips') };
@@ -151,7 +161,11 @@ function buildCards() {
       const s = state?.drones[name]?.status ?? 'offline';
       send({ type: ['offline', 'error', 'reconnecting'].includes(s) ? 'connect' : 'disconnect', drone: name });
     });
-    refs.fail.addEventListener('click', () => send({ type: 'sim_fail', drone: name }));
+    refs.fail.addEventListener('change', () => {
+      if (refs.fail.value) send({ type: 'sim_fault', drone: name, fault: refs.fail.value });
+      refs.fail.value = '';
+      refs.fail.blur();                       // anders vangt de keuzelijst de dronetoetsen
+    });
     cards[name] = refs;
     list.appendChild(el);
   }
@@ -212,7 +226,7 @@ function onState(msg) {
   }
   renderSelected();
   renderMission(msg.mission);
-  msg.logs.forEach(addLog);
+  msg.logs.forEach(e => { addLog(e); if (e.popup) notify(e.text, e.level); });
 }
 
 function renderCard(name, t) {
@@ -238,7 +252,7 @@ function renderCard(name, t) {
   c.link.title = 'Kwaliteit van de radioverbinding (niet de accu)';
   c.conn.textContent = ['offline', 'error', 'reconnecting'].includes(t.status) ? 'Verbinden' : 'Verbreken';
   c.conn.disabled = ['connecting', 'flying', 'mission'].includes(t.status);
-  c.fail.classList.toggle('hidden', !(cfg.sim && ['flying', 'mission'].includes(t.status)));
+  c.fail.classList.toggle('hidden', !(cfg.sim && live));
 }
 
 function renderMotors(el, r) {
@@ -540,7 +554,12 @@ setInterval(() => {
 
 window.addEventListener('keydown', e => {
   if (e.key === 'Escape') { closeModals(); return; }
-  if (e.target.closest('input, select, textarea') || document.querySelector('.modal:not(.hidden)')) return;
+  const typing = e.target.closest('textarea, select, input:not([type=range]):not([type=checkbox]):not([type=radio])');
+  // Spatie is altijd de noodstop, ook als er een venster open is. Alleen niet tijdens typen.
+  if (e.key === ' ' && !(typing && e.target.tagName !== 'SELECT')) {
+    e.preventDefault(); send({ type: 'emergency' }); return;
+  }
+  if (typing || document.querySelector('.modal:not(.hidden):not(.notice)')) return;
   const k = e.key.toLowerCase();
   if ($('view-panel').classList.contains('hidden') && k !== ' ') return;   // in de editor-weergave geen dronetoetsen
   if (MOVE_KEYS.includes(k) && k.length === 1) { pressed.add(k); e.preventDefault(); }

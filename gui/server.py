@@ -103,6 +103,8 @@ async def handle_command(hub, ws, msg):
         drone.kill()
     elif kind == "sim_fail":
         drone.simulate_failure()
+    elif kind == "sim_fault":
+        drone.simulate_fault(str(msg.get("fault", "")))
     elif kind == "led":
         background(drone.set_led, bool(msg.get("on")))
     elif kind == "motor_test":

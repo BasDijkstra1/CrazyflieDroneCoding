@@ -142,6 +142,8 @@ class SimBody:
         self.failed_until = 0.0
         self.armed = AUTO_ARM
         self.override = {}   # voor tests: bijv. {"range.front": 150, "range.zrange": 300}
+        self.timed = {}      # storing die vanzelf weer weggaat: {sensor: (waarde, tot)}
+        self.dead_motor = None   # storing "motor kapot": deze motor (0-3) krijgt geen vermogen
         self.locked = False
         self.crashed = False
         self.gyro = [0.0, 0.0, 0.0]
@@ -199,7 +201,8 @@ class SimBody:
                 ax, ay = (tvx - self.vx) * k / dt, (tvy - self.vy) * k / dt
                 self.vx += ax * dt
                 self.vy += ay * dt
-                self.z += (tz - self.z) * min(1.0, dt * 3)
+                # De firmware houdt de hoogte boven wat eronder ligt: komt er iets onder, dan stijgt hij mee
+                self.z += (tz + self._under() - self.z) * min(1.0, dt * 3)
                 self.yaw += yawrate * dt
             else:
                 ax, ay = -self.vx * 5, -self.vy * 5
@@ -238,6 +241,11 @@ class SimBody:
             if flying:
                 self.vbat -= 0.0025 * dt
 
+    def _under(self):
+        """Hoe hoog het ding is dat nu onder de drone ligt (storing "hand eronder"), in meter."""
+        v = self.timed.get("under")
+        return v[0] if v and time.time() < v[1] else 0.0
+
     def can_fly(self):
         return self.armed and not self.locked and not self.crashed
 
@@ -250,6 +258,12 @@ class SimBody:
     def _motor_values(self):
         now = time.time()
         p = self.param.values
+        values = self._motor_values_raw(now, p)
+        if self.dead_motor is not None:
+            values[self.dead_motor] = 0
+        return values
+
+    def _motor_values_raw(self, now, p):
         if p["motorPowerSet.enable"] == "1" and not self.active:
             return [int(float(p[f"motorPowerSet.m{i}"])) for i in range(1, 5)]
         if now < self.prop_test_until:
@@ -297,6 +311,14 @@ class SimBody:
             data[f"motor.m{i}"] = m
         data["motion.squal"] = 80 if self.z < 2 else 0
         data.update(self.override)
+        now = time.time()
+        for key, (value, until) in list(self.timed.items()):
+            if now > until:
+                self.timed.pop(key, None)
+            elif key == "under":       # iets onder de drone: de hoogtemeter ziet het dichterbij
+                data["range.zrange"] = max(5, data["range.zrange"] - int(value * 1000))
+            else:
+                data[key] = value
         return data
 
 
@@ -344,3 +366,48 @@ def open_link(name, cfg, on_data, on_lost, on_quality, warn):
     body.start()
     on_quality(100.0)
     return SimSyncCrazyflie(body)
+
+
+# ---------------------------------------------------------------- storingen nadoen (alleen simulatie)
+
+FAULT_TIME = 5.0   # s: zo lang duurt een tijdelijke storing (obstakel, hand eronder)
+
+FAULTS = {
+    # naam: tekst in het logboek
+    "link": "verbinding valt weg",
+    "battery": "accu bijna leeg",
+    "floor": "Flow deck ziet de vloer slecht",
+    "front": "obstakel vlak voor de drone (5 s)",
+    "under": "hand onder de drone (5 s)",
+    "crash": "drone gecrasht of omgevallen",
+    "motor": "motor 2 krijgt geen vermogen",
+    "reset": "alle storingen weg",
+}
+
+
+def apply_fault(body, kind):
+    """Doet een storing na op een nepdrone, zodat je de melding van het paneel kunt zien."""
+    now = time.time()
+    with body.lock:
+        if kind == "battery":
+            body.vbat = config.BATTERY_MIN - 0.08
+        elif kind == "floor":
+            body.override["motion.squal"] = 5
+        elif kind == "front":
+            body.timed["range.front"] = (180, now + FAULT_TIME)
+        elif kind == "under":
+            body.timed["under"] = (0.25, now + FAULT_TIME)
+        elif kind == "crash":
+            body.crashed = True
+            body.armed = False
+            body.active = False
+        elif kind == "motor":
+            body.dead_motor = 1
+        elif kind == "reset":
+            body.override.pop("motion.squal", None)
+            body.timed.clear()
+            body.dead_motor = None
+            body.crashed = False
+            body.vbat = 4.15
+        else:
+            raise ValueError(f"onbekende storing {kind}")

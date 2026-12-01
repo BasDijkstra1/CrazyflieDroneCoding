@@ -308,7 +308,7 @@ class DroneLink:
         if problem:
             flags = ", ".join(k for k, v in sv.items() if v)
             self.hub.log(f"{self.name}: na het landen meldt de firmware: {supervisor_text(sv)} "
-                         f"({flags}). {problem}", "warn")
+                         f"({flags}). {problem}", "warn", popup=True)
 
     def _land_now(self):
         """Rustig landen zonder handbesturing, bijvoorbeeld na opnieuw verbinden."""
@@ -476,7 +476,7 @@ class DroneLink:
 
     def takeoff(self):
         if self.status != "connected" or self.mode != "idle":
-            self.hub.log(f"{self.name}: kan nu niet opstijgen ({self.status})", "warn")
+            self.hub.log(f"{self.name}: kan nu niet opstijgen ({self.status})", "warn", popup=True)
             return
         if self._preparing:
             self.hub.log(f"{self.name}: is al bezig met voorbereiden voor het opstijgen")
@@ -490,15 +490,16 @@ class DroneLink:
             self._preparing = False
 
     def _takeoff(self, asked):
-        ok, _ = self.preflight()
+        ok, items = self.preflight()
         if not ok:
-            self.hub.log(f"{self.name}: opstijgen geweigerd, los eerst de punten hierboven op", "warn")
+            why = "; ".join(i["text"] for i in items if not i["ok"])
+            self.hub.log(f"{self.name}: opstijgen geweigerd. {why}", "warn", popup=True)
             return
         if self.decks_present is None or any(d in deck_info.POSITION_DECKS for d in self.decks_present):
             ok, why = self.settle_estimator(abort=lambda: self._stop_at >= asked or self.status != "connected")
             if not ok:
                 self.hub.log(f"{self.name}: opstijgen afgebroken" if why == "afgebroken"
-                             else f"{self.name}: opstijgen geweigerd. {why}", "warn")
+                             else f"{self.name}: opstijgen geweigerd. {why}", "warn", popup=why != "afgebroken")
                 if self._flow_off:
                     self.flow_ground_mode(False)
                 return
@@ -616,6 +617,23 @@ class DroneLink:
         self.scf.body.fail()
         self._on_lost()
 
+    def simulate_fault(self, kind):
+        """Alleen in simulatie: een storing nadoen, zodat je ziet welke melding het paneel geeft."""
+        if not self.hub.sim or self.scf is None:
+            return
+        if kind == "link":
+            self.simulate_failure()
+            return
+        from drivers import sim as sim_driver
+        if kind not in sim_driver.FAULTS:
+            return
+        self.hub.log(f"{self.name}: storing nagedaan: {sim_driver.FAULTS[kind]}", "warn", popup=False)
+        sim_driver.apply_fault(self.scf.body, kind)
+        if kind == "battery":
+            self._vbat_avg = config.BATTERY_MIN - 0.08   # anders duurt het even voor het gemiddelde zakt
+        elif kind == "reset":
+            self._vbat_avg = 0.0
+
     def arm(self):
         """Alleen armen: de motoren zijn dan klaar, maar de drone stijgt nog niet op."""
         if self.status != "connected" or self.mode != "idle":
@@ -678,6 +696,7 @@ class DroneLink:
         last_zr = None
         self.ground_offset = 0.0
         spun = False
+        crashed = False
         try:
             ok, why = self.ensure_armed()
             if not ok:
@@ -714,10 +733,17 @@ class DroneLink:
                 if 0 < self._vbat_avg < config.BATTERY_MIN:
                     low_since = low_since or now
                     if now - low_since > config.BATTERY_LOW_TIME:
-                        self.hub.log(f"{self.name}: accu bijna leeg ({self._vbat_avg:.2f} V), landen", "warn")
+                        self.hub.log(f"{self.name}: accu bijna leeg ({self._vbat_avg:.2f} V), landen", "warn", popup=True)
                         break
                 else:
                     low_since = None
+                # De firmware meldt een crash of omvallen: dan draaien de motoren niet meer
+                sv = decode_supervisor(self.t["supervisor"])
+                if sv and (sv["crashed"] or sv["tumbled"]) and spun:
+                    self.hub.log(f"{self.name}: de firmware meldt dat de drone is gecrasht of omgevallen, "
+                                 f"de motoren zijn uit. Zet hem rechtop en probeer opnieuw", "error")
+                    crashed = True
+                    break
                 # Ziet het Flow deck de vloer slecht, dan drijft de drone weg zonder dat hij het merkt
                 squal, zr = self.t.get("squal"), self.t.get("zrange")
                 if squal is not None and zr is not None and zr >= FLOW_ON_HEIGHT and squal < SQUAL_LOW:
@@ -726,7 +752,7 @@ class DroneLink:
                         squal_warned = True
                         self.hub.log(f"{self.name}: het Flow deck ziet de vloer slecht (kwaliteit {squal}, "
                                      f"goed is boven {SQUAL_LOW}). Daardoor kan de drone wegdrijven. "
-                                     f"Meer licht of een vloer met meer contrast helpt", "warn")
+                                     f"Meer licht of een vloer met meer contrast helpt", "warn", popup=True)
                 else:
                     squal_since = None
 
@@ -751,7 +777,7 @@ class DroneLink:
                 cmd.send_hover_setpoint(vx, vy, -yaw, z_send)
                 time.sleep(dt)
 
-            if not cmd.killed and self.scf is not None:
+            if not cmd.killed and not crashed and self.scf is not None:
                 z = _clamp(self.t["z"], 0.05, self.target_z)
                 steps = int(config.LAND_TIME * config.LOOP_HZ)
                 for i in range(steps):
@@ -772,7 +798,7 @@ class DroneLink:
                 self.mode = "idle"
             if self.status == "flying":
                 self._set_status("connected")
-                if spun and not cmd.killed:
+                if spun and not cmd.killed and not crashed:
                     self.hub.log(f"{self.name}: geland", "ok")
 
     # ------------------------------------------------------------ missie
@@ -931,10 +957,17 @@ class DroneLink:
         meting omlaag en wil hij omhoog. Met "hoogte vasthouden" schuift het paneel het doel even hard mee,
         zodat hij op dezelfde hoogte blijft. Gaat de hand weg, dan springt de meting terug en het doel ook.
         """
-        if not self.hold_height or zr is None or last_zr is None or climbing:
+        if zr is None or last_zr is None or climbing:
             return
         jump = zr - last_zr
-        if abs(jump) > GROUND_JUMP:
+        if abs(jump) <= GROUND_JUMP:
+            return
+        if jump < -0.08 and time.time() - self._blocked_logged.get("onder", 0) > 5.0:
+            self._blocked_logged["onder"] = time.time()
+            self.hub.log(f"{self.name}: iets onder de drone ({-jump * 100:.0f} cm), "
+                         + ("hij blijft op dezelfde hoogte" if self.hold_height else
+                            "hij stijgt mee. Zet 'Hoogte vasthouden' aan om dat te voorkomen"))
+        if self.hold_height:
             self.ground_offset += jump
 
     def set_led(self, on):
@@ -1018,7 +1051,7 @@ class DroneLink:
         except Exception as e:
             ok, text = False, f"Test mislukt. {explain(e)}"
         self.deck_results[deck] = {"busy": False, "ok": ok, "text": text}
-        self.hub.log(f"{self.name}: {name}: {text}", "ok" if ok else ("info" if ok is None else "error"))
+        self.hub.log(f"{self.name}: {name}: {text}", "ok" if ok else ("info" if ok is None else "error"), popup=False)
         return ok
 
     def _test_buzzer(self):
