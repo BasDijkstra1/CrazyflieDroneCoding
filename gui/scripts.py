@@ -303,24 +303,21 @@ class ScriptRunner:
             await loop.run_in_executor(None, self._stop_motors, uris)
 
     def _stop_motors(self, uris):
-        """Best effort: korte verbinding per drone om het stopcommando te sturen.
-        De firmware zet de motoren ook zelf uit als de commando's wegvallen."""
+        """
+        Direct na het stoppen van het script: ruwe stop- en ontarmpakketjes, zonder eerst een volledige
+        verbinding op te bouwen (dat duurde seconden, en zo lang bleef de drone in de lucht).
+        De firmware zet de motoren ook zelf uit als de commando's wegvallen, maar pas na zo'n 2 s.
+        """
         try:
-            import cflib.crtp
-            from cflib.crazyflie import Crazyflie
-            from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
-            cflib.crtp.init_drivers()
-        except Exception:
+            from drivers.crazyflie import stop_raw
+            reached = stop_raw(uris)
+        except Exception as e:
+            self.hub.log(f"Noodstop na het script: Crazyradio niet bereikbaar ({e}). De drone stopt zelf "
+                         f"zodra er geen commando's meer komen", "warn")
             return
-        time.sleep(0.4)
         for uri in uris:
-            try:
-                with SyncCrazyflie(uri, cf=Crazyflie(rw_cache=config.CACHE_DIR)) as scf:
-                    for _ in range(3):
-                        scf.cf.commander.send_stop_setpoint()
-                        time.sleep(0.05)
-                    scf.cf.commander.send_notify_setpoint_stop()
-                self.hub.log(f"{uri}: stopcommando gestuurd", "warn")
-            except Exception:
-                self.hub.log(f"{uri}: niet bereikt voor het stopcommando "
-                             "(de drone stopt zelf zodra er geen commando's meer komen)", "warn")
+            if uri in reached:
+                self.hub.log(f"{uri}: motoren uit en ontarmd", "warn")
+            else:
+                self.hub.log(f"{uri}: geen antwoord op de noodstop (de drone stopt zelf zodra er geen "
+                             f"commando's meer komen)", "warn")

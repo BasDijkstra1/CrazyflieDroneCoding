@@ -238,6 +238,74 @@ def scan(addresses, known_uris=(), thorough=False, progress=lambda text, part=No
     return found
 
 
+# Ruwe CRTP-pakketjes voor de noodstop: (header, data). Header = poort << 4 | 0x0C | kanaal.
+STOP_PACKETS = (
+    (0x7C, (0x00,)),          # commander generic: stop-setpoint, motoren uit
+    (0x9D, (0x01, 0x00)),     # supervisor: ontarmen (firmware met CRTP-protocol 12 of nieuwer)
+    (0xDC, (0x01, 0x00)),     # platform: ontarmen (oudere firmware)
+)
+
+
+def stop_raw(uris, duration=0.4, wait_free=1.5, max_time=2.0):
+    """
+    Noodstop zonder verbinding op te bouwen: stuurt meteen stop- en ontarmpakketjes naar elke drone.
+    Een gewone verbinding (SyncCrazyflie) moet eerst de lijsten met parameters ophalen en dat duurt
+    seconden; dit gaat binnen een fractie van een seconde. Bedoeld voor als een script de radio had:
+    dat script is dan net gestopt, dus de Crazyradio kan heel even nog bezet zijn (wait_free).
+    Een drone met safelink verwacht een wisselend volgnummer in de header (bit 3); daarom gaat elk
+    pakketje met beide waarden. Dubbel stoppen of ontarmen kan geen kwaad.
+    Stuurt minstens duration seconden; zolang een drone nog geen ack gaf, doorgaan tot max_time.
+    Geeft de uri's terug die een ack gaven.
+    """
+    from cflib.crtp.radiodriver import RadioManager
+    from cflib.drivers import crazyradio
+
+    _init_drivers()
+    reached = set()
+    radios = {}
+    end_free = time.time() + wait_free
+    try:
+        for uri in uris:
+            m = _URI.match(uri or "")
+            if not m:
+                continue
+            dev = int(m.group(1))
+            while dev not in radios:
+                try:
+                    radios[dev] = RadioManager.open(dev)
+                except Exception:
+                    if time.time() > end_free:
+                        raise
+                    time.sleep(0.05)
+        start = time.time()
+        while True:
+            elapsed = time.time() - start
+            if elapsed > max_time or (elapsed > duration and len(reached) >= len(set(uris))):
+                break
+            for uri in uris:
+                m = _URI.match(uri or "")
+                if not m or int(m.group(1)) not in radios:
+                    continue
+                radio = radios[int(m.group(1))]
+                code = dict(RATES).get(m.group(3).upper(), "DR_2MPS")
+                radio.set_channel(int(m.group(2)))
+                radio.set_address(_address_bytes(address_of(uri)))
+                radio.set_data_rate(getattr(crazyradio.Crazyradio, code))
+                for header, data in STOP_PACKETS:
+                    for seq in (0x00, 0x08):
+                        ack = radio.send_packet((header & ~0x08 | seq,) + data)
+                        if ack is not None and ack.ack:
+                            reached.add(uri)
+            time.sleep(0.02)
+    finally:
+        for radio in radios.values():
+            try:
+                radio.close()
+            except Exception:
+                pass
+    return sorted(reached)
+
+
 def open_link(name, cfg, on_data, on_lost, on_quality, warn):
     from cflib.crazyflie import Crazyflie
     from cflib.crazyflie.log import LogConfig
