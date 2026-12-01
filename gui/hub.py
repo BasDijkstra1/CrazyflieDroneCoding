@@ -38,7 +38,8 @@ class Hub:
         self.mission_names = set()
         self.clients = set()
         self.app = None            # webserver, als die er is
-        self.scan_state = {"busy": False, "time": None, "found": []}
+        self.scan_state = {"busy": False, "time": None, "found": [], "progress": 0.0}
+        self._scan_lock = threading.Lock()
         self.check_busy = False
         self._logs = queue.Queue()
         for problem in config.LOAD_PROBLEMS:
@@ -129,24 +130,43 @@ class Hub:
         Geeft de lijst terug: [{"uri", "name"}], name = None als hij nog niet in de instellingen staat.
         thorough=True zoekt ook op alle adressen E7E7E7E7E0 t/m EF (duurt langer).
         """
-        if self.scan_state["busy"]:
+        with self._scan_lock:
+            busy = self.scan_state["busy"]
+            if not busy:
+                if self.mission.active or self.mission.busy:
+                    self.log("Zoeken kan niet tijdens een missie", "warn")
+                    return self.scan_state["found"]
+                flying = [d.name for d in self.drones.values() if d.mode != "idle" and d.scf is not None]
+                if flying:
+                    # Zoeken deelt de Crazyradio: stuurcommando's naar een vliegende drone lopen dan vertraging op
+                    self.log(f"Zoeken kan niet terwijl {', '.join(flying)} vliegt. Land eerst", "warn")
+                    return self.scan_state["found"]
+                self.scan_state = dict(self.scan_state, busy=True, progress=0.0)
+        if busy:
+            # Er wordt al gezocht (bijvoorbeeld bij het opstarten): wachten op die uitkomst
+            end = time.time() + 120
+            while self.scan_state["busy"] and time.time() < end:
+                time.sleep(0.2)
             return self.scan_state["found"]
-        if self.mission.active or self.mission.busy:
-            self.log("Zoeken kan niet tijdens een missie", "warn")
-            return self.scan_state["found"]
-        self.scan_state = dict(self.scan_state, busy=True)
         self.log("Grondig zoeken naar drones… (dit duurt even)" if thorough else "Zoeken naar drones…")
+
+        def progress(text, part=None):
+            if part is not None:
+                self.scan_state = dict(self.scan_state, progress=round(part, 2))
+            if text:
+                self.log(text, "warn" if part is None else "info")
+
         try:
             addresses = sorted({address_of(d.cfg["uri"]) for d in self.drones.values()})
             known = [d.cfg["uri"] for d in self.drones.values()]
-            uris = driver_scan(self.sim, addresses, known, thorough, lambda t: self.log(t))
+            uris = driver_scan(self.sim, addresses, known, thorough, progress)
             uris = merge_duplicates(uris, known)     # één drone op buurkanalen of andere snelheid telt één keer
             connected = [d.cfg["uri"] for d in self.drones.values() if d.live]
             for uri in connected:
                 if not any(same_drone(uri, u) for u in uris):
                     uris.append(uri)
             found = [{"uri": u, "name": self.name_for_uri(u)} for u in uris]
-            self.scan_state = {"busy": False, "time": time.time(), "found": found}
+            self.scan_state = {"busy": False, "time": time.time(), "found": found, "progress": 1.0}
             known = [f["name"] for f in found if f["name"]]
             new = [f["uri"] for f in found if not f["name"]]
             missing = [n for n in self.drones if n not in known]

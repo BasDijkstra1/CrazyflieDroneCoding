@@ -11,6 +11,7 @@ en roept on_data(dict) aan met metingen, met de namen van de Crazyflie-logvariab
 """
 
 import re
+import time
 
 import config
 from core.sensors import RANGE_NAMES
@@ -101,10 +102,14 @@ def merge_duplicates(uris, known_uris=()):
 
 
 RATES = (("250K", "DR_250KPS"), ("1M", "DR_1MPS"), ("2M", "DR_2MPS"))
+QUICK_RATES = ("2M",)        # snel zoeken: alleen 2M, de standaard van de Crazyflie (grondig: alle snelheden)
 QUICK_EXTRA = 4              # snel zoeken: ook de adressen E8 t/m EB naast het standaardadres
 THOROUGH_RANGE = 16          # grondig zoeken: alle adressen E7E7E7E7E0 t/m E7E7E7E7EF
 SCAN_PASSES = 2              # zoveel keer langs alle kanalen; een drone die één keer gemist wordt, wordt toch gevonden
 PROBE_TRIES = 6              # bekende drones: zoveel pogingen op hun eigen kanaal en adres
+SCAN_MAX_TIME = (20.0, 90.0) # s: snel / grondig zoeken stopt hoe dan ook na deze tijd
+SLOW_PACKET = 0.5            # s: duurt één pakketje langer, dan reageert de Crazyradio niet goed
+LINK_ARC = 3                 # zoveel herhalingen gebruikt cflib voor een verbinding (_nr_of_arc_retries)
 
 
 def dongle_count():
@@ -123,15 +128,20 @@ def _uri(dev, channel, rate, address):
     return f"radio://{dev}/{channel}/{rate}/{address:010X}"
 
 
-def scan(addresses, known_uris=(), thorough=False, progress=lambda text: None):
+def scan(addresses, known_uris=(), thorough=False, progress=lambda text, part=None: None):
     """
     Zoekt alle drones, met elke aangesloten Crazyradio.
 
     1. Bekende drones (uit de instellingen) worden direct benaderd op hun eigen kanaal en adres,
        meerdere keren. Dat is de betrouwbaarste manier om ze te vinden.
-    2. Daarna wordt gezocht op alle kanalen en alle snelheden, op het standaardadres, op elk adres
-       uit de instellingen en op een rij gangbare adressen (E8 t/m EB; bij grondig zoeken E0 t/m EF).
-       Dat gebeurt SCAN_PASSES keer, zodat een drone die één keer gemist wordt toch gevonden wordt.
+    2. Daarna wordt kanaal voor kanaal gezocht op het standaardadres, op elk adres uit de instellingen
+       en op een rij gangbare adressen (E8 t/m EB; bij grondig zoeken E0 t/m EF). Snel zoeken doet
+       alleen 2M, grondig zoeken alle snelheden. Dat gebeurt SCAN_PASSES keer.
+
+    De Crazyradio wordt gedeeld met de drones die al verbonden zijn. Daarom gaat elk pakketje los
+    door de wachtrij van cflib: verbonden drones blijven tussendoor gewoon bereikbaar. Zoeken stopt
+    na SCAN_MAX_TIME, en meteen als de Crazyradio niet meer antwoordt, zodat het nooit blijft hangen.
+    progress("", deel) krijgt de voortgang (deel van 0 tot 1), progress(tekst) een melding.
 
     Een Crazyradio hoort alleen drones met het adres dat hij probeert. Een drone met een heel
     ander adres vind je dus alleen als dat adres in de instellingen staat.
@@ -150,20 +160,29 @@ def scan(addresses, known_uris=(), thorough=False, progress=lambda text: None):
     else:
         sweep |= {DEFAULT_ADDRESS + i for i in range(1, QUICK_EXTRA + 1)}
     sweep = sorted(sweep)
+    rates = [r for r in RATES if thorough or r[0] in QUICK_RATES]
+    deadline = time.time() + SCAN_MAX_TIME[1 if thorough else 0]
+    steps = n * SCAN_PASSES * len(sweep) * len(rates)
+    done = 0
 
     found = []
 
     def add(uri):
-        if not any(same(uri, u) for u in found):
+        if not any(same_drone(uri, u) for u in found):
             found.append(uri)
 
-    def same(a, b):
-        return same_drone(a, b)
+    def ping(radio):
+        start = time.time()
+        ack = radio.send_packet((0xFF,))
+        if time.time() - start > SLOW_PACKET:
+            raise RuntimeError("De Crazyradio reageert niet goed. Haal hem uit de USB-poort, "
+                               "steek hem er weer in en zoek opnieuw")
+        return ack is not None and ack.ack
 
+    stopped = False
     for dev in range(n):
         radio = RadioManager.open(dev)
         try:
-            radio.set_arc(3)
             # 1. bekende drones rechtstreeks benaderen
             for uri in known_uris:
                 m = _URI.match(uri or "")
@@ -178,21 +197,42 @@ def scan(addresses, known_uris=(), thorough=False, progress=lambda text: None):
                 radio.set_address(_address_bytes(address))
                 radio.set_data_rate(getattr(crazyradio.Crazyradio, code))
                 for _ in range(PROBE_TRIES):
-                    ack = radio.send_packet((0xFF,))
-                    if ack is not None and ack.ack:
+                    if ping(radio):
                         add(_uri(dev, int(m.group(2)), rate, address))
                         break
-            # 2. alle kanalen afzoeken
+            # 2. kanaal voor kanaal afzoeken, met minder herhalingen per pakketje (sneller)
+            radio.set_arc(1)
             for _ in range(SCAN_PASSES):
                 for address in sweep:
                     radio.set_address(_address_bytes(address))
-                    for rate, code in RATES:
+                    for rate, code in rates:
                         radio.set_data_rate(getattr(crazyradio.Crazyradio, code))
-                        for channel in radio.scan_channels(0, 125, (0xFF,)):
-                            add(_uri(dev, channel, rate, address))
-                progress(f"Crazyradio {dev}: {len(found)} gevonden")
+                        for channel in range(126):
+                            if time.time() > deadline:
+                                stopped = True
+                                break
+                            radio.set_channel(channel)
+                            if ping(radio):
+                                add(_uri(dev, channel, rate, address))
+                        done += 1
+                        progress("", done / steps)
+                        if stopped:
+                            break
+                    if stopped:
+                        break
+                if stopped:
+                    break
         finally:
-            radio.close()
+            try:
+                radio.set_arc(LINK_ARC)      # verbonden drones weer met de gewone herhalingen
+                radio.close()
+            except Exception:
+                pass
+        if stopped:
+            break
+    if stopped:
+        progress(f"Zoeken gestopt na {SCAN_MAX_TIME[1 if thorough else 0]:.0f} s. Wat tot dan gevonden is, "
+                 "staat in de lijst")
     return found
 
 

@@ -35,6 +35,7 @@ OBSTACLE_SLOW = 0.25  # m: zo ver voor de obstakelgrens begint de drone (bij sti
 OBSTACLE_REACT = 0.6  # s: per m/s snelheid begint het afremmen zoveel eerder (reactietijd + uitrollen)
 OBSTACLE_PUSH = 0.15  # m/s: zo hard duwt de drone zich terug als hij binnen de grens komt
 ARM_WAIT = 1.0        # s tussen armen en opstijgen
+PARAM_WAIT = 10.0     # s: zo lang wachten op de parameterwaarden na het verbinden
 DEADMAN = 0.5         # s zonder stuurcommando -> stil hangen
 
 
@@ -188,6 +189,19 @@ class DroneLink:
         except Exception:
             self.params, self.logs = [], []
         present = []
+        # Parameterwaarden komen pas even na het verbinden binnen. get_value() wacht daar per
+        # parameter tot 60 s op; met ruim 20 decks kon verbinden dan minutenlang hangen. Hier
+        # wachten we hooguit PARAM_WAIT, en lezen we daarna alleen als de waarden er zijn.
+        param = self.scf.cf.param
+        end = time.time() + PARAM_WAIT
+        while not getattr(param, "is_updated", True) and time.time() < end:
+            time.sleep(0.1)
+        if not getattr(param, "is_updated", True):
+            self.decks_present = None
+            self.deck_results = {}
+            self.hub.log(f"{self.name}: decks konden niet gelezen worden (de drone antwoordt traag). "
+                         f"Verbreek en verbind opnieuw", "warn")
+            return
         for full in self.params:
             group, name = full.split(".", 1)
             if group != "deck" or not name.startswith("bc"):

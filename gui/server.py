@@ -62,6 +62,9 @@ async def handle_command(hub, ws, msg):
     elif kind == "connect_all":
         for d in hub.drones.values():
             background(d.connect)
+    elif kind in ("scan", "check_all") and hub.app["scripts"].running():
+        # Het script heeft de Crazyradio in gebruik; zoeken of verbinden zou mislukken of het script storen
+        hub.log("Er draait een script dat de Crazyradio gebruikt. Stop het script eerst, dan kun je zoeken", "warn")
     elif kind == "scan":
         background(hub.scan, bool(msg.get("thorough")))
     elif kind == "check_all":

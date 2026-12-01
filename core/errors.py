@@ -17,6 +17,9 @@ HINTS = [
     ("Access denied",
      "Windows geeft geen toegang tot de Crazyradio. Sluit de cfclient en andere scripts "
      "die de radio gebruiken, of installeer de driver opnieuw met Zadig."),
+    ("Resource busy",
+     "De Crazyradio is in gebruik door een ander programma (bijvoorbeeld de cfclient of een "
+     "script). Sluit dat programma en probeer opnieuw."),
     ("LIBUSB_ERROR",
      "Probleem met de USB-verbinding van de Crazyradio. Steek hem in een andere USB-poort "
      "en sluit de cfclient."),

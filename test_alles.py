@@ -308,6 +308,32 @@ def zoeken_verbinden_en_motortest():
 
 
 @test
+def zoeken_tegelijk_wacht_en_niet_tijdens_vliegen():
+    from gui.hub import Hub
+    hub = Hub(sim=True, echo=False)
+    first = {}
+    t = threading.Thread(target=lambda: first.setdefault("r", hub.scan()))
+    t.start()
+    time.sleep(0.2)
+    assert hub.scan_state["busy"]
+    second = hub.scan()                     # wacht op de lopende zoektocht in plaats van leeg terug te geven
+    t.join()
+    assert second and second == first["r"], (second, first)
+    assert not hub.scan_state["busy"] and hub.scan_state["progress"] == 1.0
+    a = hub.drones["A"]
+    assert a.connect()
+    time.sleep(1.0)
+    a.takeoff()
+    time.sleep(2.5)
+    before = hub.scan_state["time"]
+    hub.scan()
+    assert hub.scan_state["time"] == before and not hub.scan_state["busy"], "zoeken tijdens vliegen"
+    a.land()
+    time.sleep(3.0)
+    a.disconnect()
+
+
+@test
 def zonder_drone_zoeken_voegt_de_drone_toe():
     from gui.hub import Hub
     from drivers.crazyflie import merge_duplicates

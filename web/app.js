@@ -248,7 +248,7 @@ function renderScan(scan) {
   if (box.dataset.key === key) return;
   box.dataset.key = key;
   const when = scan.time ? new Date(scan.time * 1000).toLocaleTimeString('nl-NL') : '';
-  const head = scan.busy ? 'Zoeken…' : `${scan.found.length} gevonden om ${when}`;
+  const head = scan.busy ? `Zoeken… ${Math.round((scan.progress || 0) * 100)} %` : `${scan.found.length} gevonden om ${when}`;
   box.innerHTML = `<div class="head">${head}</div>` + scan.found.map(f => `<div class="row">
       <code title="${f.uri}">${f.uri}</code>
       ${f.name ? `<span class="tag">${f.name}</span>` : `<button class="btn btn-sm" data-add="${f.uri}">Toevoegen</button>`}
