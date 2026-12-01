@@ -1,4 +1,4 @@
-// 3D-weergave van een Crazyflie 2.1 met Flow deck en Multi-ranger deck.
+// 3D-weergave van een Crazyflie 2.1, met de decks die er echt op zitten.
 // Eenheden in de scène: 1 = 1 cm.
 // Assen: Crazyflie x (vooruit) = three x, Crazyflie z (omhoog) = three y,
 // Crazyflie y (links) = three -z.
@@ -56,7 +56,213 @@ function buildProp(color) {
   return g;
 }
 
-function buildCrazyflie(accent) {
+// ------------------------------------------------------------ decks
+// Vormen naar de foto's en maten op bitcraze.io, vereenvoudigd in dezelfde stijl als de drone.
+// Welk deck boven of onder zit: zoals Bitcraze het aanraadt. Het Flow deck en de Z-ranger zitten
+// altijd onderaan (ze moeten de vloer zien), de Multi-ranger altijd bovenaan.
+
+const TOP_ORDER = ['bcBuzzer', 'bcUSD', 'bcAI', 'bcLoco', 'bcActiveMarker', 'bcColorLedTop', 'bcLighthouse4', 'bcMultiranger'];
+const BOTTOM_ORDER = ['bcLedRing', 'bcColorLedBot', 'bcZRanger', 'bcZRanger2', 'bcFlow', 'bcFlow2'];
+const DEFAULT_DECKS = ['bcFlow2', 'bcMultiranger'];   // zolang we niet weten wat erop zit
+const STEP = 0.6;                                     // cm tussen twee decks (de pinnen)
+
+function glowMat(color, base = 0.25) {
+  const m = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: color, emissiveIntensity: base, roughness: 0.4 });
+  m.userData.base = base;
+  return m;
+}
+
+function lensMat(accent) {
+  return new THREE.MeshStandardMaterial({ color: 0x111111, emissive: accent, emissiveIntensity: 0.35 });
+}
+
+function tof(black, lens, x, y, z, ry = 0, w = 0.62) {
+  // VL53L1x-afstandssensor: zwart blokje met een lensje naar buiten
+  const s = box(w, 0.32, 0.36, black, x, y, z);
+  s.rotation.y = ry;
+  const l = new THREE.Mesh(new THREE.CircleGeometry(0.08, 12), lens);
+  l.position.set(w / 2 - 0.125, 0, 0);
+  l.rotation.y = Math.PI / 2;
+  s.add(l);
+  return s;
+}
+
+const DECK_BUILDERS = {
+  bcMultiranger(m, accent) {
+    // Vierkant deck met vijf afstandssensoren: voor, achter, links, rechts en omhoog
+    const g = new THREE.Group();
+    const lens = lensMat(accent);
+    g.add(box(3.1, 0.12, 3.1, m.pcb));
+    g.add(tof(m.black, lens, 1.4, 0.1, 0, 0));
+    g.add(tof(m.black, lens, -1.4, 0.1, 0, Math.PI));
+    g.add(tof(m.black, lens, 0, 0.1, -1.4, Math.PI / 2));
+    g.add(tof(m.black, lens, 0, 0.1, 1.4, -Math.PI / 2));
+    const top = tof(m.black, lens, 0, 0.22, 0, 0);
+    top.rotation.z = Math.PI / 2;
+    g.add(top);
+    g.userData.ranger = 0.1;
+    return g;
+  },
+  bcFlow2(m, accent) {
+    // Klein deck onder de drone: optische sensor (PMW3901) en hoogtemeter (VL53L1x)
+    const g = new THREE.Group();
+    const lens = lensMat(accent);
+    g.add(box(2.1, 0.1, 2.1, m.pcb));
+    g.add(box(0.5, 0.22, 0.5, m.black, 0.35, -0.12, 0));
+    g.add(cylinder(0.14, 0.15, lens, 0.35, -0.25, 0, 12));
+    g.add(box(0.36, 0.2, 0.3, m.black, -0.45, -0.1, 0));
+    g.userData.floor = -0.3;
+    return g;
+  },
+  bcZRanger2(m, accent) {
+    // Alleen de hoogtemeter
+    const g = new THREE.Group();
+    g.add(box(2.1, 0.1, 2.1, m.pcb));
+    const s = box(0.36, 0.2, 0.3, m.black, 0, -0.1, 0);
+    const l = new THREE.Mesh(new THREE.CircleGeometry(0.08, 12), lensMat(accent));
+    l.position.set(0, -0.101, 0);
+    l.rotation.x = Math.PI / 2;
+    s.add(l);
+    g.add(s);
+    g.userData.floor = -0.2;
+    return g;
+  },
+  bcBuzzer(m) {
+    // Klein deck (25 x 27 mm) met een platte ronde piëzo-zoemer
+    const g = new THREE.Group();
+    g.add(box(2.5, 0.1, 2.7, m.pcb));
+    g.add(cylinder(0.62, 0.3, mat(0x1d1f23, { roughness: 0.3 }), 0, 0.2, 0, 32));
+    g.add(cylinder(0.12, 0.31, mat(0x0b0c0e), 0, 0.2, 0, 16));     // geluidsgaatje
+    return g;
+  },
+  bcUSD(m) {
+    // Micro SD deck: metalen kaarthouder, de kaart steekt er aan de achterkant uit
+    const g = new THREE.Group();
+    g.add(box(2.3, 0.1, 2.6, m.pcb));
+    g.add(box(1.25, 0.16, 1.2, m.metal, -0.3, 0.13, 0));
+    g.add(box(1.1, 0.08, 1.0, mat(0x2d4fa3), -0.95, 0.12, 0));
+    return g;
+  },
+  bcAI(m, accent) {
+    // AI-deck: lang deck (52 x 30 mm), camera vooraan, GAP8-chip en ESP32-module (zilveren kapje)
+    const g = new THREE.Group();
+    g.add(box(5.2, 0.12, 3.0, m.pcb));
+    const cam = box(0.7, 0.55, 0.7, m.black, 2.2, 0.33, 0);
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.25, 20), lensMat(accent));
+    lens.rotation.z = Math.PI / 2;
+    lens.position.set(0.45, 0.05, 0);
+    cam.add(lens);
+    g.add(cam);
+    g.add(box(0.75, 0.12, 0.75, m.black, 0.6, 0.12, 0));                    // GAP8
+    g.add(box(1.4, 0.22, 1.0, m.metal, -1.3, 0.17, 0.2));                  // ESP32 (NINA)
+    const led = glowMat(0x37e36b, 0.5);
+    g.add(box(0.12, 0.08, 0.12, led, -0.2, 0.1, -1.1));
+    g.add(box(0.12, 0.08, 0.12, led, 0.1, 0.1, -1.1));
+    g.userData.glow = [led];
+    return g;
+  },
+  bcLighthouse4(m) {
+    // Lighthouse deck: vier lichtsensoren in de hoeken
+    const g = new THREE.Group();
+    g.add(box(3.1, 0.12, 3.1, m.pcb));
+    for (const [x, z] of [[1.15, 1.15], [1.15, -1.15], [-1.15, 1.15], [-1.15, -1.15]]) {
+      g.add(box(0.5, 0.2, 0.5, m.black, x, 0.15, z));
+      g.add(box(0.3, 0.02, 0.3, mat(0x6f7480, { metalness: 0.4, roughness: 0.2 }), x, 0.26, z));
+    }
+    return g;
+  },
+  bcLoco(m) {
+    // Loco deck: UWB-module (DWM1000) met de antenne naar voren
+    const g = new THREE.Group();
+    g.add(box(3.1, 0.12, 3.1, m.pcb));
+    g.add(box(1.6, 0.25, 2.2, m.metal, -0.4, 0.18, 0));
+    g.add(box(0.8, 0.12, 1.4, m.white, 1.05, 0.12, 0));
+    return g;
+  },
+  bcActiveMarker(m) {
+    // Active marker deck: vier infrarood-LED's op pootjes
+    const g = new THREE.Group();
+    g.add(box(3.1, 0.12, 3.1, m.pcb));
+    const ir = glowMat(0x9b2d2d, 0.3);
+    for (const [x, z] of [[1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]]) {
+      g.add(cylinder(0.1, 0.6, m.black, x, 0.35, z, 10));
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), ir);
+      led.position.set(x, 0.75, z);
+      g.add(led);
+    }
+    g.userData.glow = [ir];
+    return g;
+  },
+  bcLedRing(m, accent) {
+    // LED-ring deck: rond, 12 RGB-LED's naar beneden en 2 witte koplampen naar voren
+    const g = new THREE.Group();
+    g.add(cylinder(1.65, 0.1, m.pcb, 0, 0, 0, 40));
+    const rgb = glowMat(accent, 0.15);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      g.add(box(0.32, 0.14, 0.32, rgb, Math.cos(a) * 1.3, -0.1, Math.sin(a) * 1.3));
+    }
+    const head = glowMat(0xffffff, 0.1);
+    for (const z of [0.35, -0.35]) g.add(box(0.2, 0.3, 0.3, head, 1.55, 0, z));
+    g.userData.glow = [rgb, head];
+    return g;
+  },
+  bcColorLedBot(m, accent) {
+    // Color LED deck: één felle LED onder een ronde lichtkap
+    const g = new THREE.Group();
+    g.add(box(3.4, 0.1, 3.4, m.pcb));
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1.1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: 0xf2f2f2, emissive: accent, emissiveIntensity: 0.1,
+                                       transparent: true, opacity: 0.85, roughness: 0.8 }));
+    dome.material.userData.base = 0.1;
+    dome.rotation.x = Math.PI;               // kap naar beneden
+    g.add(dome);
+    g.userData.glow = [dome.material];
+    g.userData.depth = 1.15;
+    return g;
+  },
+};
+DECK_BUILDERS.bcFlow = DECK_BUILDERS.bcFlow2;
+DECK_BUILDERS.bcZRanger = DECK_BUILDERS.bcZRanger2;
+DECK_BUILDERS.bcColorLedTop = (m, accent) => {
+  const g = DECK_BUILDERS.bcColorLedBot(m, accent);
+  g.children[1].rotation.x = 0;              // kap naar boven
+  g.userData.depth = 0.1;
+  return g;
+};
+
+function addDecks(drone, decks, accent, m) {
+  const ids = decks || DEFAULT_DECKS;
+  drone.userData.glow = [];
+  drone.userData.sensors = { ranger: null, floor: null };
+  let top = 1.38;
+  for (const id of TOP_ORDER.filter(d => ids.includes(d))) {
+    const g = DECK_BUILDERS[id](m, accent);
+    g.position.y = top;
+    drone.add(g);
+    if (g.userData.ranger !== undefined) drone.userData.sensors.ranger = top + g.userData.ranger;
+    drone.userData.glow.push(...(g.userData.glow || []));
+    top += STEP;
+  }
+  // Onbekende decks (servo, GPS, ...): een kaal printje bovenop
+  for (const id of ids.filter(d => !TOP_ORDER.includes(d) && !BOTTOM_ORDER.includes(d))) {
+    drone.add(box(2.6, 0.1, 2.6, m.pcb, 0, top, 0));
+    top += STEP;
+  }
+  let bottom = -0.55, lowest = -1.1;
+  for (const id of BOTTOM_ORDER.filter(d => ids.includes(d))) {
+    const g = DECK_BUILDERS[id](m, accent);
+    g.position.y = bottom;
+    drone.add(g);
+    if (g.userData.floor !== undefined) drone.userData.sensors.floor = bottom + g.userData.floor;
+    drone.userData.glow.push(...(g.userData.glow || []));
+    lowest = Math.min(lowest, bottom - (g.userData.depth ?? 0.3));
+    bottom -= Math.max(STEP, (g.userData.depth ?? 0) + 0.2);
+  }
+  drone.userData.bottom = lowest;
+}
+
+function buildCrazyflie(accent, decks) {
   const drone = new THREE.Group();
   const pcb = mat(0x17191d, { roughness: 0.45 });
   const pcbEdge = mat(0x2a2d33);
@@ -118,37 +324,8 @@ function buildCrazyflie(accent) {
     for (let k = -4; k <= 4; k++) drone.add(box(0.07, 0.25, 0.07, gold, k * 0.3, 1.25, s * 1.42));
   }
 
-  // Multi-ranger deck
-  const ranger = new THREE.Group();
-  ranger.position.y = 1.38;
-  ranger.add(box(3.1, 0.12, 3.1, pcb));
-  const lens = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: accent, emissiveIntensity: 0.35 });
-  const sensorBox = (x, y, z, ry) => {
-    const s = box(0.62, 0.32, 0.36, black, x, y, z);
-    s.rotation.y = ry;
-    const l = new THREE.Mesh(new THREE.CircleGeometry(0.08, 12), lens);
-    l.position.set(0.185, 0, 0);
-    l.rotation.y = Math.PI / 2;
-    s.add(l);
-    return s;
-  };
-  ranger.add(sensorBox(1.4, 0.1, 0, 0));
-  ranger.add(sensorBox(-1.4, 0.1, 0, Math.PI));
-  ranger.add(sensorBox(0, 0.1, -1.4, Math.PI / 2));
-  ranger.add(sensorBox(0, 0.1, 1.4, -Math.PI / 2));
-  const top = sensorBox(0, 0.22, 0, 0);
-  top.rotation.z = Math.PI / 2;
-  ranger.add(top);
-  drone.add(ranger);
-
-  // Flow deck eronder
-  const flow = new THREE.Group();
-  flow.position.y = -0.55;
-  flow.add(box(2.1, 0.1, 2.1, pcb));
-  flow.add(box(0.5, 0.22, 0.5, black, 0.35, -0.12, 0));                 // optische sensor
-  flow.add(cylinder(0.14, 0.15, lens, 0.35, -0.25, 0, 12));
-  flow.add(box(0.36, 0.2, 0.3, black, -0.45, -0.1, 0));                 // ToF hoogtesensor
-  drone.add(flow);
+  // Decks: welke erop zitten bepaalt hoe de drone eruitziet. Bovenop en eronder stapelen ze op elkaar.
+  addDecks(drone, decks, accent, { pcb, black, white, metal, gold });
 
   return drone;
 }
@@ -212,7 +389,8 @@ export class Drone3D {
     window.addEventListener('themechange', () => this._applyTheme());
 
     this.accent = 0x4ea7fc;
-    this.drone = buildCrazyflie(this.accent);
+    this.decks = null;
+    this.drone = buildCrazyflie(this.accent, this.decks);
     this.scene.add(this.drone);
     this.drone.rotation.order = 'YZX';
     this._buildRays();
@@ -228,13 +406,39 @@ export class Drone3D {
 
   setAccent(hex) {
     if (hex === this.accent) return;
-    this.scene.remove(this.drone);
     this.accent = hex;
+    this._rebuild();
+  }
+
+  // decks: lijst met deck-namen zoals de firmware ze noemt (bcMultiranger, bcBuzzer, ...), of null als
+  // we het nog niet weten. Dan staat er een drone met Flow deck en Multi-ranger.
+  setDecks(decks) {
+    const key = decks ? [...decks].sort().join(',') : null;
+    if (key === (this.decks ? [...this.decks].sort().join(',') : null)) return;
+    this.decks = decks ? [...decks] : null;
+    this._rebuild();
+  }
+
+  _rebuild() {
+    const rot = this.drone.rotation.clone();
+    this.scene.remove(this.drone);
     const rays = this.rays;
-    this.drone = buildCrazyflie(hex);
+    this.drone = buildCrazyflie(this.accent, this.decks);
     this.drone.rotation.order = 'YZX';
+    this.drone.rotation.copy(rot);
     for (const key in rays) this.drone.add(rays[key].group);
     this.scene.add(this.drone);
+    this._placeRays();
+  }
+
+  // Stralen vanaf de sensoren die er echt zijn: Multi-ranger rondom en omhoog, Flow/Z-ranger omlaag
+  _placeRays() {
+    const sn = this.drone.userData.sensors;
+    for (const [key, ray] of Object.entries(this.rays)) {
+      const y = key === 'down' ? sn.floor : sn.ranger;
+      ray.present = y !== null;
+      if (y !== null) ray.origin.y = key === 'up' ? y + 0.3 : y;
+    }
   }
 
   setCameraMode(mode) {
@@ -261,6 +465,7 @@ export class Drone3D {
       this.drone.add(group);
       this.rays[key] = { group, line, plate, edge, origin: new THREE.Vector3(...s.origin), dir: new THREE.Vector3(...s.dir) };
     }
+    this._placeRays();
   }
 
   update(t) {
@@ -281,8 +486,8 @@ export class Drone3D {
       pos.needsUpdate = true;
       ray.line.material.color.setHex(color);
       ray.line.material.opacity = valid ? 0.9 : 0.12;
-      ray.line.visible = this.target.connected;
-      ray.plate.visible = valid && d * 100 <= MAX_RANGE_CM && key !== 'down';
+      ray.line.visible = this.target.connected && ray.present;
+      ray.plate.visible = ray.present && valid && d * 100 <= MAX_RANGE_CM && key !== 'down';
       ray.plate.position.copy(end);
       ray.plate.lookAt(this.drone.localToWorld(ray.origin.clone()));
       ray.plate.material.color.setHex(color);
@@ -305,8 +510,9 @@ export class Drone3D {
 
     // Vloer op de juiste hoogte, en meeschuiven met x/y
     const zcm = Math.max(c.z, 0) * 100;
-    this.floor.position.set(-((t.x * 100) % 10), -zcm - 1.1, ((t.y * 100) % 10));
-    this.shadow.position.y = -zcm - 1.0;
+    const feet = Math.min(this.drone.userData.bottom ?? -1.1, -1.1);   // laagste punt: motoren of onderste deck
+    this.floor.position.set(-((t.x * 100) % 10), -zcm + feet, ((t.y * 100) % 10));
+    this.shadow.position.y = -zcm + feet + 0.1;
     const s = 1 + zcm / 120;
     this.shadow.scale.set(s, s, s);
     this.shadow.material.opacity = (this.shadowBase ?? 0.45) / s;
@@ -318,6 +524,8 @@ export class Drone3D {
       p.userData.disc.material.opacity = Math.min(m * 0.35, 0.22);
     });
     this.drone.userData.leds.forEach(l => { l.material.emissiveIntensity = t.led ? 3 : 0.6; });
+    // LED-ring, Color LED en de LED's van de AI-deck lichten op met de LED-knop
+    this.drone.userData.glow.forEach(g => { g.emissiveIntensity = t.led ? 2.5 : g.userData.base ?? 0.25; });
 
     this._updateRays();
 

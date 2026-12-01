@@ -355,6 +355,7 @@ function renderSelected() {
   $('scene-empty').style.opacity = live ? 0 : 1;
   $('scene-empty').textContent = t.status === 'connecting' ? 'Verbinden…' : 'Niet verbonden';
 
+  view.setDecks(t.decks ? t.decks.map(d => d.id) : null);
   view.update({
     roll: t.roll, pitch: t.pitch, yaw: t.yaw, x: t.x ?? 0, y: t.y ?? 0, z: t.z,
     motors: t.motors, led: t.led, connected: live,
