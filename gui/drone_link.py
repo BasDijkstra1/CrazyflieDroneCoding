@@ -26,7 +26,7 @@ from drivers import log_names, open_link, param_names, watch_log
 from gui.aideck import CameraStream
 
 GYRO_STILL = 4.0      # graden per seconde: daaronder staat de drone stil
-SETTLE_XY = 0.01      # m: zoveel mag x of y in een seconde schommelen voor het opstijgen
+SETTLE_XY = 0.01      # m: schommelen x of y meer, dan staat dat in het logboek (geen weigering)
 SETTLE_Z = 0.03       # m: idem voor de hoogte (de hoogtemeter ruist op de grond meer)
 MAX_YAW_RATE = 90.0   # graden/s
 MAX_CLIMB = 0.5       # m/s
@@ -789,7 +789,8 @@ class DroneLink:
         1. Wacht tot hij stilstaat (gyroscoop en versnellingsmeter rustig). Een drone die tijdens het
            resetten beweegt, begint met een verkeerde positie en drijft daarna weg.
         2. Zet de Kalman-schatter aan: die combineert gyroscoop, versnellingsmeter, Flow deck en hoogtemeter.
-        3. Reset de positie en wacht tot de schatting rustig is (minder dan 1 cm spreiding in een seconde).
+        3. Zet het Flow deck tot 15 cm uit, reset de positie en wacht tot de hoogte rustig is
+           (minder dan 3 cm spreiding in een seconde). x en y tellen niet mee, zie hieronder.
         Geeft (ok, uitleg) terug.
         """
         end = time.time() + timeout
@@ -819,7 +820,13 @@ class DroneLink:
         if self.flow_ground_mode(True):
             self.hub.log(f"{self.name}: opstijgen op IMU en hoogtemeter, Flow deck komt erbij op "
                          f"{FLOW_ON_HEIGHT * 100:.0f} cm")
+        elif "motion.disable" not in (self.params or []):
+            self.hub.log(f"{self.name}: deze firmware kan het Flow deck niet tijdelijk uitzetten "
+                         f"(motion.disable ontbreekt); opstijgen gaat met het Flow deck aan", "warn")
         self.reset_estimator()
+        # Alleen de hoogte moet rustig zijn. x en y schommelen op de grond vaak flink: de camera van het
+        # Flow deck ziet vlak boven de vloer te weinig, en zonder die camera loopt de IMU-schatting langzaam
+        # weg. Dat corrigeert het Flow deck vanaf 15 cm vanzelf, dus daarvoor weigeren we niet meer.
         samples = []
         while time.time() < end:
             t = self.snapshot()
@@ -829,17 +836,17 @@ class DroneLink:
             if len(samples) >= 5 and time.time() - samples[0][0] > 0.8:
                 spread_xy = max(max(s_[i] for s_ in samples) - min(s_[i] for s_ in samples) for i in (1, 2))
                 spread_z = max(s_[3] for s_ in samples) - min(s_[3] for s_ in samples)
-                # De hoogtemeter ruist vlak boven de grond meer dan de positie: z mag 3 cm, x en y 1 cm
-                if spread_xy < SETTLE_XY and spread_z < SETTLE_Z:
+                if spread_z < SETTLE_Z:
+                    if spread_xy >= SETTLE_XY:
+                        self.hub.log(f"{self.name}: x/y schommelen op de grond {spread_xy * 100:.0f} cm; "
+                                     f"in de lucht corrigeert het Flow deck dat")
+                    self.reset_estimator()       # vlak voor het opstijgen nog één keer op nul
                     self.hub.log(f"{self.name}: staat stil, positie vergrendeld", "ok")
                     return True, ""
             time.sleep(0.1)
-        detail = ""
-        if len(samples) >= 2:
-            detail = (f" (spreiding x/y {spread_xy * 100:.1f} cm, hoogte {spread_z * 100:.1f} cm)"
-                      if "spread_xy" in locals() else "")
-        return False, ("De positieschatting wordt niet rustig" + detail + ". Heeft de drone een Flow deck, "
-                       "ligt er een vloer met een patroon onder en is het licht genoeg?")
+        detail = (f" (hoogte schommelt {spread_z * 100:.1f} cm)" if "spread_z" in locals() else "")
+        return False, ("De hoogtemeting wordt niet rustig" + detail + ". Zit het Flow deck goed vast onder "
+                       "de drone en ligt hij plat op een vlakke ondergrond?")
 
     def reset_estimator(self):
         self.param_set("kalman.resetEstimation", 1, quiet=True)
