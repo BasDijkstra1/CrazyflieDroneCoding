@@ -26,6 +26,25 @@ boven het plafond, het plafond niet boven de vaste grens. De hoogte kan nergens 
 | Automatisch landen onder | 3,4 V | 3,4 V | 3,0 V |
 | Opstijgen vanaf | 3,7 V | 3,7 V | 3,3 V |
 
+## Mapping met twee drones
+
+Zet in Admin **Mapping** en **Meerdere drones gebruiken** aan. De eerste drone krijgt 0,4 m als
+vlieghoogte, de tweede 0,6 m. Dat verschil van 20 cm is de belangrijkste bescherming tegen botsen,
+want de drones weten elkaars plek alleen uit hun eigen schatting, en die loopt weg.
+
+Zo test je het de eerste keer:
+
+1. Meet de kamer op en vul breedte en lengte in bij Instellingen.
+2. Zet beide drones op hun startplek uit Instellingen, met de voorkant dezelfde kant op (langs de
+   x-as). Leg tape op de vloer, zodat je ze de volgende keer op precies dezelfde plek zet.
+3. Doe eerst een missie met één drone, daarna met de andere, elk met een korte vliegtijd (30 s).
+4. Pas dan beide samen, weer eerst 30 s. Houd een vinger bij de spatiebalk.
+5. Kijk na de vlucht op de kaart of de muren die de twee drones zagen op dezelfde plek liggen. Zie je
+   een muur dubbel, een stukje verschoven, dan klopt een startplek of startrichting niet.
+
+Vliegt de hoge drone recht boven de lage, dan duwt zijn luchtstroom de lage drone omlaag. Kort is dat
+geen probleem; blijft het gebeuren, zet de tweede drone dan hoger (maximaal 1,2 m).
+
 ## Schoon starten
 
 Staat **Schoon starten** aan, dan wist het paneel na elke herstart van de laptop de instellingen, de

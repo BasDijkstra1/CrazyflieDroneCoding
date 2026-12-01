@@ -19,6 +19,7 @@ from core.drone_state import SharedState
 from core.errors import explain
 from core.flight import fly
 from core.mapping import LiveMapper
+from gui.drone_link import ARM_WAIT
 
 
 class Mission:
@@ -204,6 +205,11 @@ class Mission:
                 self.hub.log(f"{drone.name}: kan niet opstijgen. {why}", "error")
                 self.shared.stop_drone(drone.name)
                 return
+            # Net gearmd: de Brushless heeft even nodig voordat de motoren reageren (net als bij handbesturing)
+            wait = ARM_WAIT - (time.time() - drone._armed_at)
+            end = time.time() + max(wait, 0.0)
+            while time.time() < end and not self.shared.stop_event.is_set():
+                time.sleep(0.05)
             fly(drone.flight_scf(), drone.name, drone.cfg, self.shared, all_cfgs, pattern)
         except Exception as e:
             self.hub.log(f"{drone.name}: fout in missie. {explain(e)}", "error")
