@@ -123,7 +123,16 @@ async def handle_command(hub, ws, msg):
     elif kind == "reset_estimator":
         background(drone.reset_estimator)
     elif kind == "param_set":
-        background(drone.param_set, msg["name"], msg["value"])
+        # Tijdens het vliegen geen parameters: een verkeerde waarde (bijv. motorPowerSet) kan hem laten vallen
+        if drone.mode != "idle":
+            hub.log(f"{drone.name}: parameters schrijven kan alleen als de drone op de grond staat", "warn")
+            return
+        try:
+            value = float(str(msg.get("value", "")).replace(",", "."))
+        except ValueError:
+            hub.log(f"{drone.name}: de waarde voor {msg.get('name')} moet een getal zijn", "warn")
+            return
+        background(drone.param_set, msg["name"], int(value) if value.is_integer() else value)
     elif kind == "param_get":
         async def read():
             reply = {"type": "param", "drone": drone.name, "name": msg["name"]}
@@ -145,6 +154,7 @@ async def websocket(request):
     hub.clients.add(ws)
     await ws.send_str(json.dumps(hub.config_message()))
     await ws.send_str(json.dumps({"type": "script_status", **request.app["scripts"].status()}))
+    await ws.send_str(json.dumps({"type": "logs", "logs": list(hub.log_history)}))   # logboek na verversen
     try:
         async for message in ws:
             if message.type == WSMsgType.TEXT:
@@ -189,6 +199,7 @@ async def get_settings(request):
         "defaults": config.DEFAULTS,
         "limits": config.limits_info(),
         "mapping": bool(admin.get("mapping_enabled")),
+        "drone_max": config.drone_max(),
         "controller_actions": {"axes": config.CONTROLLER_AXIS_ACTIONS, "buttons": config.CONTROLLER_BUTTON_ACTIONS},
     })
 
@@ -247,6 +258,10 @@ async def on_startup(app):
     asyncio.get_running_loop().run_in_executor(None, app["hub"].scan)
     # Xbox-controller via USB, gelezen door het paneel zelf (gui/gamepad.py)
     app["hub"].loop = asyncio.get_running_loop()
+    loop = asyncio.get_running_loop()
+    hub = app["hub"]
+    # Nieuwe instellingen (bijv. een drone die vanzelf is toegevoegd) meteen naar alle browsers
+    hub.on_config = lambda: asyncio.run_coroutine_threadsafe(broadcast(app, json.dumps(hub.config_message())), loop)
     app["hub"].gamepad.start()
 
 

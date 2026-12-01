@@ -34,9 +34,11 @@
       <span id="sim-badge" class="badge hidden">Simulatie</span>
     </div>
     <button id="manual-open" class="btn btn-ghost btn-manual" title="Handleiding in een zijpaneel">Handleiding</button>
-    <button id="fs-toggle" class="btn btn-ghost" title="Volledig scherm aan of uit (F11)">⛶</button>
+    <button id="fs-toggle" class="btn btn-ghost icon-btn" title="Volledig scherm aan of uit (F11)" aria-label="Volledig scherm">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     <button id="open-sessions" class="btn btn-ghost">Eerdere vluchten</button>
-    <button id="theme-toggle" class="btn btn-ghost theme-toggle" title="Licht of donker">◐</button>
+    <button id="theme-toggle" class="btn btn-ghost theme-toggle icon-btn" title="Licht of donker" aria-label="Licht of donker">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
     <button id="open-settings" class="btn btn-ghost">Instellingen</button>
     <button id="admin-open" class="btn btn-ghost" title="Systeeminstellingen (wachtwoord nodig)">Admin</button>
     <button id="emergency" class="btn btn-stop" title="Alle motoren direct uit en ontarmen. De drones vallen naar beneden.">Noodstop <kbd>Space</kbd></button>
@@ -50,9 +52,9 @@
         <div id="drone-list" class="drone-list"></div>
         <button id="check-all" class="btn btn-primary block-sm">Zoeken, verbinden en motortest</button>
         <div class="btn-row three mt-sm">
-          <button id="scan" class="btn btn-sm">Alleen zoeken</button>
-          <button id="scan-deep" class="btn btn-sm" title="Zoekt ook op alle adressen E7E7E7E7E0 t/m EF. Duurt langer.">Grondig zoeken</button>
-          <button id="connect-all" class="btn btn-sm">Alles verbinden</button>
+          <button id="scan" class="btn btn-sm" title="Alleen zoeken, niet verbinden">Zoeken</button>
+          <button id="scan-deep" class="btn btn-sm" title="Grondig zoeken: ook op alle adressen E7E7E7E7E0 t/m EF. Duurt langer.">Grondig</button>
+          <button id="connect-all" class="btn btn-sm" title="Alle drones uit de lijst verbinden">Verbinden</button>
         </div>
         <div id="scan-box" class="scan hidden"></div>
       </section>
@@ -281,15 +283,15 @@
       <div class="sc-bar">
         <span id="sc-name" class="mono grow-1">Geen script gekozen</span>
         <span class="help-key">Ctrl+S opslaan · Ctrl+Enter uitvoeren · Ctrl+Shift+Enter simuleren</span>
-        <button id="sc-save" class="btn btn-sm">Opslaan</button>
-        <button id="sc-delete" class="btn btn-sm btn-danger-soft">Verwijderen</button>
+        <button disabled id="sc-save" class="btn btn-sm">Opslaan</button>
+        <button disabled id="sc-delete" class="btn btn-sm btn-danger-soft">Verwijderen</button>
         <select id="sc-world" class="select select-sm" title="Kamer voor de simulatie">
           <option value="doos">Kamer met doos</option>
           <option value="leeg">Lege kamer</option>
         </select>
-        <button id="sc-sim-run" class="btn btn-sm" title="Het script uitvoeren met een nagebootste drone op het scherm. Botsen kan.">Simuleren</button>
-        <button id="sc-run" class="btn btn-sm btn-primary" title="Het script uitvoeren met de echte drone">Uitvoeren</button>
-        <button id="sc-stop" class="btn btn-sm">Stop</button>
+        <button disabled id="sc-sim-run" class="btn btn-sm" title="Het script uitvoeren met een nagebootste drone op het scherm. Botsen kan.">Simuleren</button>
+        <button disabled id="sc-run" class="btn btn-sm btn-primary" title="Het script uitvoeren met de echte drone">Uitvoeren</button>
+        <button disabled id="sc-stop" class="btn btn-sm">Stop</button>
       </div>
       <div class="editor">
         <pre id="code-gutter" aria-hidden="true">1</pre>

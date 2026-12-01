@@ -88,6 +88,7 @@ class DroneLink:
         self._armed_at = 0.0      # wanneer de drone voor het laatst gearmd is
         self._flow_off = False    # Flow deck tijdelijk uit voor het opstijgen (zie flow_ground_mode)
         self._near_since = {}     # per kant: sinds wanneer er een obstakel binnen de grens is
+        self._blocked_logged = {} # per melding: wanneer hij voor het laatst in het logboek kwam
         self.scf = None
         self.guard = None
         self.led_on = False
@@ -494,9 +495,10 @@ class DroneLink:
             self.hub.log(f"{self.name}: opstijgen geweigerd, los eerst de punten hierboven op", "warn")
             return
         if self.decks_present is None or any(d in deck_info.POSITION_DECKS for d in self.decks_present):
-            ok, why = self.settle_estimator()
+            ok, why = self.settle_estimator(abort=lambda: self._stop_at >= asked or self.status != "connected")
             if not ok:
-                self.hub.log(f"{self.name}: opstijgen geweigerd. {why}", "warn")
+                self.hub.log(f"{self.name}: opstijgen afgebroken" if why == "afgebroken"
+                             else f"{self.name}: opstijgen geweigerd. {why}", "warn")
                 if self._flow_off:
                     self.flow_ground_mode(False)
                 return
@@ -516,7 +518,7 @@ class DroneLink:
         threading.Thread(target=self._manual_loop, daemon=True).start()
         if self._flow_off:
             threading.Thread(target=self._flow_back_on, args=(time.time(),), daemon=True).start()
-        self.hub.log(f"{self.name}: opstijgen naar {self.target_z:.2f} m")
+
 
     def move(self, vx, vy, yaw, dz):
         if self.mode != "manual":
@@ -663,9 +665,10 @@ class DroneLink:
                     platform.send_arming_request(False)
                 except Exception:
                     pass
+        flying = self.mode != "idle" or (self.t.get("z") or 0) > 0.1
         if self.mode == "mission":
             self.hub.mission.stop_drone(self.name)
-        self.hub.log(f"{self.name}: motoren uit en ontarmd", "error")
+        self.hub.log(f"{self.name}: motoren uit en ontarmd" + (", de drone valt" if flying else ""), "error")
 
     def _manual_loop(self):
         cmd = self.guard
@@ -683,10 +686,11 @@ class DroneLink:
             # Net gearmd: de firmware heeft even nodig voordat de motoren reageren.
             wait = ARM_WAIT - (time.time() - self._armed_at)
             if wait > 0:
-                self.hub.log(f"{self.name}: gearmd, opstijgen over {wait:.1f} s")
                 end = time.time() + wait
                 while time.time() < end and not self._land_request.is_set():
                     time.sleep(0.05)
+            if not self._land_request.is_set():
+                self.hub.log(f"{self.name}: opstijgen naar {self.target_z:.2f} m")
             steps = int(config.TAKEOFF_TIME * config.LOOP_HZ)
             for i in range(1, steps + 1):
                 if self._land_request.is_set():
@@ -730,7 +734,9 @@ class DroneLink:
                 vx, vy, yaw, dz = self._cmd if fresh else (0.0, 0.0, 0.0, 0.0)
                 vx, vy, reason = self.limit(vx, vy)
                 if reason != self.blocked:
-                    if reason:
+                    # Dezelfde melding hooguit eens per 5 s: bij een muur wisselt hij anders steeds aan en uit
+                    if reason and now - self._blocked_logged.get(reason, 0) > 5.0:
+                        self._blocked_logged[reason] = now
                         self.hub.log(f"{self.name}: {reason}, die kant op kan niet", "warn")
                     self.blocked = reason
                 self.target_z = _clamp(self.target_z + dz * (now - last), MIN_HEIGHT, config.MAX_HEIGHT)
@@ -766,7 +772,7 @@ class DroneLink:
                 self.mode = "idle"
             if self.status == "flying":
                 self._set_status("connected")
-                if spun:
+                if spun and not cmd.killed:
                     self.hub.log(f"{self.name}: geland", "ok")
 
     # ------------------------------------------------------------ missie
@@ -836,7 +842,7 @@ class DroneLink:
                 if self.mode != "idle":
                     self.hub.log(f"{self.name}: Flow deck doet weer mee")
 
-    def settle_estimator(self, timeout=10.0):
+    def settle_estimator(self, timeout=10.0, abort=lambda: False):
         """
         Zorgt dat de drone weet waar hij staat voordat hij opstijgt.
 
@@ -850,6 +856,8 @@ class DroneLink:
         end = time.time() + timeout
         still_since = None
         while time.time() < end:
+            if abort():
+                return False, "afgebroken"
             t = self.snapshot()
             gyro_ok = all(abs(g) < GYRO_STILL for g in t["gyro"])
             acc = t["acc"]
@@ -883,6 +891,8 @@ class DroneLink:
         # weg. Dat corrigeert het Flow deck vanaf 15 cm vanzelf, dus daarvoor weigeren we niet meer.
         samples = []
         while time.time() < end:
+            if abort():
+                return False, "afgebroken"
             t = self.snapshot()
             if t["x"] is not None:
                 samples.append((time.time(), t["x"], t["y"], t["z"]))
@@ -894,7 +904,7 @@ class DroneLink:
                     if spread_xy >= SETTLE_XY:
                         self.hub.log(f"{self.name}: x/y schommelen op de grond {spread_xy * 100:.0f} cm; "
                                      f"in de lucht corrigeert het Flow deck dat")
-                    self.reset_estimator()       # vlak voor het opstijgen nog één keer op nul
+                    self.reset_estimator(quiet=True)   # vlak voor het opstijgen nog één keer op nul
                     self.hub.log(f"{self.name}: staat stil, positie vergrendeld", "ok")
                     return True, ""
             time.sleep(0.1)
@@ -902,11 +912,12 @@ class DroneLink:
         return False, ("De hoogtemeting wordt niet rustig" + detail + ". Zit het Flow deck goed vast onder "
                        "de drone en ligt hij plat op een vlakke ondergrond?")
 
-    def reset_estimator(self):
+    def reset_estimator(self, quiet=False):
         self.param_set("kalman.resetEstimation", 1, quiet=True)
         time.sleep(0.1)
         self.param_set("kalman.resetEstimation", 0, quiet=True)
-        self.hub.log(f"{self.name}: positie op nul gezet")
+        if not quiet:
+            self.hub.log(f"{self.name}: positie op nul gezet")
 
     def set_hold_height(self, on):
         self.hold_height = on

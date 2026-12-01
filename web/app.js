@@ -46,6 +46,7 @@ function connect() {
     const msg = JSON.parse(e.data);
     if (msg.type === 'config') onConfig(msg);
     else if (msg.type === 'state') onState(msg);
+    else if (msg.type === 'logs') { $('log').innerHTML = ''; msg.logs.forEach(addLog); }
     else if (msg.type === 'param') onParam(msg);
     else if (msg.type === 'toc') onToc(msg);
     else if (msg.type === 'script' || msg.type === 'script_status' || msg.type === 'script_sim') onScriptMessage(msg);
@@ -144,6 +145,9 @@ function buildCards() {
     const refs = { el, pill: ref('pill'), volt: ref('volt'), batt: ref('batt'), link: ref('link'), conn: ref('conn'), fail: ref('fail'), checks: ref('checks'), motors: ref('motors'), chips: ref('chips') };
     el.addEventListener('click', e => { if (!e.target.closest('button')) select(name); });
     refs.conn.addEventListener('click', () => {
+      if (refs.conn.dataset.wait) return;          // tweede klik tijdens verbinden telt niet
+      refs.conn.dataset.wait = '1';
+      setTimeout(() => { delete refs.conn.dataset.wait; }, 2500);
       const s = state?.drones[name]?.status ?? 'offline';
       send({ type: ['offline', 'error', 'reconnecting'].includes(s) ? 'connect' : 'disconnect', drone: name });
     });
@@ -155,7 +159,7 @@ function buildCards() {
 
 function buildBars() {
   $('ranges').innerHTML = RANGE_ROWS.map(([k, label]) =>
-    `<div class="bar-row"><span>${label}</span><div class="bar"><i id="bar-${k}"></i></div><b id="val-${k}" class="none">–</b></div>`).join('');
+    `<div class="bar-row"><span id="label-${k}">${label}</span><div class="bar"><i id="bar-${k}"></i></div><b id="val-${k}" class="none">–</b></div>`).join('');
 }
 
 function buildMotors() {
@@ -186,9 +190,11 @@ function onState(msg) {
   onGamepad(msg.gamepad);
   state = msg;
   if (msg.scan) renderScan(msg.scan);
-  const anyBusy = msg.check_busy || msg.mission.active || msg.mission.busy;
+  const flying = Object.values(msg.drones).some(d => d.mode !== 'idle');
+  const anyBusy = msg.check_busy || msg.mission.active || msg.mission.busy || flying;
   $('check-all').disabled = anyBusy;
   $('check-all').textContent = msg.check_busy ? 'Bezig met zoeken en testen…' : 'Zoeken, verbinden en motortest';
+  $('check-all').title = flying ? 'Kan niet terwijl een drone vliegt' : '';
   $('scan').disabled = anyBusy || (msg.scan && msg.scan.busy);
   $('scan-deep').disabled = $('scan').disabled;
   for (const [name, raw] of Object.entries(msg.drones)) {
@@ -320,7 +326,11 @@ function restFilter(name, t) {
   return { ...t, ...h.anchor, gyro: [0, 0, 0], still: true };
 }
 
+const DRONE_BUTTONS = ['btn-check', 'btn-arm', 'btn-disarm', 'btn-takeoff', 'btn-land', 'btn-kill', 'btn-motor',
+  'btn-proptest', 'btn-reset', 'param-get', 'param-set', 'watch-add', 'led-toggle', 'hold-toggle'];
+
 function renderSelected() {
+  if (state && !selected) DRONE_BUTTONS.forEach(id => { if ($(id)) $(id).disabled = true; });
   if (!state || !selected) return;
   const t = state.drones[selected];
   if (!t) return;
@@ -353,7 +363,7 @@ function renderSelected() {
   $('btn-land').disabled = !['flying', 'mission'].includes(t.status);
   $('btn-kill').disabled = !live;
   $('btn-check').disabled = !(t.status === 'connected' && t.mode === 'idle');
-  renderChecks($('checks'), live ? (t.checks || []) : []);
+  renderChecks($('checks'), live && t.mode === 'idle' ? (t.checks || []) : []);   // in de lucht is die lijst verouderd
   renderDecks(selected, t);
   $('firmware').textContent = live ? t.firmware : '–';
   $('firmware').style.color = live && ['vergrendeld', 'gecrasht', 'ligt scheef', 'controle niet gehaald'].includes(t.firmware) ? 'var(--err)' : '';
@@ -368,6 +378,11 @@ function renderSelected() {
   $('btn-motor').disabled = !(t.status === 'connected' && t.mode === 'idle');
   $('btn-reset').disabled = !(t.status === 'connected' && t.mode === 'idle');
   $('led-toggle').setAttribute('aria-checked', String(!!t.led));
+  $('led-toggle').disabled = !live;
+  $('hold-toggle').disabled = !live;
+  ['param-get', 'watch-add'].forEach(id => { $(id).disabled = !live; });
+  $('param-set').disabled = !(live && t.mode === 'idle');
+  $('param-set').title = live && t.mode !== 'idle' ? 'Parameters schrijven kan alleen op de grond' : '';
   $('hold-toggle').setAttribute('aria-checked', String(!!t.hold_height));
 
   // Afstanden (Multi-ranger en Flow deck)
@@ -379,9 +394,12 @@ function renderSelected() {
     bar.className = !valid ? '' : v < 0.4 ? 'near' : v < 1.0 ? 'mid' : '';
     val.textContent = valid ? `${v.toFixed(2)} m` : live ? 'vrij' : '–';
     // Onder: ook hoe goed het Flow deck de vloer ziet (motion.squal, goed is boven 30)
-    if (k === 'zrange' && live && t.squal !== null && t.squal !== undefined) {
-      val.textContent += ` · vloer ${t.squal}`;
-      val.title = 'Hoe goed het Flow deck de vloer ziet. Goed is boven 30; daaronder kan de drone wegdrijven.';
+    if (k === 'zrange') {
+      const lab = $('label-zrange');
+      const q = live && t.squal !== null && t.squal !== undefined ? t.squal : null;
+      lab.textContent = q === null ? 'Onder' : `Onder · vloer ${q}`;
+      lab.style.color = q !== null && q < 30 ? 'var(--warn)' : '';
+      lab.title = 'Vloer: hoe goed het Flow deck de vloer ziet. Goed is boven 30; daaronder kan de drone wegdrijven.';
     }
     val.className = valid ? '' : 'none';
   }
@@ -630,9 +648,11 @@ $('scan').addEventListener('click', () => send({ type: 'scan' }));
 $('scan-deep').addEventListener('click', () => send({ type: 'scan', thorough: true }));
 const MOTOR_WARNING = 'De motoren gaan één voor één kort draaien.\n\nStaan de drones plat op de grond en is er niets bij de propellers?';
 $('check-all').addEventListener('click', async () => {
+  if ($('check-all').disabled) return;
   if (await ask(MOTOR_WARNING)) send({ type: 'check_all', motor_test: true });
 });
 $('btn-motor').addEventListener('click', async () => {
+  if (!selected) return;
   if (await ask(MOTOR_WARNING)) send({ type: 'motor_test', drone: selected });
 });
 document.addEventListener('click', e => {

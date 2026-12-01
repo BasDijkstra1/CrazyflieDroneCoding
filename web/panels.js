@@ -14,10 +14,20 @@ export function initPanels(c) {
   const { $ } = ctx;
   $('open-settings').addEventListener('click', openSettings);
   $('open-sessions').addEventListener('click', openSessions);
-  $('settings-add').addEventListener('click', () => addDroneRow());
+  $('settings-add').addEventListener('click', async () => {
+    const n = $('settings-drones').children.length;
+    if (schema && n >= schema.drone_max) {
+      await tell(schema.drone_max < 2
+        ? 'Meerdere drones gebruiken staat uit: er kan maar één drone in de lijst. Een beheerder zet dit aan op de admin-pagina.'
+        : `Er kunnen hoogstens ${schema.drone_max} drones in de lijst.`);
+      return;
+    }
+    addDroneRow();
+  });
   document.querySelectorAll('[data-stab]').forEach(b => b.addEventListener('click', () => showSettingsTab(b.dataset.stab)));
   $('settings-save').addEventListener('click', saveSettings);
-  $('settings-defaults').addEventListener('click', () => fillSettings(schema.defaults));
+  // Standaardwaarden: alles terug, behalve de drones (anders verdwijnt je eigen drone uit de lijst)
+  $('settings-defaults').addEventListener('click', () => fillSettings({ ...schema.defaults, drones: readSettings().drones }));
   $('replay-close').addEventListener('click', stopReplay);
   $('replay-play').addEventListener('click', () => {
     if (!player) return;
@@ -127,7 +137,8 @@ function fillSettings(s) {
   ctrlBuiltFor = '';
   if (!$('settings-controller').classList.contains('hidden')) buildController(true);
   const limits = schema.limits || {};
-  $('settings-form').innerHTML = schema.schema.map(g => `
+  // De groep Vlucht hoort bij de missie (Mapping); staat Mapping uit, dan is hij niet nodig
+  $('settings-form').innerHTML = schema.schema.filter(g => schema.mapping || g.group !== 'Vlucht').map(g => `
     <div class="sgroup"><h4>${esc(g.group)}</h4><div class="sgrid">${g.fields.map(([key, label, unit, lo, hi, step]) => {
       let input, hint = '';
       if (typeof s[key] === 'boolean') {

@@ -47,6 +47,9 @@ $('auth-form').addEventListener('submit', async e => {
   e.preventDefault();
   const err = $('auth-error');
   const setup = $('auth-form').dataset.mode === 'setup';
+  if (!$('auth-pw').value) {
+    err.textContent = 'Vul het wachtwoord in'; err.classList.remove('hidden'); $('auth-pw').focus(); return;
+  }
   if (setup && $('auth-pw').value !== $('auth-pw2').value) {
     err.textContent = 'De twee wachtwoorden zijn niet gelijk'; err.classList.remove('hidden'); return;
   }
@@ -61,7 +64,12 @@ $('auth-form').addEventListener('submit', async e => {
 
 // In het paneel zit deze pagina in een laag: terug betekent die laag sluiten.
 if (window.parent !== window) {
-  $('back').addEventListener('click', e => { e.preventDefault(); window.parent.postMessage('close-admin', location.origin); });
+  // Terug naar het paneel = uitloggen, zodat een student daarna niet zomaar in Admin komt
+  $('back').addEventListener('click', async e => {
+    e.preventDefault();
+    try { await post('/api/admin/logout'); } catch (x) { /* niet ingelogd: niets te doen */ }
+    window.parent.postMessage('close-admin', location.origin);
+  });
 }
 document.addEventListener('contextmenu', e => e.preventDefault());
 $('logout').addEventListener('click', async () => { await post('/api/admin/logout'); location.reload(); });

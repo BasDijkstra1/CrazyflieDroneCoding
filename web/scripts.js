@@ -281,6 +281,10 @@ async function createNew() {
   if (!name) return;
   name = name.trim();
   if (!name.endsWith('.py')) name += '.py';
+  if (meta[name]) {                         // bestaat al: niet overschrijven met een leeg sjabloon
+    await tell(`Er is al een script ${name}. Kies een andere naam.`);
+    return;
+  }
   const r = await api('/api/scripts/' + encodeURIComponent(name), {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: NEW_TEMPLATE }),
   });

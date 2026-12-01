@@ -3,6 +3,7 @@ De hub houdt alle drones, de missie en het logboek bij elkaar.
 De webserver (server.py) en main.py gebruiken hem allebei.
 """
 
+import collections
 import os
 import queue
 import threading
@@ -46,13 +47,17 @@ class Hub:
         self._scan_lock = threading.Lock()
         self.check_busy = False
         self._logs = queue.Queue()
+        self.log_history = collections.deque(maxlen=200)
+        self.on_config = None      # de webserver zet hier een functie die de nieuwe instellingen naar de browsers stuurt
         for problem in config.LOAD_PROBLEMS:
             self.log(problem, "warn")
 
     # ------------------------------------------------------------ logboek
 
     def log(self, text, level="info"):
-        self._logs.put({"t": time.time(), "text": text, "level": level})
+        entry = {"t": time.time(), "text": text, "level": level}
+        self._logs.put(entry)
+        self.log_history.append(entry)   # zo staat het logboek er na verversen van de pagina weer
         logger = self.csv_logger
         if logger is not None:
             logger.event(text, level)
@@ -114,10 +119,17 @@ class Hub:
 
     def emergency(self):
         """Noodstop: bij alle verbonden drones direct motoren uit en ontarmen, daarna de missie stoppen."""
+        hit = 0
         for d in self.drones.values():
+            if d.scf is not None:
+                d._stop_at = time.time()           # ook een opstijgen dat nog wordt voorbereid, stopt
             if d.guard is not None and d.scf is not None:
                 d.kill()
-        self.log("NOODSTOP: alle motoren uit", "error")
+                hit += 1
+        if hit:
+            self.log("NOODSTOP: alle motoren uit", "error")
+        else:
+            self.log("Noodstop gedrukt, maar er is geen drone met het paneel verbonden", "warn")
         self.mission.stop()
 
     # ------------------------------------------------------------ zoeken en testen
@@ -219,6 +231,8 @@ class Hub:
             if same_drone(f["uri"], uri):
                 f["name"] = name
         self.log(f"Drone {name} toegevoegd. Controleer zijn startplek en hoogte in Instellingen", "ok")
+        if self.on_config:
+            self.on_config()       # meteen in beeld, ook als hij via "Zoeken, verbinden en motortest" kwam
         return name
 
     def check_all(self, motor_test=True):
@@ -284,6 +298,8 @@ class Hub:
         if self.busy() and not force:
             return ["Instellingen kun je pas aanpassen als alle drones op de grond staan"]
         new_names = [d.get("name") for d in new.get("drones", [])]
+        if not all(new_names):
+            return ["Geef elke drone een naam (bijvoorbeeld A)"]
         connected = [n for n, d in self.drones.items() if d.status not in ("offline", "error")]
         removed = [n for n in connected if n not in new_names]
         if removed:

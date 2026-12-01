@@ -208,27 +208,33 @@ def drones_for(names):
 def validate(s):
     """Geeft een lijst met fouten in gewone taal. Leeg = alles goed."""
     errors = []
+    labels = {f[0]: f[1] for g in SCHEMA for f in g["fields"]}
     for key, default in DEFAULTS.items():
-        if key == "drones":
+        if key in ("drones", "CONTROLLER"):
             continue
+        label = labels.get(key, key)
         if key not in s:
-            errors.append(f"{key} ontbreekt")
+            errors.append(f"{label} ontbreekt")
         elif isinstance(default, bool):
             if not isinstance(s[key], bool):
-                errors.append(f"{key} moet ja of nee zijn")
-        elif isinstance(default, float) and not isinstance(s[key], (int, float)):
-            errors.append(f"{key} moet een getal zijn")
+                errors.append(f"{label} moet ja of nee zijn")
+        elif isinstance(default, float) and (not isinstance(s[key], (int, float)) or s[key] != s[key]):
+            errors.append(f"{label}: vul een getal in")
     if errors:
         return errors
     if s["PATTERN"] not in PATTERNS:
         errors.append(f"Zoekpatroon moet een van deze zijn: {', '.join(PATTERNS)}")
+    out_of_range = set()                   # per veld één melding: een veld buiten bereik krijgt geen tweede
     for group in SCHEMA:
         for key, label, unit, lo, hi, _ in group["fields"]:
             if lo is not None and not lo <= s[key] <= hi:
-                errors.append(f"{label} moet tussen {lo} en {hi} {unit} liggen")
-    if s["BATTERY_TAKEOFF_MIN"] <= s["BATTERY_MIN"]:
-        errors.append("Opstijgen-vanaf moet hoger zijn dan landen-onder")
+                errors.append(f"{label} moet tussen {lo:g} en {hi:g} {unit} liggen")
+                out_of_range.add(key)
+    if s["BATTERY_TAKEOFF_MIN"] <= s["BATTERY_MIN"] and not out_of_range & {"BATTERY_MIN", "BATTERY_TAKEOFF_MIN"}:
+        errors.append("Opstijgen vanaf moet een hogere spanning zijn dan Automatisch landen onder")
     for key, (kind, _, _, label, unit) in LIMITS.items():
+        if key in out_of_range:
+            continue
         limit = _limits[key]
         if kind == "max" and s[key] > limit + 1e-9:
             errors.append(f"{label} mag hoogstens {limit:g} {unit} zijn. Admin kan dit plafond verhogen")
@@ -238,10 +244,14 @@ def validate(s):
         errors.append(f"Snelheid van de missie ({s['FORWARD_SPEED']:g} m/s) is hoger dan de maximale snelheid "
                       f"({s['MAX_SPEED']:g} m/s)")
 
+    room_ok = not out_of_range & {"ROOM_LENGTH", "ROOM_WIDTH", "ROOM_MARGIN"}
     drones = s.get("drones") or []
     names = [d.get("name", "") for d in drones]
     for d in drones:
         n = d.get("name", "")
+        if not n:
+            errors.append("Geef elke drone een naam (bijvoorbeeld A)")
+            continue
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,12}", n or ""):
             errors.append(f"Naam '{n}' mag alleen letters, cijfers, - en _ bevatten (max 12)")
             continue
@@ -259,7 +269,7 @@ def validate(s):
         if not 0.2 <= h <= s["MAX_HEIGHT"]:
             errors.append(f"Drone {n}: hoogte moet tussen 0.2 en {s['MAX_HEIGHT']} m liggen")
         m = s["ROOM_MARGIN"]
-        if not (m <= x <= s["ROOM_LENGTH"] - m and m <= y <= s["ROOM_WIDTH"] - m):
+        if room_ok and not (m <= x <= s["ROOM_LENGTH"] - m and m <= y <= s["ROOM_WIDTH"] - m):
             errors.append(f"Drone {n}: startplek ({x}, {y}) ligt niet binnen de kamer "
                           f"(minstens {m} m van de rand)")
     if errors:

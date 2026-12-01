@@ -346,7 +346,8 @@ class ScriptRunner:
         if was_running:
             self._stopping = True
             self._kill_group(self.proc, signal.SIGKILL)
-            await self._emit("err", "NOODSTOP: script direct gestopt, motoren worden uitgezet")
+            await self._emit("err", "NOODSTOP: script direct gestopt" + (
+                "" if self.simulating else ", motoren worden uitgezet"))
         if was_running and not self.sim and not self.simulating:
             loop = asyncio.get_running_loop()
             uris = [c["uri"] for c in config.DRONES.values()]
