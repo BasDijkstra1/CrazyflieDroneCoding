@@ -83,8 +83,12 @@ controller.
 
 - **Obstakels**: met een Multi-ranger stopt de drone voor een muur of voorwerp. In de laatste 25 cm
   remt hij al af, en eerder naarmate hij sneller vliegt. Standaard komt hij niet dichter dan 30 cm;
-  komt hij toch dichterbij, dan schuift hij vanzelf rustig terug. Wegsturen van het obstakel kan altijd.
+  komt hij toch dichterbij, dan schuift hij vanzelf terug (standaard 0,3 m/s, bij Instellingen:
+  **Wegschuiven van een obstakel**). Wegsturen van het obstakel kan altijd.
 - **Hoogte**: hoger dan de maximale hoogte gaat niet. Nooit hoger dan 1,2 m.
+- **Stijgsnelheid**: de drone meet zijn hoogte vanaf wat er onder hem ligt. Schuift er iets onder
+  (een hand, een doos), dan gaat hij omhoog, maar niet sneller dan de **Maximale stijgsnelheid** bij
+  Instellingen (standaard 0,3 m/s).
 - **Andere drone**: bij meerdere drones stuurt het paneel niet naar een andere drone toe als die
   dichterbij is dan de ingestelde afstand.
 - **Accu**: onder de landspanning landt de drone zelf.

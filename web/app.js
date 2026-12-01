@@ -213,8 +213,11 @@ function renderCard(name, t) {
     ? `opnieuw verbinden ${t.reconnect_try}/3` : (STATUS[t.status] ?? t.status);
   c.pill.className = `pill st-${t.status}` + (['connecting', 'mission', 'reconnecting'].includes(t.status) ? ' pulse' : '');
   const live = LIVE.includes(t.status);
-  c.volt.textContent = live && t.vbat ? `${t.vbat.toFixed(2)} V` : '– V';
-  const pct = Math.max(0, Math.min(1, (t.vbat - 3.0) / 1.2));
+  const v = t.vbat_avg || t.vbat;
+  const pct = battPct(v);
+  c.volt.textContent = live && v ? `${Math.round(pct * 100)}% · ${v.toFixed(2)} V` : '– V';
+  c.volt.title = 'Geschat uit de spanning van de 1S LiPo (350 mAh). Tijdens het vliegen zakt de spanning ' +
+    'door de belasting, dan lijkt de accu leger dan hij is.';
   const bad = (t.checks || []).filter(i => !i.ok);
   renderMotors(c.motors, t.motor_result);
   const chips = live ? deckChips(t) : '';
@@ -222,7 +225,8 @@ function renderCard(name, t) {
   renderChecks(c.checks, live ? bad : []);
   c.batt.style.width = live ? `${pct * 100}%` : '0';
   c.batt.style.background = pct < 0.25 ? 'var(--err)' : pct < 0.5 ? 'var(--warn)' : 'var(--ok)';
-  c.link.textContent = live && t.link !== null ? `${Math.round(t.link)}%` : '';
+  c.link.textContent = live && t.link !== null ? `radio ${Math.round(t.link)}%` : '';
+  c.link.title = 'Kwaliteit van de radioverbinding (niet de accu)';
   c.conn.textContent = ['offline', 'error', 'reconnecting'].includes(t.status) ? 'Verbinden' : 'Verbreken';
   c.conn.disabled = ['connecting', 'flying', 'mission'].includes(t.status);
   c.fail.classList.toggle('hidden', !(cfg.sim && ['flying', 'mission'].includes(t.status)));
@@ -237,6 +241,25 @@ function renderMotors(el, r) {
   }).join('');
   const text = r.busy ? 'motortest…' : (r.ok ? 'motoren in orde' : 'motortest niet in orde');
   if (el.dataset.v !== text + cells) { el.dataset.v = text + cells; el.innerHTML = cells + `<span>${text}</span>`; }
+}
+
+// Lading van een 1S LiPo (3,7 V, zoals de 350 mAh-accu van de Crazyflie) uit de spanning in rust.
+// Een LiPo is niet lineair: tussen 3,7 en 3,9 V zit het grootste deel van de lading.
+const LIPO_CURVE = [[3.27, 0], [3.61, 5], [3.69, 10], [3.71, 15], [3.73, 20], [3.75, 25], [3.77, 30],
+  [3.79, 35], [3.80, 40], [3.82, 45], [3.84, 50], [3.85, 55], [3.87, 60], [3.91, 65], [3.95, 70],
+  [3.98, 75], [4.02, 80], [4.08, 85], [4.11, 90], [4.15, 95], [4.20, 100]];
+
+function battPct(v) {
+  if (!v) return 0;
+  if (v <= LIPO_CURVE[0][0]) return 0;
+  for (let i = 1; i < LIPO_CURVE.length; i++) {
+    const [v1, p1] = LIPO_CURVE[i];
+    if (v <= v1) {
+      const [v0, p0] = LIPO_CURVE[i - 1];
+      return (p0 + (p1 - p0) * (v - v0) / (v1 - v0)) / 100;
+    }
+  }
+  return 1;
 }
 
 function renderScan(scan) {

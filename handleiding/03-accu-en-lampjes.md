@@ -6,6 +6,11 @@
 2. Druk het accuhoudertje op de pinnen, met de tekst naar boven, tot de accu niet meer schuift.
 3. Steek de stekker van de accu in de aansluiting.
 
+De accu is een LiPo van 1 cel: 3,7 V, 350 mAh. Vol is 4,2 V. In het paneel staat bij elke drone hoe vol
+de accu is, geschat uit de spanning, bijvoorbeeld "80% · 4,02 V". Tijdens het vliegen zakt de spanning
+door de belasting, dan lijkt hij leger dan hij is. Het getal "radio 100%" ernaast gaat over de
+radioverbinding, niet over de accu.
+
 ## Aanzetten
 
 De aan-knop is een **drukknop** rechtsvoor, naast motor M1. Druk er één keer op.

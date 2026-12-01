@@ -39,6 +39,8 @@ DEFAULTS = {
     "MAX_SPEED": 0.30,           # m/s, hoogste snelheid bij handbesturing
     "BORDER_RANGE": 2.00,        # m, border: de drone blijft binnen dit vierkant rond zijn startplek
     "OBSTACLE_MIN": 0.30,        # m, handbesturing stuurt niet verder naar een obstakel toe
+    "OBSTACLE_PUSH": 0.30,       # m/s, zo snel schuift de drone weg van een obstakel dat te dichtbij komt
+    "CLIMB_SPEED": 0.30,         # m/s, hoogste stijg- en daalsnelheid (ook als er iets onder de drone komt)
 }
 
 # ---------------------------------------------------------------------------
@@ -77,6 +79,8 @@ SCHEMA = [
         ["MAX_HEIGHT", "Maximale hoogte", "m", 0.3, 1.2, 0.05],
         ["MAX_SPEED", "Maximale snelheid", "m/s", 0.05, 1.0, 0.05],
         ["OBSTACLE_MIN", "Niet dichter bij een obstakel dan", "m", 0.15, 1.0, 0.05],
+        ["OBSTACLE_PUSH", "Wegschuiven van een obstakel", "m/s", 0.05, 0.5, 0.05],
+        ["CLIMB_SPEED", "Maximale stijgsnelheid", "m/s", 0.1, 1.0, 0.05],
         ["DRONE_MIN_DIST", "Afstand tussen drones", "m", 0.3, 3.0, 0.05],
         ["BATTERY_MIN", "Automatisch landen onder", "V", 3.0, 3.8, 0.05],
         ["BATTERY_TAKEOFF_MIN", "Opstijgen vanaf", "V", 3.3, 4.2, 0.05],

@@ -123,10 +123,10 @@ check("obstakel voor: niet verder vooruit, maar terug", vx < 0 and abs(vy - 0.1)
 vx, vy, reason = d.limit(-0.3, 0.0)
 check("achteruit weg van het obstakel mag", vx <= -0.3)
 vx, vy, reason = d.limit(0.0, 0.0)
-check("binnen de grens zonder sturen: duwt zich rustig terug", -0.2 < vx < 0, vx)
+check("binnen de grens zonder sturen: schuift terug, niet harder dan ingesteld", -config.OBSTACLE_PUSH - 1e-9 <= vx < 0, vx)
 d.t["ranges"]["front"] = 0.29
 vx, vy, reason = d.limit(0.0, 0.0)
-check("net binnen de grens: maar zacht terugduwen", -0.03 < vx < 0, vx)
+check("net binnen de grens: maar zacht terugduwen", -0.1 < vx < 0, vx)
 d.t["ranges"].update(front=None, left=0.25)
 d._near_since = {k: 0.0 for k in ("front", "back", "left", "right")}
 vx, vy, reason = d.limit(0.0, 0.2)
@@ -150,6 +150,17 @@ d._cmd = (0, 0, 0, 0)
 d.mode = "manual"
 d.move(1.0, -1.0, 0, 0)
 check("snelheid beperkt tot de maximale snelheid", d._cmd[0] == 0.3 and d._cmd[1] == -0.3)
+
+d = link((1.0, 1.0))
+d.params = ["posCtlPid.zVelMax"]
+sent = []
+d.param_set = lambda n, v, quiet=False: sent.append((n, v))
+config.CLIMB_SPEED = 0.25
+d.apply_climb_speed()
+check("stijgsnelheid gaat naar de firmware (posCtlPid.zVelMax)", sent == [("posCtlPid.zVelMax", 0.25)], sent)
+d.mode = "manual"
+d.move(0, 0, 0, 1.0)
+check("omhoog sturen niet sneller dan de stijgsnelheid", abs(d._cmd[3] - 0.25) < 1e-9, d._cmd)
 
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"\n{sum(RESULTS)} van {len(RESULTS)} tests gelukt")

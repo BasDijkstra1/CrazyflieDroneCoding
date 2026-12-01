@@ -36,9 +36,8 @@ MOTOR_TEST_POWER = 12000   # van 65535, net genoeg om te draaien, niet om op te 
 MOTOR_TEST_TIME = 0.8      # s per motor
 OBSTACLE_SLOW = 0.25  # m: zo ver voor de obstakelgrens begint de drone (bij stilstand) af te remmen
 OBSTACLE_REACT = 0.6  # s: per m/s snelheid begint het afremmen zoveel eerder (reactietijd + uitrollen)
-OBSTACLE_PUSH = 0.15  # m/s: zo hard duwt de drone zich terug als hij binnen de grens komt
 OBSTACLE_IGNORE = 0.05 # m: kortere metingen zijn geen obstakel maar een fout of iets op de drone zelf
-PUSH_AFTER = 0.3      # s: pas terugduwen als een obstakel zo lang binnen de grens blijft (geen losse uitschieters)
+PUSH_AFTER = 0.15     # s: pas terugduwen als een obstakel zo lang binnen de grens blijft (geen losse uitschieters)
 SQUAL_LOW = 30        # kwaliteit van het Flow deck (motion.squal): daaronder ziet hij de vloer slecht
 ARM_WAIT = 1.0        # s tussen armen en opstijgen
 PARAM_WAIT = 10.0     # s: zo lang wachten op de parameterwaarden na het verbinden
@@ -150,6 +149,7 @@ class DroneLink:
             data["ranges"] = dict(self.t["ranges"])
         near = self.nearest()
         data["firmware"] = supervisor_text(decode_supervisor(data["supervisor"]))
+        data["vbat_avg"] = round(self._vbat_avg, 3) if self._vbat_avg else data.get("vbat")
         data["decks"] = None if self.decks_present is None else [
             dict(d, result=self.deck_results.get(d["id"])) for d in deck_info.describe(self.decks_present)]
         data["watch"] = {n: self.raw.get(n) for n in self.watch_names}
@@ -504,6 +504,7 @@ class DroneLink:
             return
         self.guard.killed = False
         self._land_request.clear()
+        self.apply_climb_speed()
         self.target_z = min(self.cfg["height"], config.MAX_HEIGHT)
         self._cmd_time = 0.0
         self.mode = "manual"
@@ -518,7 +519,7 @@ class DroneLink:
             return
         speed = config.MAX_SPEED
         self._cmd = (_clamp(vx, -speed, speed), _clamp(vy, -speed, speed),
-                     _clamp(yaw, -MAX_YAW_RATE, MAX_YAW_RATE), _clamp(dz, -MAX_CLIMB, MAX_CLIMB))
+                     _clamp(yaw, -MAX_YAW_RATE, MAX_YAW_RATE), _clamp(dz, -min(MAX_CLIMB, config.CLIMB_SPEED), min(MAX_CLIMB, config.CLIMB_SPEED)))
         self._cmd_time = time.time()
 
     def limit(self, vx, vy):
@@ -555,7 +556,8 @@ class DroneLink:
             if d < near:
                 blocked.append(side)
                 since = self._near_since.setdefault(side, now)
-                push = OBSTACLE_PUSH * min(1.0, (near - d) / 0.10) if now - since >= PUSH_AFTER else 0.0
+                # Volle snelheid wegschuiven vanaf 5 cm binnen de grens, daarvoor naar verhouding
+                push = config.OBSTACLE_PUSH * min(1.0, (near - d) / 0.05) if now - since >= PUSH_AFTER else 0.0
                 return min(v, 0.0), push
             self._near_since.pop(side, None)
             zone = OBSTACLE_SLOW + max(v, 0.0) * OBSTACLE_REACT
@@ -774,6 +776,19 @@ class DroneLink:
         if self.scf is None:
             raise RuntimeError("niet verbonden")
         return self.scf.cf.param.get_value(name)
+
+    def apply_climb_speed(self):
+        """
+        Hoogste stijg- en daalsnelheid in de firmware (posCtlPid.zVelMax, standaard 1 m/s). De hoogte
+        wordt gemeten vanaf wat er onder de drone ligt: schuift er iets onder, dan wil hij meteen omhoog.
+        Met deze grens gaat dat rustig. Aan te passen bij Instellingen: Maximale stijgsnelheid.
+        """
+        if "posCtlPid.zVelMax" not in (self.params or []):
+            return
+        try:
+            self.param_set("posCtlPid.zVelMax", round(float(config.CLIMB_SPEED), 2), quiet=True)
+        except Exception as e:
+            self.hub.log(f"{self.name}: stijgsnelheid instellen lukt niet. {explain(e)}", "warn")
 
     def flow_ground_mode(self, on):
         """
