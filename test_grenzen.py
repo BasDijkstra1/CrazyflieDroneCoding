@@ -112,6 +112,13 @@ check("geen kamerrand of border meer: beweging blijft", abs(vx - 0.3) < 1e-9 and
 d = link((1.0, 1.0))
 d.t["ranges"]["front"] = 0.2
 vx, vy, reason = d.limit(0.3, 0.1)
+check("obstakel net gezien: wel stoppen, nog niet terugduwen", vx == 0.0 and "obstakel voor" in reason, (vx, reason))
+d.t["ranges"]["back"] = 0.02
+vx, vy, reason = d.limit(0.0, 0.0)
+check("meting onder 5 cm is een fout: geen obstakel, niet duwen", vx == 0.0 and "achter" not in reason, (vx, reason))
+d.t["ranges"]["back"] = None
+d._near_since = {k: 0.0 for k in ("front", "back", "left", "right")}   # al lang binnen de grens
+vx, vy, reason = d.limit(0.3, 0.1)
 check("obstakel voor: niet verder vooruit, maar terug", vx < 0 and abs(vy - 0.1) < 1e-9 and "obstakel voor" in reason, (vx, vy, reason))
 vx, vy, reason = d.limit(-0.3, 0.0)
 check("achteruit weg van het obstakel mag", vx <= -0.3)
@@ -121,6 +128,7 @@ d.t["ranges"]["front"] = 0.29
 vx, vy, reason = d.limit(0.0, 0.0)
 check("net binnen de grens: maar zacht terugduwen", -0.03 < vx < 0, vx)
 d.t["ranges"].update(front=None, left=0.25)
+d._near_since = {k: 0.0 for k in ("front", "back", "left", "right")}
 vx, vy, reason = d.limit(0.0, 0.2)
 check("obstakel links: niet naar links, maar weg", vy < 0, vy)
 d.t["ranges"].update(left=None, front=0.42)
@@ -132,6 +140,7 @@ check("op volle snelheid eerder afremmen", 0 < vx < 0.3, vx)
 vx, vy, reason = d.limit(0.05, 0.0)
 check("langzaam op die afstand: nog niet afremmen", abs(vx - 0.05) < 1e-9, vx)
 d.t["ranges"].update(front=0.2, back=0.2)
+d._near_since = {k: 0.0 for k in ("front", "back", "left", "right")}
 vx, vy, reason = d.limit(0.0, 0.0)
 check("obstakel voor en achter: duwen heft elkaar op", abs(vx) < 1e-9, vx)
 d.t["ranges"].update(front=None, back=None)

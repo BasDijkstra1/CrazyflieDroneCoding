@@ -36,6 +36,9 @@ MOTOR_TEST_TIME = 0.8      # s per motor
 OBSTACLE_SLOW = 0.25  # m: zo ver voor de obstakelgrens begint de drone (bij stilstand) af te remmen
 OBSTACLE_REACT = 0.6  # s: per m/s snelheid begint het afremmen zoveel eerder (reactietijd + uitrollen)
 OBSTACLE_PUSH = 0.15  # m/s: zo hard duwt de drone zich terug als hij binnen de grens komt
+OBSTACLE_IGNORE = 0.05 # m: kortere metingen zijn geen obstakel maar een fout of iets op de drone zelf
+PUSH_AFTER = 0.3      # s: pas terugduwen als een obstakel zo lang binnen de grens blijft (geen losse uitschieters)
+SQUAL_LOW = 30        # kwaliteit van het Flow deck (motion.squal): daaronder ziet hij de vloer slecht
 ARM_WAIT = 1.0        # s tussen armen en opstijgen
 PARAM_WAIT = 10.0     # s: zo lang wachten op de parameterwaarden na het verbinden
 FLOW_ON_HEIGHT = 0.15 # m: tot deze hoogte stijgt de drone op zonder het Flow deck (alleen IMU en hoogtemeter)
@@ -82,6 +85,7 @@ class DroneLink:
         self._stop_at = 0.0       # laatste noodstop, motoren uit of landen
         self._armed_at = 0.0      # wanneer de drone voor het laatst gearmd is
         self._flow_off = False    # Flow deck tijdelijk uit voor het opstijgen (zie flow_ground_mode)
+        self._near_since = {}     # per kant: sinds wanneer er een obstakel binnen de grens is
         self.scf = None
         self.guard = None
         self.led_on = False
@@ -114,7 +118,7 @@ class DroneLink:
         return {
             "x": None, "y": None, "z": 0.0, "roll": 0.0, "pitch": 0.0, "yaw": 0.0,
             "gyro": [0.0, 0.0, 0.0], "acc": [0.0, 0.0, 0.0],
-            "ranges": {r: None for r in RANGE_NAMES}, "zrange": None,
+            "ranges": {r: None for r in RANGE_NAMES}, "zrange": None, "squal": None,
             "vbat": 0.0, "motors": [0, 0, 0, 0], "link": None, "updated": 0.0,
             "supervisor": None, "motor_log": False,
         }
@@ -349,6 +353,8 @@ class DroneLink:
                     new_ranges = True
             if "range.zrange" in data:
                 t["zrange"] = mm_to_m(data["range.zrange"])
+            if "motion.squal" in data:
+                t["squal"] = int(data["motion.squal"])
             if "pm.vbat" in data:
                 t["vbat"] = data["pm.vbat"]
                 self._vbat_avg = (data["pm.vbat"] if self._vbat_avg == 0.0
@@ -534,17 +540,23 @@ class DroneLink:
         ranges = t["ranges"]
         blocked = []
 
+        now = time.time()
+
         def toward_obstacle(v, side):
             """
             v is de snelheid richting dit obstakel (positief = ernaartoe). Geeft de toegestane snelheid
             en hoe hard de drone zich van dit obstakel af moet duwen.
             """
             d = ranges.get(side)
-            if d is None:
+            if d is None or d < OBSTACLE_IGNORE:
+                self._near_since.pop(side, None)
                 return v, 0.0
             if d < near:
                 blocked.append(side)
-                return min(v, 0.0), OBSTACLE_PUSH * min(1.0, (near - d) / 0.10)
+                since = self._near_since.setdefault(side, now)
+                push = OBSTACLE_PUSH * min(1.0, (near - d) / 0.10) if now - since >= PUSH_AFTER else 0.0
+                return min(v, 0.0), push
+            self._near_since.pop(side, None)
             zone = OBSTACLE_SLOW + max(v, 0.0) * OBSTACLE_REACT
             if v <= 0 or d >= near + zone:
                 return v, 0.0
@@ -652,6 +664,7 @@ class DroneLink:
         cmd = self.guard
         dt = 1 / config.LOOP_HZ
         low_since = None
+        squal_since, squal_warned = None, False
         spun = False
         try:
             ok, why = self.ensure_armed()
@@ -692,6 +705,17 @@ class DroneLink:
                         break
                 else:
                     low_since = None
+                # Ziet het Flow deck de vloer slecht, dan drijft de drone weg zonder dat hij het merkt
+                squal, zr = self.t.get("squal"), self.t.get("zrange")
+                if squal is not None and zr is not None and zr >= FLOW_ON_HEIGHT and squal < SQUAL_LOW:
+                    squal_since = squal_since or now
+                    if now - squal_since > 1.0 and not squal_warned:
+                        squal_warned = True
+                        self.hub.log(f"{self.name}: het Flow deck ziet de vloer slecht (kwaliteit {squal}, "
+                                     f"goed is boven {SQUAL_LOW}). Daardoor kan de drone wegdrijven. "
+                                     f"Meer licht of een vloer met meer contrast helpt", "warn")
+                else:
+                    squal_since = None
 
                 fresh = now - self._cmd_time < DEADMAN
                 vx, vy, yaw, dz = self._cmd if fresh else (0.0, 0.0, 0.0, 0.0)

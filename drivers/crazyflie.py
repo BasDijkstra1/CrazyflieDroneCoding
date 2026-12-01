@@ -27,7 +27,9 @@ IMU_VARS = [
 ]
 RANGE_VARS = ([(f"range.{r}", "uint16_t") for r in RANGE_NAMES]
               + [("range.zrange", "uint16_t"), ("pm.vbat", "float")]
-              + [(f"motor.m{i}", "uint16_t") for i in range(1, 5)])
+              + [(f"motor.m{i}", "uint16_t") for i in range(1, 5)]
+              + [("motion.squal", "uint8_t")])     # kwaliteit van wat het Flow deck ziet (alleen met Flow deck)
+OPTIONAL_VARS = {"motion.squal"}       # niet melden als de drone deze niet heeft
 
 _drivers_ready = False
 
@@ -259,7 +261,7 @@ def open_link(name, cfg, on_data, on_lost, on_quality, warn):
             for var, typ in variables:
                 if cf.log.toc.get_element_by_complete_name(var) is not None:
                     lc.add_variable(var, typ)
-                else:
+                elif var not in OPTIONAL_VARS:
                     warn(f"{name}: {var} zit niet in de firmware, wordt overgeslagen")
             if not lc.variables:
                 continue

@@ -351,6 +351,11 @@ function renderSelected() {
     bar.style.width = valid ? `${Math.min(v / cfg.max_range, 1) * 100}%` : '0';
     bar.className = !valid ? '' : v < 0.4 ? 'near' : v < 1.0 ? 'mid' : '';
     val.textContent = valid ? `${v.toFixed(2)} m` : live ? 'vrij' : '–';
+    // Onder: ook hoe goed het Flow deck de vloer ziet (motion.squal, goed is boven 30)
+    if (k === 'zrange' && live && t.squal !== null && t.squal !== undefined) {
+      val.textContent += ` · vloer ${t.squal}`;
+      val.title = 'Hoe goed het Flow deck de vloer ziet. Goed is boven 30; daaronder kan de drone wegdrijven.';
+    }
     val.className = valid ? '' : 'none';
   }
   view.update({ ranges: { ...t.ranges, down: t.zrange } });
