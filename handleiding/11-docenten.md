@@ -63,6 +63,18 @@ Op elke laptop: dubbelklik op het icoon **Control Panel updaten**, of draai in d
 de Python-pakketten bij, haalt zo nodig het taalmodel voor Buzz op en start het paneel opnieuw. Het
 versienummer staat bij Instellingen.
 
+## Nieuwe of gewiste laptop
+
+Op een kale Ubuntu 24.04-laptop zet één regel in een terminal alles klaar, ook Ollama en het taalmodel
+voor Buzz:
+
+```
+curl -fsSL https://raw.githubusercontent.com/BasDijkstra1/CrazyflieDroneCoding/main/nieuwe_laptop.sh | bash
+```
+
+Daarna de laptop één keer herstarten. Een eigen gedeeld admin-wachtwoord (`deploy/admin_preset.json`)
+zet je er met een USB-stick bij; zonder dat bestand geldt het standaardwachtwoord.
+
 ## Deze handleiding aanpassen
 
 De handleiding staat als Markdown in de map `handleiding/` van de repository. Pas een bestand aan,

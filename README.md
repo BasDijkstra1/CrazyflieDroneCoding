@@ -4,11 +4,24 @@ Eén centraal paneel voor de Crazyflie, draaiend op Ubuntu. In de browser (op de
 computer) bedien je de drones, breng je een kamer in kaart, schrijf je Python-scripts en
 stel je alles in.
 
+## Nieuwe laptop in één keer
+
+Op een kale Ubuntu 24.04-laptop, in een terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/BasDijkstra1/CrazyflieDroneCoding/main/nieuwe_laptop.sh | bash
+```
+
+Met `| bash -s dev` krijg je de testversie. Het script haalt de repository op naar
+`~/CrazyflieDroneCoding` en draait `install_ubuntu.sh --service`: pakketten, Python-omgeving,
+Crazyradio, de service, het icoon om te starten, het update-icoon, Ollama en het taalmodel voor Buzz.
+Daarna één keer herstarten. Duurt het lang, dan is het meestal het taalmodel (een paar GB).
+
 ## Installeren en starten op Ubuntu (22.04 of nieuwer)
 
 ```bash
 cd crazyflie_mapping
-./install_ubuntu.sh              # pakketten, .venv, udev-regels voor de Crazyradio
+./install_ubuntu.sh              # pakketten, .venv, Crazyradio, iconen, Ollama (--no-ollama: zonder)
 ./start.sh --sim                 # proberen met nepdrones
 ./start.sh                       # met echte drones
 ```
