@@ -1,6 +1,7 @@
 // Admin-pagina: inloggen, instellingen, radio-adressen, wachtwoord wijzigen.
 
 import { showVersion } from './version.js';
+import { ask } from './dialog.js';
 
 const $ = id => document.getElementById(id);
 const post = (url, data) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -141,7 +142,7 @@ $('pw-save').addEventListener('click', async () => {
 });
 
 $('shutdown').addEventListener('click', async () => {
-  if (!confirm('Het hele paneel afsluiten? Je kunt het daarna opnieuw starten met het icoon.')) return;
+  if (!(await ask('Het hele paneel afsluiten? Je kunt het daarna opnieuw starten met het icoon.', { danger: true }))) return;
   const r = await post('/api/admin/shutdown');
   if (!r.ok) { show($('shutdown-msg'), 'err', r.error); return; }
   document.body.innerHTML = '<div class="adm-main"><section class="card narrow"><h2>Het paneel is afgesloten</h2>' +

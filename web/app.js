@@ -1,6 +1,7 @@
 // Hoofdscript: websocket, drone-kaarten, besturing en alle live waarden.
 
 import { Drone3D } from './drone3d.js';
+import { ask } from './dialog.js';
 import { LiveMap } from './livemap.js';
 import { Spark, AXIS_COLORS } from './charts.js';
 import { initPanels, startReplay, stopReplay } from './panels.js';
@@ -625,11 +626,11 @@ $('connect-all').addEventListener('click', () => send({ type: 'connect_all' }));
 $('scan').addEventListener('click', () => send({ type: 'scan' }));
 $('scan-deep').addEventListener('click', () => send({ type: 'scan', thorough: true }));
 const MOTOR_WARNING = 'De motoren gaan één voor één kort draaien.\n\nStaan de drones plat op de grond en is er niets bij de propellers?';
-$('check-all').addEventListener('click', () => {
-  if (confirm(MOTOR_WARNING)) send({ type: 'check_all', motor_test: true });
+$('check-all').addEventListener('click', async () => {
+  if (await ask(MOTOR_WARNING)) send({ type: 'check_all', motor_test: true });
 });
-$('btn-motor').addEventListener('click', () => {
-  if (confirm(MOTOR_WARNING)) send({ type: 'motor_test', drone: selected });
+$('btn-motor').addEventListener('click', async () => {
+  if (await ask(MOTOR_WARNING)) send({ type: 'motor_test', drone: selected });
 });
 document.addEventListener('click', e => {
   const add = e.target.closest('[data-add]');

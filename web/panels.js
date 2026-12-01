@@ -1,6 +1,7 @@
 // Instellingen, eerdere vluchten en het afspelen van een vlucht op de live kaart.
 
 import { showVersion } from './version.js';
+import { tell } from './dialog.js';
 
 let ctx = null;
 let schema = null;
@@ -144,7 +145,7 @@ export async function startReplay(name) {
   const { $, map, colors } = ctx;
   const res = await fetch(`/api/sessions/${encodeURIComponent(name)}`);
   const data = await res.json();
-  if (data.error) { alert(data.error); return; }
+  if (data.error) { await tell(data.error); return; }
   const names = Object.keys(data.drones);
   const palette = ['#4ea7fc', '#f2994a', '#bb87fc', '#4cb782'];
   const replayColors = {};

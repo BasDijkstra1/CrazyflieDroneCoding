@@ -1,4 +1,5 @@
 // Python-editor: scripts schrijven, opslaan en uitvoeren, met console en noodstop.
+import { ask, tell } from './dialog.js';
 
 const $ = id => document.getElementById(id);
 const KEYWORDS = new Set(('False None True and as assert async await break class continue def del elif else ' +
@@ -91,9 +92,9 @@ async function refreshList(select) {
 }
 
 async function openScript(name, force) {
-  if (!force && dirty() && !confirm('Er zijn niet-opgeslagen wijzigingen. Toch doorgaan?')) return;
+  if (!force && dirty() && !(await ask('Er zijn niet-opgeslagen wijzigingen. Toch doorgaan?'))) return;
   const d = await api('/api/scripts/' + encodeURIComponent(name));
-  if (d.error) { alert(d.error); return; }
+  if (d.error) { await tell(d.error); return; }
   current = name; saved = d.code; area().value = d.code; area().disabled = false;
   document.querySelectorAll('.sc-item').forEach(b => b.classList.toggle('active', b.dataset.name === name));
   render();
@@ -118,7 +119,7 @@ async function run(freeRadio) {
   });
   saved = area().value; updateButtons();
   if (r.needs_disconnect) {
-    if (confirm(`${r.error}\n\nVerbinding met drone ${r.needs_disconnect.join(', ')} nu sluiten en het script starten?`)) run(true);
+    if (await ask(`${r.error}\n\nVerbinding met drone ${r.needs_disconnect.join(', ')} nu sluiten en het script starten?`)) run(true);
   } else if (!r.ok) {
     line('err', r.error);
   }
@@ -192,14 +193,14 @@ function onKey(e) {
 }
 
 async function createNew() {
-  let name = prompt('Naam van het nieuwe script (bijv. mijn_vlucht.py):');
+  let name = await ask('Naam van het nieuwe script (bijv. mijn_vlucht.py):', { input: '', ok: 'Maken' });
   if (!name) return;
   name = name.trim();
   if (!name.endsWith('.py')) name += '.py';
   const r = await api('/api/scripts/' + encodeURIComponent(name), {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: NEW_TEMPLATE }),
   });
-  if (!r.ok) { alert(r.error); return; }
+  if (!r.ok) { await tell(r.error); return; }
   await refreshList(name);
 }
 
@@ -218,9 +219,9 @@ export function initScripts(ctx) {
   $('sc-clear').addEventListener('click', () => { $('console').innerHTML = ''; });
   $('sc-delete').addEventListener('click', async () => {
     const m = meta[current] || {};
-    if (current === null || !confirm(m.standard ? `${current} terugzetten naar het standaard script? Jouw aanpassingen gaan verloren.` : `Script ${current} verwijderen?`)) return;
+    if (current === null || !(await ask(m.standard ? `${current} terugzetten naar het standaard script? Jouw aanpassingen gaan verloren.` : `Script ${current} verwijderen?`, { danger: true }))) return;
     const r = await api('/api/scripts/' + encodeURIComponent(current), { method: 'DELETE' });
-    if (!r.ok) { alert(r.error); return; }
+    if (!r.ok) { await tell(r.error); return; }
     const keep = m.standard ? current : null;
     current = null; saved = ''; area().value = ''; area().disabled = true;
     await refreshList(keep); render();
