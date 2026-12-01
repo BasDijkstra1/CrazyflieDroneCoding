@@ -34,6 +34,11 @@ Klik op **Opstijgen** of druk op **T**. Het paneel:
 2. wacht na het armen nog 1 seconde,
 3. stijgt rustig op naar de ingestelde hoogte (standaard 0,4 m) en blijft daar hangen.
 
+De eerste 15 cm stijgt de drone op zonder de camera van het Flow deck, alleen met de IMU en de
+hoogtemeter. Vlak boven de grond ziet die camera te weinig. Boven 15 cm doet het Flow deck weer mee;
+in het logboek staat dan "Flow deck doet weer mee". In die eerste seconde kan de drone een paar
+centimeter opzij schuiven.
+
 ## Besturen
 
 Houd een toets ingedrukt om te bewegen. Laat je los, dan blijft de drone op zijn plek hangen.

@@ -36,6 +36,8 @@ OBSTACLE_REACT = 0.6  # s: per m/s snelheid begint het afremmen zoveel eerder (r
 OBSTACLE_PUSH = 0.15  # m/s: zo hard duwt de drone zich terug als hij binnen de grens komt
 ARM_WAIT = 1.0        # s tussen armen en opstijgen
 PARAM_WAIT = 10.0     # s: zo lang wachten op de parameterwaarden na het verbinden
+FLOW_ON_HEIGHT = 0.15 # m: tot deze hoogte stijgt de drone op zonder het Flow deck (alleen IMU en hoogtemeter)
+FLOW_ON_MAX = 6.0     # s: hoe dan ook na deze tijd het Flow deck weer aan
 DEADMAN = 0.5         # s zonder stuurcommando -> stil hangen
 
 
@@ -77,6 +79,7 @@ class DroneLink:
         self._preparing = False   # bezig met controle voor het opstijgen
         self._stop_at = 0.0       # laatste noodstop, motoren uit of landen
         self._armed_at = 0.0      # wanneer de drone voor het laatst gearmd is
+        self._flow_off = False    # Flow deck tijdelijk uit voor het opstijgen (zie flow_ground_mode)
         self.scf = None
         self.guard = None
         self.led_on = False
@@ -165,6 +168,7 @@ class DroneLink:
                                  self._on_lost, self._on_link_quality,
                                  lambda text: self.hub.log(text, "warn"))
             self.guard = GuardedCommander(self.scf.cf.commander)
+            self._flow_off = False
             self._detect_decks()
             self.t = self._empty()
             self.raw = {}
@@ -477,10 +481,14 @@ class DroneLink:
             ok, why = self.settle_estimator()
             if not ok:
                 self.hub.log(f"{self.name}: opstijgen geweigerd. {why}", "warn")
+                if self._flow_off:
+                    self.flow_ground_mode(False)
                 return
         # Noodstop, motoren uit of landen tijdens de voorbereiding: niet alsnog opstijgen.
         if self._stop_at >= asked or self.status != "connected" or self.mode != "idle":
             self.hub.log(f"{self.name}: opstijgen afgebroken", "warn")
+            if self._flow_off:
+                self.flow_ground_mode(False)
             return
         self.guard.killed = False
         self._land_request.clear()
@@ -489,6 +497,8 @@ class DroneLink:
         self.mode = "manual"
         self._set_status("flying")
         threading.Thread(target=self._manual_loop, daemon=True).start()
+        if self._flow_off:
+            threading.Thread(target=self._flow_back_on, args=(time.time(),), daemon=True).start()
         self.hub.log(f"{self.name}: opstijgen naar {self.target_z:.2f} m")
 
     def move(self, vx, vy, yaw, dz):
@@ -735,6 +745,38 @@ class DroneLink:
             raise RuntimeError("niet verbonden")
         return self.scf.cf.param.get_value(name)
 
+    def flow_ground_mode(self, on):
+        """
+        Vlak boven de grond ziet de camera van het Flow deck te weinig: hij zit te laag om scherp te
+        zien en er valt weinig licht onder. Die metingen laten de positie wegdrijven, zodat opstijgen
+        mislukt. Daarom gebruikt de drone bij het opstijgen alleen de IMU en de hoogtemeter
+        (motion.disable = 1), en komt het Flow deck erbij zodra hij FLOW_ON_HEIGHT hoog is.
+        Geeft False als de firmware dat niet kan (dan blijft alles zoals het was).
+        """
+        if "motion.disable" not in (self.params or []):
+            return False
+        try:
+            self.param_set("motion.disable", 1 if on else 0, quiet=True)
+        except Exception:
+            return False
+        self._flow_off = on
+        return True
+
+    def _flow_back_on(self, start):
+        """Zet het Flow deck weer aan zodra de drone hoog genoeg is, landt of na FLOW_ON_MAX."""
+        try:
+            while time.time() - start < FLOW_ON_MAX:
+                t = self.snapshot()
+                zr = t.get("zrange")
+                if self.mode == "idle" or (zr is not None and zr >= FLOW_ON_HEIGHT):
+                    break
+                time.sleep(0.05)
+        finally:
+            if self._flow_off and self.scf is not None:
+                self.flow_ground_mode(False)
+                if self.mode != "idle":
+                    self.hub.log(f"{self.name}: Flow deck doet weer mee")
+
     def settle_estimator(self, timeout=10.0):
         """
         Zorgt dat de drone weet waar hij staat voordat hij opstijgt.
@@ -769,6 +811,9 @@ class DroneLink:
                 self.hub.log(f"{self.name}: Kalman-schatter aangezet")
         except Exception:
             pass   # oudere firmware of simulatie: dan staat hij al goed
+        if self.flow_ground_mode(True):
+            self.hub.log(f"{self.name}: opstijgen op IMU en hoogtemeter, Flow deck komt erbij op "
+                         f"{FLOW_ON_HEIGHT * 100:.0f} cm")
         self.reset_estimator()
         samples = []
         while time.time() < end:

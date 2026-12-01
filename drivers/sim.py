@@ -90,7 +90,7 @@ class SimParam:
             "led.bitmask": "0",
             "health.startPropTest": "0", "kalman.resetEstimation": "0",
             "stabilizer.estimator": "2", "stabilizer.controller": "1",
-            "commander.enHighLevel": "0",
+            "commander.enHighLevel": "0", "motion.disable": "0",
             "motorPowerSet.enable": "0", "motorPowerSet.m1": "0", "motorPowerSet.m2": "0",
             "motorPowerSet.m3": "0", "motorPowerSet.m4": "0",
         })

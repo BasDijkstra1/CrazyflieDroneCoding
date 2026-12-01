@@ -334,6 +334,26 @@ def zoeken_tegelijk_wacht_en_niet_tijdens_vliegen():
 
 
 @test
+def opstijgen_op_imu_flow_deck_komt_erbij():
+    from gui.hub import Hub
+    hub = Hub(sim=True, echo=False)
+    a = hub.drones["A"]
+    assert a.connect()
+    time.sleep(1.0)
+    hist = a.scf.body.param.history
+    a.takeoff()
+    assert ("motion.disable", "1") in hist, hist      # vlak boven de grond zonder Flow deck
+    off = hist.index(("motion.disable", "1"))
+    assert hist.index(("kalman.resetEstimation", "1"), off) > off   # eerst uit, dan positie op nul
+    time.sleep(3.0)
+    assert ("motion.disable", "0") in hist[off:] and a.t["zrange"] >= 0.15, (hist, a.t["zrange"])
+    assert a.scf.body.param.values["motion.disable"] == "0"
+    a.land()
+    time.sleep(3.0)
+    a.disconnect()
+
+
+@test
 def zonder_drone_zoeken_voegt_de_drone_toe():
     from gui.hub import Hub
     from drivers.crazyflie import merge_duplicates

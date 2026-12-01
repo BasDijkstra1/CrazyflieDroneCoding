@@ -210,6 +210,8 @@ class Mission:
             end = time.time() + max(wait, 0.0)
             while time.time() < end and not self.shared.stop_event.is_set():
                 time.sleep(0.05)
+            if drone._flow_off:
+                threading.Thread(target=drone._flow_back_on, args=(time.time(),), daemon=True).start()
             fly(drone.flight_scf(), drone.name, drone.cfg, self.shared, all_cfgs, pattern)
         except Exception as e:
             self.hub.log(f"{drone.name}: fout in missie. {explain(e)}", "error")
