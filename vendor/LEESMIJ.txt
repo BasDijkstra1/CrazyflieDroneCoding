@@ -7,3 +7,8 @@ met een gewone update krijgt, ook zonder extra installatie. Bijwerken naar een n
     bash tools/buzz_bijwerken.sh
 Daarna testen, committen en pushen. Pas de bestanden hier niet met de hand aan; doe dat in de
 repositories van Buzz zelf.
+
+Licentie (gecontroleerd op 1 december 2026): dcc-buzz en dcc-buzz-brain hebben geen LICENSE-bestand.
+Zonder licentie liggen alle rechten bij de makers. De kopie staat hier met hun medeweten voor de
+Drone Coding Challenge; spreek af onder welke licentie (bijvoorbeeld MIT of GPL-3.0) zij hun code
+uitgeven en zet die dan in beide repositories en hier.
