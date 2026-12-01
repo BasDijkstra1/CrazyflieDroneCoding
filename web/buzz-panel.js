@@ -21,6 +21,7 @@ function context() {
   const text = el => (el?.textContent || '').trim();
   return {
     lesson: onScripts ? 'Scripts' : 'Panel',
+    level: document.body.dataset.level || '',
     code: $('code')?.value || '',
     console: lines.map(text).join('\n').slice(-2000),
     diagnostics: lines.filter(l => l.classList.contains('cl-err')).map(text).join('\n').slice(-1200),

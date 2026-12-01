@@ -255,7 +255,11 @@ def page(name="index.md", theme="dark"):
 def _wrap(title, body, current, theme):
     toc = ['<div class="label">Handleiding</div>',
            f'<a href="/handleiding/" class="{"here" if current == "index.md" else ""}">Inhoud</a>']
+    lessons = False
     for c in chapters():
+        if not lessons and c[:2] >= "20":       # 20 en hoger zijn de lessen (levels)
+            toc.append('<div class="label">Lessen</div>')
+            lessons = True
         toc.append(f'<a href="/handleiding/{c}" class="{"here" if c == current else ""}">{html.escape(_title(c))}</a>')
     doc = (f"<!doctype html><html lang=nl data-theme={theme}><head><meta charset=utf-8>"
            f"<meta name=viewport content='width=device-width, initial-scale=1'>"

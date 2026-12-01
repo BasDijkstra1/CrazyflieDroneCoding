@@ -14,6 +14,10 @@ Deze zitten op de drone zelf.
 Met deze twee berekent de drone hoe scheef hij hangt: roll, pitch en yaw. Die zie je linksboven in de
 3D-weergave. Kleine trillingen in de grafieken zijn normaal.
 
+Ligt de drone stil op de grond en is hij niet gearmd, dan zet het paneel de weergave stil. Bij de
+gyroscoop staat dan "ligt stil". Zo zie je geen schijnbeweging door ruis of een weglopende positie.
+Pak je hem op of kantel je hem, dan volgt het beeld meteen weer.
+
 ## Flow deck: hoogte en schuiven
 
 Het Flow deck zit onder de drone en heeft twee sensoren:

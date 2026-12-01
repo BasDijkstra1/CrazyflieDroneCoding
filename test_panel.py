@@ -166,6 +166,10 @@ async def main():
             r = await http.get(BASE + "/handleiding/06-vliegen.md?thema=light")
             text = await r.text()
             check("handleiding in de stijl van het paneel, licht of donker", "data-theme=light" in text and "?thema=light" in text and "<aside>" in text)
+            r = await http.get(BASE + "/handleiding/23-level-3-see-without-a-camera.md")
+            text = await r.text()
+            check("lessen staan in de handleiding, met een eigen kopje", r.status == 200 and ">Lessen<" in text
+                  and "24-level-4-dont-crash.md" in text and "05_sensoren_lezen.py" in text)
             r = await http.get(BASE + "/handleiding/..%2Fconfig.py")
             check("buiten de map handleiding geweigerd", r.status in (400, 404))
             s_, d = await j("POST", "/api/admin/settings", {"manual_url": "/handleiding/"})

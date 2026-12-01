@@ -32,7 +32,7 @@ except Exception as e:      # bijv. de map vendor/buzz_brain ontbreekt
     IMPORT_ERROR = str(e)
 
 MODES = ("casual", "educational", "coaching", "debugging", "reflection")
-LIMITS = {"code": 7000, "console": 2000, "diagnostics": 1200, "drone_status": 500, "lesson": 120}
+LIMITS = {"level": 60, "code": 7000, "console": 2000, "diagnostics": 1200, "drone_status": 500, "lesson": 120}
 
 _lock = threading.Lock()
 _brain = None

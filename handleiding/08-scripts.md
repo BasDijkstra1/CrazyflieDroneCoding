@@ -23,8 +23,19 @@ die verbinding mag verbreken. Na het script verbind je weer in het tabblad Panel
 | 00_voorbeeld_zonder_drone.py | Werkt zonder drone; laat zien hoe uitvoer en een foutmelding eruitzien |
 | 01_batterij_lezen.py | Verbindt met drone A en leest vijf keer de accuspanning |
 | 02_hover_5_seconden.py | Drone A stijgt op naar 0,4 m, hangt 5 seconden en landt |
+| 03_vierkant_vliegen.py | Vliegt een vierkant en landt weer op de startplek |
+| 04_rondje_vliegen.py | Vliegt een cirkel en draait daarna op de plek |
+| 05_sensoren_lezen.py | Toont 10 seconden de afstanden rondom en de hoogte, zonder te vliegen |
+| 06_duwen_met_je_hand.py | Schuift weg van je hand; hand boven de drone is landen |
+| 07_vooruit_tot_de_muur.py | Vliegt rechtdoor tot een muur, draait om en vliegt terug |
+| 08_van_a_naar_b.py | Level 5: jij schrijft hoe de drone om een obstakel heen gaat |
+| 09_rondkijken_radar.py | Level 6: draait een rondje en slaat de afstanden op in een CSV-bestand |
 
-Begin met 00, dan 01, dan 02.
+Begin met 00, dan 01, dan 02. Bovenin elk vliegscript staat een blok "Pas dit aan" met de getallen
+die je het eerst wilt veranderen, zoals hoogte en snelheid.
+
+Let op: een script stuurt de drone zelf. De obstakelstop en de maximale hoogte van het paneel gelden
+dan niet. De noodstop werkt wel.
 
 ## Een script, regel voor regel
 
