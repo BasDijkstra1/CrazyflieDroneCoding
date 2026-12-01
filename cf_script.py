@@ -3,6 +3,7 @@ Hulpje voor scripts in het control panel.
 
     import cf_script
     uri = cf_script.uri("A")            # radio-adres van drone A uit de instellingen
+    cf_script.cache()                   # map voor de cache van cflib (dezelfde als het paneel)
     cf_script.stop_if_sim()             # scripts met een echte drone stoppen netjes in simulatie
 
 Buiten het panel (gewoon `python script.py`) staat er een standaardadres in.
@@ -26,12 +27,21 @@ def drones():
 def uri(name=None):
     d = drones()
     if not d:
+        print(f"Geen drone in het paneel, standaardadres {DEFAULT_URI}")
         return DEFAULT_URI
     if name is None:
         name = next(iter(d))
     if name not in d:
         raise SystemExit(f"Onbekende drone '{name}'. Kies uit: {', '.join(d)}")
+    # Verbinden kan de eerste keer een paar seconden duren; zo zie je dat het script bezig is
+    print(f"Verbinden met drone {name} ({d[name]})…")
     return d[name]
+
+
+def cache():
+    """Map voor de cache van cflib. In het paneel dezelfde als die van het paneel: dan hoeft de drone
+    zijn lijst met parameters en logwaarden niet elke keer opnieuw te sturen (dat duurt seconden)."""
+    return os.environ.get("CF_CACHE") or "./cache"
 
 
 def simulated():

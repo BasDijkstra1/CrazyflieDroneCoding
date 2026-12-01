@@ -225,9 +225,10 @@ async def main():
                     if m.type == aiohttp.WSMsgType.TEXT:
                         d = json.loads(m.data)
                         if d.get("type") == "script":
-                            msgs.append(d)
-                            if until(d):
-                                return True
+                            for e in d.get("lines") or [d]:     # uitvoer komt in pakketjes regels
+                                msgs.append(e)
+                                if until(e):
+                                    return True
                 return False
 
             name = "zz_test_script.py"

@@ -26,7 +26,7 @@ def cm(mm):
     return "  -  " if mm > 4000 else f"{mm / 10:5.1f}"
 
 
-with SyncCrazyflie(URI, cf=Crazyflie(rw_cache="./cache")) as scf:
+with SyncCrazyflie(URI, cf=Crazyflie(rw_cache=cf_script.cache())) as scf:
     cfg = LogConfig(name="Sensoren", period_in_ms=INTERVAL)
     for naam in ("front", "back", "left", "right", "up", "zrange"):
         cfg.add_variable(f"range.{naam}", "uint16_t")

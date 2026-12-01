@@ -27,7 +27,7 @@ HOEK = {"voor": 0, "links": 90, "achter": 180, "rechts": 270}
 
 pad = os.path.join(os.path.dirname(os.path.abspath(__file__)), BESTAND)
 punten = []
-with SyncCrazyflie(URI, cf=Crazyflie(rw_cache="./cache")) as scf:
+with SyncCrazyflie(URI, cf=Crazyflie(rw_cache=cf_script.cache())) as scf:
     print("Armen...")
     scf.cf.platform.send_arming_request(True)
     time.sleep(1.0)

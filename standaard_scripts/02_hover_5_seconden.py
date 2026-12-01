@@ -13,7 +13,7 @@ cf_script.stop_if_sim()
 cflib.crtp.init_drivers()
 URI = cf_script.uri("A")
 
-with SyncCrazyflie(URI, cf=Crazyflie(rw_cache="./cache")) as scf:
+with SyncCrazyflie(URI, cf=Crazyflie(rw_cache=cf_script.cache())) as scf:
     # De Crazyflie 2.1 Brushless vliegt pas als hij gearmd is
     print("Armen...")
     scf.cf.platform.send_arming_request(True)

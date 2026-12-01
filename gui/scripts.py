@@ -26,6 +26,10 @@ from gui import admin
 NAME_RE = re.compile(r"^[A-Za-z0-9_\-]{1,60}\.py$")
 MAX_CODE = 500_000
 MAX_LINE = 2000
+FLUSH_EVERY = 0.1        # s: uitvoer van een script gaat in pakketjes naar de browser, niet per regel
+MAX_PER_FLUSH = 200      # regels per pakketje; print een script sneller, dan slaan we regels over
+DISCONNECT_WAIT = 8.0    # s: zo lang mag het loskoppelen van de drones duren voor het script start
+RADIO_FREE_WAIT = 1.0    # s: daarna even wachten tot de Crazyradio echt vrij is
 BACKLOG = 500
 
 
@@ -81,6 +85,9 @@ class ScriptRunner:
         self.started = 0.0
         self.log = collections.deque(maxlen=BACKLOG)
         self._stopping = False
+        self._pending = collections.deque(maxlen=MAX_PER_FLUSH)   # regels die nog naar de browser moeten
+        self._skipped = 0
+        self._last_flush = 0.0
 
     # ---- bestanden
 
@@ -168,14 +175,21 @@ class ScriptRunner:
                         "error": f"Drone {', '.join(connected)} is verbonden met het panel. "
                                  "Het script kan de Crazyradio pas gebruiken als die verbinding dicht is."}
             loop = asyncio.get_running_loop()
-            for n in connected:
-                await loop.run_in_executor(None, self.hub.drones[n].disconnect)
+            try:
+                await asyncio.wait_for(asyncio.gather(*[
+                    loop.run_in_executor(None, self.hub.drones[n].disconnect) for n in connected]),
+                    DISCONNECT_WAIT)
+            except asyncio.TimeoutError:
+                return {"ok": False, "error": "Loskoppelen van de drone duurt te lang. Zet de drone uit en "
+                                              "aan, of haal de Crazyradio eruit en steek hem er weer in"}
+            await asyncio.sleep(RADIO_FREE_WAIT)   # cflib geeft de USB-stick net na het sluiten vrij
 
         env = os.environ.copy()
         env["PYTHONUNBUFFERED"] = "1"
         env["PYTHONPATH"] = config.ROOT + os.pathsep + env.get("PYTHONPATH", "")
         env["CF_DRONES"] = json.dumps({n: c["uri"] for n, c in config.DRONES.items()})
         env["CF_SIM"] = "1" if self.sim else "0"
+        env["CF_CACHE"] = config.CACHE_DIR      # zelfde cache als het paneel: verbinden gaat dan sneller
         self.proc = await asyncio.create_subprocess_exec(
             sys.executable, "-u", p, cwd=scripts_dir(), env=env,
             stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
@@ -183,6 +197,8 @@ class ScriptRunner:
         self.name = name
         self.started = time.time()
         self._stopping = False
+        self._pending.clear()
+        self._skipped = 0
         self.log.clear()
         await self._emit("start", f"▶ {name} gestart")
         proc = self.proc
@@ -197,12 +213,38 @@ class ScriptRunner:
         await self.send({"type": "script", **entry, "running": self.running(), "name": self.name})
 
     async def _pump(self, stream, kind):
+        """
+        Leest de uitvoer van het script. Regels gaan per FLUSH_EVERY als één pakketje naar de browser:
+        een script dat in een lus heel snel print, liet anders de browser vastlopen.
+        """
         while True:
-            line = await stream.readline()
+            try:
+                line = await stream.readline()
+            except ValueError:            # regel langer dan de buffer (64 kB): overslaan en doorgaan
+                line = b"[regel te lang, overgeslagen]\n"
             if not line:
+                await self._flush()
                 return
-            text = line.decode("utf-8", "replace").rstrip("\r\n")
-            await self._emit(kind, text[:MAX_LINE])
+            text = line.decode("utf-8", "replace").rstrip("\r\n")[:MAX_LINE]
+            entry = {"kind": kind, "text": text, "t": round(time.time() - (self.started or time.time()), 2)}
+            self.log.append(entry)
+            if len(self._pending) >= MAX_PER_FLUSH:
+                self._skipped += 1        # de oudste regel valt weg; de laatste (vaak een foutmelding) blijven
+            self._pending.append(entry)
+            if time.time() - self._last_flush >= FLUSH_EVERY:
+                await self._flush()
+
+    async def _flush(self):
+        self._last_flush = time.time()
+        if not self._pending and not self._skipped:
+            return
+        lines = list(self._pending)
+        self._pending.clear()
+        if self._skipped:
+            lines.insert(0, {"kind": "err", "text": f"… {self._skipped} regels overgeslagen (het script print te snel)",
+                             "t": lines[0]["t"] if lines else 0})
+            self._skipped = 0
+        await self.send({"type": "script", "lines": lines, "running": self.running(), "name": self.name})
 
     async def _wait(self, proc, name):
         limit = admin.get("script_max_seconds")
@@ -221,6 +263,7 @@ class ScriptRunner:
                 await proc.wait()
         code = proc.returncode
         await asyncio.sleep(0.1)            # laat de laatste regels nog binnenkomen
+        await self._flush()
         if self._stopping:
             await self._emit("exit", f"■ {name} gestopt")
         elif code == 0:

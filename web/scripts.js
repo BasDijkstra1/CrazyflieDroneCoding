@@ -154,6 +154,10 @@ export function onScriptMessage(msg) {
     setRunning(!!msg.running);
     return;
   }
+  if (msg.lines) {                         // pakketje regels uit het script
+    msg.lines.forEach(l => line(l.kind, l.text, l.t));
+    return;
+  }
   line(msg.kind, msg.text, msg.kind === 'start' ? undefined : msg.t);
   if (msg.kind === 'start') setRunning(true);
   else if (msg.kind === 'exit') setRunning(false);

@@ -52,7 +52,7 @@ import cf_script
 cflib.crtp.init_drivers()          # de Crazyradio klaarzetten
 URI = cf_script.uri("A")           # het radio-adres van drone A uit het paneel
 
-with SyncCrazyflie(URI, cf=Crazyflie(rw_cache="./cache")) as scf:
+with SyncCrazyflie(URI, cf=Crazyflie(rw_cache=cf_script.cache())) as scf:
     scf.cf.platform.send_arming_request(True)   # armen: nodig bij de Brushless
     time.sleep(1.0)
     with MotionCommander(scf, default_height=0.4) as mc:   # opstijgen naar 0,4 m
@@ -65,7 +65,10 @@ print("Klaar")
 ```
 
 - `cf_script` is een hulpje van het paneel. `cf_script.uri("A")` geeft het radio-adres van drone A,
-  zodat je dat niet zelf hoeft over te typen.
+  zodat je dat niet zelf hoeft over te typen. `cf_script.cache()` gebruikt dezelfde cache als het
+  paneel, zodat verbinden snel gaat.
+- Is de drone nog met het paneel verbonden, dan vraagt het paneel of het die verbinding mag sluiten.
+  Een script en het paneel kunnen de Crazyradio niet tegelijk gebruiken.
 - Bij de Crazyflie 2.1 Brushless moet je **armen** voordat de motoren draaien. Vergeet je dat, dan
   gebeurt er niets.
 - `MotionCommander` stijgt op aan het begin van het `with`-blok en landt aan het einde.

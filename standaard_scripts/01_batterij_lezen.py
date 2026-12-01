@@ -12,9 +12,8 @@ import cf_script
 cf_script.stop_if_sim()
 cflib.crtp.init_drivers()
 URI = cf_script.uri("A")
-print("Verbinden met", URI)
 
-with SyncCrazyflie(URI, cf=Crazyflie(rw_cache="./cache")) as scf:
+with SyncCrazyflie(URI, cf=Crazyflie(rw_cache=cf_script.cache())) as scf:
     cfg = LogConfig(name="Batterij", period_in_ms=200)
     cfg.add_variable("pm.vbat", "float")
     with SyncLogger(scf, cfg) as logger:
