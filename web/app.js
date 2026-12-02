@@ -626,6 +626,7 @@ window.addEventListener('message', e => {
   if (e.source === $('manual-frame').contentWindow && e.data && typeof e.data.manualPage === 'string'
       && localManual(e.data.manualPage)) {
     manualPage = e.data.manualPage;
+    document.body.dataset.manualPage = manualPage;     // Buzz leest hieruit bij welke les de student is
     // Staat er een les open, dan weet Buzz bij welk level de student is
     const m = manualPage.match(/\/2\d-level-(\d)/);
     if (m) document.body.dataset.level = 'Level ' + m[1];

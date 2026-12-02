@@ -781,7 +781,17 @@ def buzz_krijgt_het_script_alleen_met_toestemming():
     assert zonder["diagnostics"] == "NameError" and len(zonder["console"]) == buzz.LIMITS["console"]
     met = buzz.clean_context(raw, share_code=True)
     assert met["code"] == "print(x)" and "geheim" not in met, met
-    assert buzz.clean_context("onzin") == {"course": "Drone Coding Challenge"}
+    assert buzz.clean_context("onzin") == {"course": "Drone Coding Challenge", "allowed_hint_level": 1}
+    # Geselecteerde regels en cursorregel horen bij het script: ook alleen met toestemming
+    raw2 = {"selected_code": "x = 1", "cursor_line": 4, "lesson": "Scripts", "section": "Scripts", "challenge": "Script: a.py",
+            "previous_hints": ["Kijk naar de console.", "", 5, "x" * 400], "objectives": "geen lijst"}
+    zonder = buzz.clean_context(raw2)
+    assert "selected_code" not in zonder and "cursor_line" not in zonder, zonder
+    assert zonder["lesson"] == "Scripts" and zonder["challenge"] == "Script: a.py" and "objectives" not in zonder, zonder
+    assert zonder["previous_hints"] == ["Kijk naar de console.", "x" * 220], zonder
+    met = buzz.clean_context(raw2, share_code=True)
+    assert met["selected_code"] == "x = 1" and met["cursor_line"] == 4, met
+    assert buzz.clean_context({"cursor_line": True}, share_code=True).get("cursor_line") is None
 
 
 @test

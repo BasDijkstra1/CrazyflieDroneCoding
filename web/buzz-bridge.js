@@ -3,10 +3,17 @@
 // Een antwoord bevat alleen tekst, een gevoel en een gebaar; het kan zelf niets laten uitvoeren.
 // Het figuurtje komt uit dcc-buzz (external/), alleen via zijn publieke methoden.
 
+// Per gevoel een of meer buien; ze wisselen per antwoord zodat Buzz niet steeds hetzelfde gezicht trekt.
 const MOODS = {
-  neutral: 'friendly', friendly: 'friendly', curious: 'focused', thinking: 'thinking', confused: 'confused',
-  excited: 'excited', proud: 'proud', concerned: 'concerned', surprised: 'excited', amused: 'friendly',
-  sympathetic: 'concerned', shy: 'friendly',
+  neutral: ['friendly'], friendly: ['friendly'], curious: ['hint', 'focused'], thinking: ['thinking'],
+  confused: ['confused'], excited: ['excited'], proud: ['proud'], concerned: ['concerned'],
+  surprised: ['excited'], amused: ['friendly', 'hint'], sympathetic: ['concerned', 'friendly'], shy: ['friendly'],
+};
+// Extra gezichten bij sterke gevoelens (alleen bij intensiteit vanaf 0,5)
+const FACES = {
+  surprised: { left: { shape: 'shock' }, right: { shape: 'shock' } },
+  amused: { left: { shape: 'laugh' }, right: { shape: 'laugh' } },
+  shy: { accent: 'blush' },
 };
 const GESTURES = { tilt: 'think', nod: 'hover', blink: 'blink' };
 
@@ -19,6 +26,7 @@ export class CharacterBridge {
     this.avoid = avoid;
     this.targets = targets;
     this.current = null;
+    this.turn = 0;
     this.readTime = () => 8000;
     safe(() => buzz.configure({ boundary: stage, followCursor: true, audioEnabled: false }));
   }
@@ -47,7 +55,9 @@ export class CharacterBridge {
     safe(() => {
       buzz.cancelAnimations();
       buzz.setState(result.coaching ? 'guiding' : 'idle');
-      buzz.setMood(MOODS[reply.emotion] || 'friendly');
+      const moods = Object.hasOwn(MOODS, reply.emotion) ? MOODS[reply.emotion] : MOODS.neutral;
+      buzz.setMood(moods[this.turn++ % moods.length]);
+      buzz.setFace(reply.intensity >= 0.5 && Object.hasOwn(FACES, reply.emotion) ? FACES[reply.emotion] : null);
       const target = this.targets[reply.attention];
       if (target && target.getClientRects().length) buzz.lookAt(target);
       const gesture = reply.intensity >= 0.5 ? GESTURES[reply.gesture] : null;

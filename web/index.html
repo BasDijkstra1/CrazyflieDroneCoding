@@ -409,6 +409,17 @@
       <button type="button" id="buzz-new" class="btn btn-ghost btn-sm" title="Gesprek wissen en opnieuw beginnen">Nieuw gesprek</button>
       <button type="button" id="buzz-chat-close" class="btn btn-ghost btn-sm" title="Sluiten">Sluiten ✕</button>
     </div>
+    <div class="buzz-modebar">
+      <label for="buzz-mode">Soort gesprek</label>
+      <select id="buzz-mode" class="select select-sm" title="Hoe Buzz je helpt">
+        <option value="">Automatisch</option>
+        <option value="casual">Vrij gesprek</option>
+        <option value="educational">Uitleg</option>
+        <option value="coaching">Begeleiding</option>
+        <option value="debugging">Debuggen</option>
+        <option value="reflection">Reflectie</option>
+      </select>
+    </div>
     <div id="buzz-log" class="buzz-log" aria-live="polite"></div>
     <form id="buzz-form" class="buzz-form" autocomplete="off">
       <input id="buzz-input" maxlength="500" placeholder="Stel een vraag aan Buzz…" aria-label="Vraag aan Buzz">

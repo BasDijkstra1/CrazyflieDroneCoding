@@ -11,8 +11,9 @@ hij niet, dan werken de editor, de telemetrie en de drones gewoon door.
 Beide mappen staan niet in deze repository. tools/buzz_installeren.sh haalt ze op, op de vastgezette versie
 (external/BUZZ_VERSIES). Het taalmodel komt van Ollama op deze laptop.
 
-Wat Buzz meekrijgt is beperkt en alleen-lezen: de vraag, de status van de drone, de console en de foutmeldingen.
-Het script gaat alleen mee als de student dat bij die vraag zelf aanvinkt. Buzz geeft tekst, een gevoel en een
+Wat Buzz meekrijgt is beperkt en alleen-lezen: de vraag, de les en het onderdeel waar de student is, de status van
+de drone, de console, de foutmeldingen en eerdere hints. Het script (en de geselecteerde regels) gaan alleen mee als de
+student dat bij die vraag zelf aanvinkt. Buzz geeft tekst, een gevoel en een
 gebaar terug en voert zelf niets uit: acties, scripts en vluchten blijven bij het paneel en de student.
 
 Routes (zie gui/api.py):
@@ -42,7 +43,10 @@ LOG_FILE = os.path.join(config.DATA_DIR, "buzz_brain.log")
 
 MODES = ("casual", "educational", "coaching", "debugging", "reflection")
 # Hoeveel tekens van elk onderdeel Buzz hoogstens krijgt. Het script alleen met toestemming.
-LIMITS = {"level": 60, "code": 7000, "console": 2000, "diagnostics": 1200, "drone_status": 500, "lesson": 120}
+LIMITS = {"level": 60, "lesson": 120, "section": 160, "challenge": 500, "code": 7000, "selected_code": 1800,
+          "console": 2000, "diagnostics": 1200, "drone_status": 500, "simulated_drone_status": 500}
+CODE_KEYS = ("code", "selected_code")     # alleen met toestemming van de student
+LIST_KEYS = {"previous_hints": (8, 220), "objectives": (8, 220)}
 ASK_TIMEOUT = 130        # s: iets langer dan de 120 s die het brein zelf aan het model geeft
 QUICK_TIMEOUT = 4        # s: voor status en sessies
 
@@ -210,14 +214,23 @@ def status():
 
 def clean_context(raw, share_code=False):
     """Alleen bekende velden, afgekapt. Het script alleen als de student het meegeeft."""
-    ctx = {"course": "Drone Coding Challenge"}
+    ctx = {"course": "Drone Coding Challenge", "allowed_hint_level": int(admin.get("buzz_hint_level"))}
     if isinstance(raw, dict):
         for key, limit in LIMITS.items():
-            if key == "code" and not share_code:
+            if key in CODE_KEYS and not share_code:
                 continue
             value = raw.get(key)
             if isinstance(value, str) and value.strip():
                 ctx[key] = value[-limit:] if key in ("console", "diagnostics") else value[:limit]
+        for key, (count, size) in LIST_KEYS.items():
+            value = raw.get(key)
+            if isinstance(value, list):
+                items = [v.strip()[:size] for v in value if isinstance(v, str) and v.strip()]
+                if items:
+                    ctx[key] = items[-count:]
+        line = raw.get("cursor_line")
+        if share_code and isinstance(line, int) and not isinstance(line, bool) and 1 <= line <= 100000:
+            ctx["cursor_line"] = line
     return ctx
 
 
@@ -234,7 +247,7 @@ def ask(message, context=None, mode=None, share_code=False):
     if mode not in MODES:
         mode = "debugging" if ctx.get("diagnostics") else "casual"
     provider = admin.get("buzz_provider")
-    request = {"message": message[:1000], "mode": mode, "language": "nl", "context": ctx,
+    request = {"message": message[:1000], "mode": mode, "language": "nl", "preset": admin.get("buzz_preset"), "context": ctx,
                "settings": {"provider": provider, "model": admin.get("buzz_model") if provider == "ollama" else "buzz-mock"}}
     for attempt in (1, 2):
         try:

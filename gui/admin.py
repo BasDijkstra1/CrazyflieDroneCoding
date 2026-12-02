@@ -41,6 +41,8 @@ DEFAULTS = {
     "buzz_provider": "ollama",    # ollama (taalmodel op deze laptop) of mock (vaste antwoorden, om te testen)
     "buzz_model": "qwen3.5:2b",
     "buzz_ollama_url": "http://127.0.0.1:11434",
+    "buzz_preset": "balanced",    # karakter van Buzz: balanced (gebalanceerd), calm (rustig) of playful (speels)
+    "buzz_hint_level": 1,         # hoe ver Buzz mag helpen: 0 alleen vragen stellen ... 5 bijna het antwoord
     "buzz_port": 8765,            # poort van het brein van Buzz (alleen op deze laptop, 127.0.0.1)
     "bind_host": "127.0.0.1",
     "port": 8080,
@@ -77,6 +79,8 @@ LABELS = {
     "buzz_provider": "Buzz: bron van de antwoorden",
     "buzz_model": "Buzz: model in Ollama",
     "buzz_ollama_url": "Buzz: adres van Ollama",
+    "buzz_preset": "Buzz: karakter",
+    "buzz_hint_level": "Buzz: hoever hij mag helpen (0 tot 5)",
     "buzz_port": "Buzz: poort van het brein (herstart nodig)",
     "bind_host": "Luister op adres (herstart nodig)",
     "port": "Poort (herstart nodig)",
@@ -237,6 +241,10 @@ def validate(new):
     if not isinstance(s["buzz_port"], int) or isinstance(s["buzz_port"], bool) or not 1024 <= s["buzz_port"] <= 65535 \
             or s["buzz_port"] == s["port"]:
         errors.append("Buzz: kies een poort tussen 1024 en 65535 die niet gelijk is aan die van het paneel")
+    if s["buzz_preset"] not in ("balanced", "calm", "playful"):
+        errors.append("Buzz: kies gebalanceerd, rustig of speels")
+    if not isinstance(s["buzz_hint_level"], int) or isinstance(s["buzz_hint_level"], bool) or not 0 <= s["buzz_hint_level"] <= 5:
+        errors.append("Buzz: het hintniveau is een getal van 0 tot 5")
     if s["buzz_provider"] == "ollama" and not s["buzz_model"]:
         errors.append("Buzz: vul de naam van het model in")
     if s["limit_battery_takeoff_min"] <= s["limit_battery_min"]:

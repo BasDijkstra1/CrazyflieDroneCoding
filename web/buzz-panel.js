@@ -16,8 +16,8 @@ let BUZZ_EVENTS = null;
 let busy = false;
 let history = [];
 
-// Wat Buzz meekrijgt: de console uit het tabblad Scripts, de foutmeldingen en de status van de drone.
-// Het script gaat alleen mee als de student dat aanvinkt (zie shareCode).
+// Wat Buzz meekrijgt: de les en het onderdeel waar de student is, de console, de foutmeldingen, de status van de drone
+// en eerdere hints. Het script gaat alleen mee als de student dat aanvinkt (zie shareCode).
 function context() {
   const onScripts = !$('view-scripts')?.classList.contains('hidden');
   const lines = [...($('console')?.children || [])];
@@ -92,7 +92,7 @@ async function ask(question) {
   try {
     const r = await (await fetch('/api/buzz/ask', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: question, context: context(), share_code: shareCode() }),
+      body: JSON.stringify({ message: question, context: context(), share_code: shareCode(), mode: $('buzz-mode')?.value || null }),
     })).json();
     if (r.ok) answer = r; else error = r.error;
   } catch (e) {

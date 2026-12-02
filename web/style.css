@@ -491,7 +491,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 /* ---------- Buzz ---------- */
 .buzz-dock { position: fixed; right: 14px; bottom: 10px; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
 .buzz-dock > * { pointer-events: auto; }
-.buzz-dock buzz-assistant { width: 104px; }
+.buzz-dock buzz-assistant { width: 150px; }
+.buzz-modebar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--border); font-size: 12px; color: var(--muted); }
 .buzz-quick { display: flex; gap: 6px; align-items: center; padding: 6px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--border-strong); box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
 .buzz-quick input:not([type=checkbox]) { width: 250px; height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--panel-2); outline: none; }
 .buzz-quick input:focus, .buzz-form input:focus { border-color: var(--accent-hi); }

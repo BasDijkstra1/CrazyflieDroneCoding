@@ -69,6 +69,8 @@
         <div class="grid2">
           <label class="f"><span>Bron van de antwoorden</span><select id="buzz_provider"><option value="ollama">Ollama (taalmodel)</option><option value="mock">Vaste antwoorden (testen zonder model)</option></select></label>
           <label class="f"><span>Model in Ollama</span><input id="buzz_model" spellcheck="false" placeholder="qwen3.5:2b"></label>
+          <label class="f"><span>Karakter van Buzz</span><select id="buzz_preset"><option value="balanced">Gebalanceerd</option><option value="calm">Rustig</option><option value="playful">Speels</option></select></label>
+          <label class="f"><span>Hoever Buzz mag helpen <em>(0 = alleen vragen stellen, 5 = bijna het antwoord)</em></span><input id="buzz_hint_level" type="number" min="0" max="5"></label>
           <label class="f"><span>Adres van Ollama</span><input id="buzz_ollama_url" spellcheck="false"></label>
           <label class="f"><span>Poort van het brein <em>(herstart nodig)</em></span><input id="buzz_port" type="number" min="1024" max="65535"></label>
         </div>
