@@ -12,8 +12,10 @@ polkit.addRule(function(action, subject) {
 // Het paneel (draait als service in de groep plugdev) mag de laptop uitzetten zonder wachtwoord:
 // de knop "Wissen, bijwerken en uitzetten" in Admin. Ook als er iemand ingelogd is op het bureaublad.
 polkit.addRule(function(action, subject) {
+    // ignore-inhibit: ook als het bureaublad (GNOME) het uitzetten even tegenhoudt
     if ((action.id == "org.freedesktop.login1.power-off" ||
-         action.id == "org.freedesktop.login1.power-off-multiple-sessions") &&
+         action.id == "org.freedesktop.login1.power-off-multiple-sessions" ||
+         action.id == "org.freedesktop.login1.power-off-ignore-inhibit") &&
         subject.isInGroup("plugdev")) {
         return polkit.Result.YES;
     }

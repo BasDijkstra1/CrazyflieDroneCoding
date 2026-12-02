@@ -358,7 +358,7 @@ async def admin_refresh(request):
         def stop():
             if power_off:
                 # systemd stopt eerst het paneel netjes (drones landen) en zet dan de laptop uit
-                subprocess.Popen(["systemctl", "poweroff", "--no-ask-password"], cwd=config.ROOT,
+                subprocess.Popen(["systemctl", "poweroff", "--no-ask-password", "--check-inhibitors=no"], cwd=config.ROOT,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             else:
                 os.kill(os.getpid(), signal.SIGINT)
