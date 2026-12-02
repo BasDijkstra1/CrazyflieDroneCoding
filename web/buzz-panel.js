@@ -167,11 +167,11 @@ export async function initBuzz() {
   if (!await loadCharacter()) return;
   load();
   bridge = new CharacterBridge(buzz, {
-    stage: $('buzz-dock'),
+    stage: $('buzz-stage'),            // heel scherm: Buzz zweeft en vliegt vrij rond, zoals in Dions Lab op zijn podium
     avoid: [$('buzz-quick'), $('buzz-chat')],
     targets: { code_editor: $('code'), console: $('console'), lesson: null },
   });
-  bridge.setPreset('calm');
+  bridge.setPreset(['calm', 'balanced', 'playful'].includes(status.preset) ? status.preset : 'balanced');
   bridge.readTime = readTime;
 
   // Snelle vraag
@@ -210,7 +210,10 @@ export async function initBuzz() {
   render();
 
   // Aan of uit volgens Admin (komt mee met de instellingen van de server)
-  window.addEventListener('cf-config', e => setEnabled(!!e.detail.buzz));
+  window.addEventListener('cf-config', e => {
+    setEnabled(!!e.detail.buzz);
+    if (['calm', 'balanced', 'playful'].includes(e.detail.buzz_preset)) bridge.setPreset(e.detail.buzz_preset);
+  });
   setEnabled(true);
   if (status.error) console.warn('Buzz:', status.error);
 }

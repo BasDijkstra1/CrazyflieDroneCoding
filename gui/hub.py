@@ -91,6 +91,7 @@ class Hub:
                        "speed_max": config.limits_info()["MAX_SPEED"]["limit"]},
             "mapping": bool(admin.get("mapping_enabled")),
             "buzz": buzz.usable(),
+            "buzz_preset": admin.get("buzz_preset"),
             "flight_time": config.FLIGHT_TIME,
             "pattern": config.PATTERN,
             "patterns": config.PATTERNS,
