@@ -58,8 +58,8 @@ alle drones op de grond staan en er geen script draait.
 Lukt het ophalen niet, bijvoorbeeld zonder internet, dan wordt er niets gewist. Er verschijnt dan een
 tweede knop **Toch wissen en uitzetten (zonder bijwerken)**.
 
-Uitzetten vanuit het paneel heeft een recht nodig dat de laptop één keer moet krijgen. Dubbelklik
-daarvoor eenmalig op het icoon **Control Panel updaten** en vul het wachtwoord van de laptop in. Zolang
+Uitzetten vanuit het paneel heeft een recht nodig dat de laptop één keer moet krijgen. Werk de laptop
+daarvoor één keer bij zoals beschreven onder **Bijwerken** hieronder en vul het wachtwoord van de laptop in. Zolang
 dat niet gebeurd is, wist de knop wel alles, maar herstart hij alleen het paneel en zet je de laptop
 zelf uit.
 
@@ -75,8 +75,18 @@ pushen en updaten staan ze in het tabblad Scripts.
 
 Op elke laptop: dubbelklik op het icoon **Control Panel updaten**, of draai in de map van het paneel
 `./update.sh` (of `./update.sh dev` voor de testversie). Het script haalt de nieuwste versie op, werkt
-de Python-pakketten bij en start het paneel opnieuw. Het
-versienummer staat bij Instellingen.
+de Python-pakketten bij, geeft het paneel zijn rechten (onder andere de laptop uitzetten), zet het
+update-icoon op het bureaublad en start het paneel opnieuw. Het vraagt om het wachtwoord van de laptop.
+Het versienummer staat bij Instellingen.
+
+Staat het icoon er nog niet, of weet je niet in welke map het paneel staat? Eén regel in een terminal
+doet hetzelfde:
+
+```
+curl -fsSL https://raw.githubusercontent.com/BasDijkstra1/CrazyflieDroneCoding/main/laptop_bijwerken.sh | bash
+```
+
+Voor de testversie: vervang `main` door `dev` in het adres en zet `-s dev` achter `bash`.
 
 ## Nieuwe of gewiste laptop
 

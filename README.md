@@ -71,8 +71,19 @@ git clone <adres-van-de-repository> crazyflie_mapping
 cd crazyflie_mapping
 ./install_ubuntu.sh --service
 ```
-Later updaten gaat met `./update.sh`: het haalt de nieuwste versie op, werkt de Python-pakketten
-bij en herstart het paneel (dat vraagt om sudo en mag niet tijdens een vlucht). Per laptop blijven
+Later updaten gaat met `./update.sh` (of het icoon **Control Panel updaten**): het haalt de nieuwste
+versie op, werkt de Python-pakketten bij, zet de rechten van het paneel goed (onder andere de laptop
+uitzetten vanuit Admin), zet het update-icoon op het bureaublad en herstart het paneel. Dat vraagt om
+sudo en mag niet tijdens een vlucht.
+
+Een laptop waar het paneel al op staat in één keer bijwerken, zonder te weten in welke map het staat:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/BasDijkstra1/CrazyflieDroneCoding/main/laptop_bijwerken.sh | bash
+# testversie:
+curl -fsSL https://raw.githubusercontent.com/BasDijkstra1/CrazyflieDroneCoding/dev/laptop_bijwerken.sh | bash -s dev
+```
+ Per laptop blijven
 `settings.json`, `admin.json`, `data/`, `cache/` en eigen scripts (alles in `scripts/`) lokaal en
 worden niet overschreven.
 

@@ -3,6 +3,9 @@
 # Doe dit niet tijdens een vlucht: bij het herstarten landen de drones.
 # Werkt ook als je deze map niet met git hebt gekloond: dan koppelt het script hem eerst aan de repository.
 set -euo pipefail
+# Alles staat in een functie: bash leest dan eerst het hele script. Dit script vervangt zichzelf
+# tijdens het bijwerken (git); zonder functie zou bash verder lezen in de nieuwe versie.
+main() {
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 REPO="${CF_REPO:-https://github.com/BasDijkstra1/CrazyflieDroneCoding.git}"     # CF_REPO: andere bron (alleen voor tests)
@@ -80,17 +83,23 @@ if [ "$FROM_PANEL" = "1" ]; then
     exit 0
 fi
 
+# Rechten van het paneel (onder andere de laptop uitzetten vanuit Admin) en het update-icoon
+RULES=/etc/polkit-1/rules.d/50-crazyflie-panel.rules
+if ! sudo cmp -s deploy/50-crazyflie-panel.rules "$RULES"; then
+    echo "==> Rechten van het paneel bijwerken (vraagt om sudo)"
+    sudo mkdir -p /etc/polkit-1/rules.d
+    sudo cp deploy/50-crazyflie-panel.rules "$RULES"
+fi
+echo "==> Update-icoon op het bureaublad ($BRANCH)"
+bash maak_update_icoon.sh "$BRANCH" >/dev/null || echo "Update-icoon maken mislukt; later: bash maak_update_icoon.sh $BRANCH"
+
 if systemctl list-unit-files crazyflie-panel.service 2>/dev/null | grep -q crazyflie-panel; then
-    RULES=/etc/polkit-1/rules.d/50-crazyflie-panel.rules
-    if ! sudo cmp -s deploy/50-crazyflie-panel.rules "$RULES"; then
-        # Nieuwe rechten voor het paneel (bijvoorbeeld de laptop uitzetten vanuit Admin)
-        echo "==> Rechten van het paneel bijwerken (vraagt om sudo)"
-        sudo mkdir -p /etc/polkit-1/rules.d
-        sudo cp deploy/50-crazyflie-panel.rules "$RULES"
-    fi
     echo "==> Paneel herstarten (vraagt om sudo)"
     sudo systemctl restart crazyflie-panel
     echo "Klaar. Versie: $(git log -1 --format='%h %s')"
 else
     echo "Klaar. Start het paneel opnieuw met het icoon. Versie: $(git log -1 --format='%h %s')"
 fi
+}
+main "$@"
+exit $?
