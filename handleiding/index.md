@@ -17,6 +17,7 @@ De handleiding werkt zonder internet. Je opent hem in het paneel met de knop **H
 | [6. Vliegen](06-vliegen.md) | Controle, armen, opstijgen, besturen, landen en de noodstop | 1 |
 | [7. Sensoren](07-sensoren.md) | Gyroscoop, Flow deck en Multi-ranger: wat zie je op het scherm | 1 en 3 |
 | [8. Python-scripts](08-scripts.md) | Je eerste script in het tabblad Scripts | 2 |
+| [Buzz (optioneel)](09-buzz.md) | De leerassistent die met je meedenkt, als je docent hem heeft geïnstalleerd | alle |
 | [9. Problemen oplossen](10-problemen.md) | Wat te doen als iets niet werkt | alle |
 | [10. Voor docenten](11-docenten.md) | Admin, grenzen, updates en meerdere drones | |
 

@@ -10,7 +10,7 @@ import threading
 import time
 
 import config
-from gui import admin
+from gui import admin, buzz
 from core import decks as deck_info
 from core.errors import explain
 from drivers import scan as driver_scan
@@ -90,6 +90,7 @@ class Hub:
                        "height_max": config.limits_info()["MAX_HEIGHT"]["limit"],
                        "speed_max": config.limits_info()["MAX_SPEED"]["limit"]},
             "mapping": bool(admin.get("mapping_enabled")),
+            "buzz": buzz.usable(),
             "flight_time": config.FLIGHT_TIME,
             "pattern": config.PATTERN,
             "patterns": config.PATTERNS,

@@ -20,7 +20,7 @@ from aiohttp import WSMsgType, web
 
 import config
 from core.errors import explain
-from gui import admin, api
+from gui import admin, api, buzz
 from gui import scripts as scripts_mod
 from gui.hub import Hub
 
@@ -265,10 +265,13 @@ async def on_startup(app):
     # Nieuwe instellingen (bijv. een drone die vanzelf is toegevoegd) meteen naar alle browsers
     hub.on_config = lambda: asyncio.run_coroutine_threadsafe(broadcast(app, json.dumps(hub.config_message())), loop)
     app["hub"].gamepad.start()
+    # Het brein van Buzz is een aparte lokale service; mislukt starten, dan werkt de rest gewoon
+    loop.run_in_executor(None, buzz.start)
 
 
 async def on_shutdown(app):
     hub = app["hub"]
+    buzz.stop()
     hub.mission.stop()
     await app["scripts"].stop()
     hub.land_all()

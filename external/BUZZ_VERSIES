@@ -1,0 +1,4 @@
+# Vastgezette versies van Buzz. tools/buzz_installeren.sh haalt precies deze commits op.
+# Bijwerken: pas hier de commit aan, draai het script, test, commit en push.
+dcc-buzz https://github.com/dhrzwakenberg/dcc-buzz.git 1d77b64609aaa75440bfe46d16e9383ea7a2fd68
+dcc-buzz-brain https://github.com/dhrzwakenberg/dcc-buzz-brain.git d3fcf8b3bfab416ba7102f59c01d142f8a24c6bb

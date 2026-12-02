@@ -37,6 +37,11 @@ DEFAULTS = {
     "mapping_enabled": False,     # missie en live kaart (kamer in kaart brengen) tonen
     "multi_drone": False,         # meerdere drones gebruiken (uit: één drone per laptop, aan: tot MULTI_MAX)
     "takeoff_imu": False,         # opstijgen zonder Flow deck tot 15 cm (voor vloeren waar het Flow deck op de grond te weinig ziet)
+    "buzz_enabled": True,         # Buzz, de AI-assistent
+    "buzz_provider": "ollama",    # ollama (taalmodel op deze laptop) of mock (vaste antwoorden, om te testen)
+    "buzz_model": "qwen3.5:2b",
+    "buzz_ollama_url": "http://127.0.0.1:11434",
+    "buzz_port": 8765,            # poort van het brein van Buzz (alleen op deze laptop, 127.0.0.1)
     "bind_host": "127.0.0.1",
     "port": 8080,
     "scripts_dir": "scripts",
@@ -68,6 +73,11 @@ LABELS = {
     "mapping_enabled": "Mapping (missie en live kaart)",
     "multi_drone": "Meerdere drones gebruiken",
     "takeoff_imu": "Opstijgen op IMU (Flow deck pas vanaf 15 cm)",
+    "buzz_enabled": "Buzz aan",
+    "buzz_provider": "Buzz: bron van de antwoorden",
+    "buzz_model": "Buzz: model in Ollama",
+    "buzz_ollama_url": "Buzz: adres van Ollama",
+    "buzz_port": "Buzz: poort van het brein (herstart nodig)",
     "bind_host": "Luister op adres (herstart nodig)",
     "port": "Poort (herstart nodig)",
     "scripts_dir": "Map met scripts",
@@ -220,6 +230,15 @@ def validate(new):
         if not ok_range:
             errors.append(f"{LABELS[akey]}: dit mag niet {'hoger dan' if kind == 'max' else 'lager dan'} "
                           f"{hard:g} {unit} zijn (vaste grens)")
+    if s["buzz_provider"] not in ("ollama", "mock"):
+        errors.append("Buzz: kies ollama of mock")
+    if not re.match(r"^https?://[\w.\-]+(:\d+)?/?$", s["buzz_ollama_url"]):
+        errors.append("Buzz: het adres van Ollama moet er uitzien als http://127.0.0.1:11434")
+    if not isinstance(s["buzz_port"], int) or isinstance(s["buzz_port"], bool) or not 1024 <= s["buzz_port"] <= 65535 \
+            or s["buzz_port"] == s["port"]:
+        errors.append("Buzz: kies een poort tussen 1024 en 65535 die niet gelijk is aan die van het paneel")
+    if s["buzz_provider"] == "ollama" and not s["buzz_model"]:
+        errors.append("Buzz: vul de naam van het model in")
     if s["limit_battery_takeoff_min"] <= s["limit_battery_min"]:
         errors.append("Opstijgen-vanaf moet hoger zijn dan landen-onder")
     if not re.match(r"^[\w.\-/]+$", s["scripts_dir"]) or ".." in s["scripts_dir"]:

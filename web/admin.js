@@ -7,10 +7,10 @@ const $ = id => document.getElementById(id);
 const post = (url, data) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(data || {}) }).then(r => r.json().catch(() => ({ ok: false, error: 'Geen geldig antwoord van de server' })));
 
-const TEXT = ['manual_url', 'bind_host', 'scripts_dir'];
-const NUM = ['port', 'script_max_seconds', 'limit_max_height', 'limit_max_speed',
+const TEXT = ['manual_url', 'bind_host', 'scripts_dir', 'buzz_provider', 'buzz_model', 'buzz_ollama_url'];
+const NUM = ['port', 'buzz_port', 'script_max_seconds', 'limit_max_height', 'limit_max_speed',
   'limit_obstacle_min', 'limit_battery_min', 'limit_battery_takeoff_min'];
-const SWITCH = ['mapping_enabled', 'multi_drone', 'takeoff_imu', 'auto_open_browser', 'fullscreen', 'clean_start'];
+const SWITCH = ['mapping_enabled', 'multi_drone', 'takeoff_imu', 'buzz_enabled', 'auto_open_browser', 'fullscreen', 'clean_start'];
 
 function show(el, kind, text) {
   el.textContent = text;
@@ -199,3 +199,24 @@ init();
 showVersion($('version-text'));
 $('theme-toggle').addEventListener('click', () => window.CFTheme && window.CFTheme.toggle());
 
+// Buzz controleren: staat hij aan, antwoordt Ollama, staat het model op deze laptop?
+$('buzz-check').addEventListener('click', async () => {
+  const out = $('buzz-check-result');
+  out.textContent = 'Bezig…';
+  out.className = 'small';
+  try {
+    const s = await (await fetch('/api/buzz/status')).json();
+    let text;
+    if (!s.installed) text = s.error;
+    else if (!s.enabled) text = 'Buzz staat uit';
+    else if (!s.available) text = s.error || 'Het brein van Buzz antwoordt niet';
+    else if (s.provider === 'mock') text = 'Buzz gebruikt vaste antwoorden (testmodus)';
+    else if (s.error) text = s.error;
+    else text = `In orde: Ollama antwoordt en ${s.model} staat op deze laptop`;
+    out.textContent = text;
+    out.className = 'small ' + (s.available && s.enabled && !s.error ? 'ok' : 'err');
+  } catch (e) {
+    out.textContent = 'Controleren mislukt';
+    out.className = 'small err';
+  }
+});

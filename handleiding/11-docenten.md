@@ -126,6 +126,24 @@ paneel doet als er iets misgaat:
 | Motor 2 kapot | De motortest meldt dat motor 2 geen vermogen krijgt |
 | Alles herstellen | Alles werkt weer normaal |
 
+## Buzz installeren (optioneel)
+
+Buzz, de leerassistent, is een los onderdeel en zit niet in deze repository. Het paneel werkt ook zonder.
+Per laptop haal je hem op met:
+
+```bash
+bash tools/buzz_installeren.sh      # of bij een nieuwe installatie: ./install_ubuntu.sh --service --buzz
+```
+
+Het script zet het figuurtje en het brein in de map `external/`, op de versies uit `external/BUZZ_VERSIES`.
+Daarna herstart je het paneel. Het brein start dan vanzelf als aparte service op `127.0.0.1` (poort in
+Admin, standaard 8765). Buzz heeft Python 3.12 of nieuwer nodig (Ubuntu 24.04) en voor echte antwoorden
+Ollama met een model (`ollama pull qwen3.5:2b`, een paar GB). In Admin onder Buzz zet je hem aan of uit,
+en met **Controleren** zie je of het brein antwoordt en het model er staat.
+
+Buzz krijgt alleen de vraag, de console, de foutmeldingen en de status van de drone. Het script gaat
+alleen mee als de student dat bij de vraag aanvinkt. Buzz geeft tekst terug en voert zelf niets uit.
+
 ## Deze handleiding aanpassen
 
 De handleiding staat als Markdown in de map `handleiding/` van de repository. Pas een bestand aan,

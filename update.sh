@@ -63,7 +63,14 @@ else
         git merge --ff-only "origin/$BRANCH"
     fi
 fi
-chmod +x update.sh install_ubuntu.sh start.sh 2>/dev/null || true
+chmod +x update.sh install_ubuntu.sh start.sh tools/buzz_installeren.sh 2>/dev/null || true
+
+# Staat Buzz op deze laptop (map external/), zet hem dan op de versie die bij deze update hoort.
+# Mislukt dat, dan werkt het paneel gewoon door.
+if [ -d external/dcc-buzz ] || [ -d external/dcc-buzz-brain ]; then
+    echo "==> Buzz bijwerken"
+    bash tools/buzz_installeren.sh || echo "Buzz bijwerken mislukt; het paneel werkt zonder. Later: bash tools/buzz_installeren.sh"
+fi
 
 echo "==> Python-pakketten bijwerken"
 if [ -x .venv/bin/python ]; then

@@ -761,6 +761,114 @@ def andere_drone_zonder_flow_deck_verbinden_en_testen():
 
 
 
+@test
+def buzz_herkent_het_geinstalleerde_model():
+    from gui import buzz
+
+    assert buzz.has_model("qwen3.5:2b", ["qwen3.5:2b"]) and buzz.has_model("llama3.2", ["llama3.2:latest"])
+    assert not buzz.has_model("qwen3.5:2b", ["qwen3:4b"])
+    assert buzz._model_names([{"name": "qwen3.5:2b", "size": 1}, "llama3.2:latest"]) == ["qwen3.5:2b", "llama3.2:latest"]
+
+
+@test
+def buzz_krijgt_het_script_alleen_met_toestemming():
+    from gui import buzz
+
+    raw = {"code": "print(x)", "console": "a" * 5000, "diagnostics": "NameError", "drone_status": "ok",
+           "geheim": "wachtwoord", "level": "Level 2"}
+    zonder = buzz.clean_context(raw)
+    assert "code" not in zonder and "geheim" not in zonder, zonder
+    assert zonder["diagnostics"] == "NameError" and len(zonder["console"]) == buzz.LIMITS["console"]
+    met = buzz.clean_context(raw, share_code=True)
+    assert met["code"] == "print(x)" and "geheim" not in met, met
+    assert buzz.clean_context("onzin") == {"course": "Drone Coding Challenge"}
+
+
+@test
+def buzz_serveert_alleen_bestanden_uit_src():
+    import tempfile
+    from gui import buzz
+
+    old = buzz.CHARACTER_DIR
+    with tempfile.TemporaryDirectory() as d:
+        os.makedirs(os.path.join(d, "src"))
+        open(os.path.join(d, "src", "buzz.js"), "w").write("//")
+        open(os.path.join(d, "geheim.txt"), "w").write("x")
+        buzz.CHARACTER_DIR = d
+        try:
+            assert buzz.character_file("buzz.js")
+            assert buzz.character_file("../geheim.txt") is None
+            assert buzz.character_file("/etc/passwd") is None
+            assert buzz.character_file("bestaat_niet.js") is None
+        finally:
+            buzz.CHARACTER_DIR = old
+
+
+@test
+def buzz_praat_met_het_brein_en_valt_netjes_terug():
+    """Met een nep-brein op een eigen poort: antwoord, verlopen sessie, en een brein dat er niet is."""
+    import http.server
+    import json as _json
+    import threading
+    from gui import admin, buzz
+
+    seen = {"sessions": 0, "bodies": []}
+
+    class Fake(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _send(self, code, data):
+            raw = _json.dumps(data).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def do_POST(self):
+            body = _json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))) or b"{}")
+            if self.path == "/api/sessions":
+                seen["sessions"] += 1
+                return self._send(201, {"session_id": "s%d" % seen["sessions"]})
+            if self.path.endswith("/messages"):
+                seen["bodies"].append(body)
+                if self.path == "/api/sessions/s1/messages":
+                    return self._send(404, {"error": "Sessie verlopen."})
+                return self._send(200, {"reply": {"message": "Hoi", "emotion": "friendly", "intensity": 0.5,
+                                                  "gesture": "nod", "attention": "none"}, "coaching": None, "fallback": None})
+            self._send(200, {"cleared": True})
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fake)
+    port = server.server_address[1]
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    if not admin._data:
+        admin.load()
+    keys = ("buzz_enabled", "buzz_port", "buzz_provider")
+    saved = {k: admin._data.get(k) for k in keys}          # alleen in het geheugen, er wordt niets opgeslagen
+    old_installed = buzz.installed
+    try:
+        admin._data.update({"buzz_enabled": True, "buzz_port": port, "buzz_provider": "mock"})
+        buzz.installed = lambda: True
+        buzz._session = None
+        r = buzz.ask("Wat is NameError?", {"code": "print(x)", "diagnostics": "NameError"})
+        assert r["ok"] and r["reply"]["message"] == "Hoi", r          # de verlopen sessie s1 is vervangen door s2
+        assert seen["sessions"] == 2, seen
+        sent = seen["bodies"][-1]
+        assert len(sent["id"]) == 32 and sent["request"]["mode"] == "debugging", sent
+        assert "code" not in sent["request"]["context"], sent           # niet aangevinkt: geen script mee
+        r = buzz.ask("  ")
+        assert not r["ok"]
+        server.shutdown()
+        server.server_close()
+        r = buzz.ask("hoi")
+        assert not r["ok"] and "rest van het paneel werkt" in r["error"], r   # brein weg: nette melding
+    finally:
+        buzz.installed = old_installed
+        buzz._session = None
+        admin._data.update(saved)
+
+
 def main():
     ok = 0
     start = time.time()

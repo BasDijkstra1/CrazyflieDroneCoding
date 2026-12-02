@@ -59,7 +59,26 @@
         <p class="muted small">Uit (standaard): de drone stijgt op met het Flow deck aan. Aan: de eerste 15 cm alleen met de IMU en de hoogtemeter, voor vloeren of licht waarbij het Flow deck op de grond te weinig ziet. Daarbij kan de drone wel meer wegdrijven.</p>
       </section>
 
-            <section class="card">
+      <section class="card">
+        <h2>Buzz (AI-assistent)</h2>
+        <div class="f row">
+          <span>Buzz aan</span>
+          <button id="buzz_enabled" class="switch" role="switch" aria-checked="false"><i></i></button>
+        </div>
+        <p class="muted small">Buzz staat rechtsonder in het paneel. Studenten klikken erop en stellen een vraag; Buzz krijgt de console, de foutmeldingen en de status van de drone mee. Het script gaat alleen mee als de student dat bij de vraag aanvinkt. Buzz en zijn brein staan los van het paneel (map external/, installeren met tools/buzz_installeren.sh). Het paneel werkt ook zonder Buzz. De antwoorden komen van een taalmodel in Ollama op deze laptop.</p>
+        <div class="grid2">
+          <label class="f"><span>Bron van de antwoorden</span><select id="buzz_provider"><option value="ollama">Ollama (taalmodel)</option><option value="mock">Vaste antwoorden (testen zonder model)</option></select></label>
+          <label class="f"><span>Model in Ollama</span><input id="buzz_model" spellcheck="false" placeholder="qwen3.5:2b"></label>
+          <label class="f"><span>Adres van Ollama</span><input id="buzz_ollama_url" spellcheck="false"></label>
+          <label class="f"><span>Poort van het brein <em>(herstart nodig)</em></span><input id="buzz_port" type="number" min="1024" max="65535"></label>
+        </div>
+        <div class="btn-row-inline">
+          <button id="buzz-check" class="btn btn-sm">Controleren</button>
+          <span id="buzz-check-result" class="small"></span>
+        </div>
+      </section>
+
+      <section class="card">
         <h2>Grenzen voor studenten</h2>
         <p class="muted">Studenten stellen deze waarden zelf in (Instellingen en de schuifjes in het paneel), maar nooit voorbij het plafond hieronder. De maximale hoogte kan nooit boven 1,2 m, wat je hier ook invult.</p>
         <div class="grid2">
