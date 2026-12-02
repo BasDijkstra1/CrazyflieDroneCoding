@@ -243,12 +243,15 @@ export function onScriptMessage(msg) {
     return;
   }
   line(msg.kind, msg.text, msg.kind === 'start' ? undefined : msg.t);
-  if (msg.kind === 'start') setRunning(true);
-  else if (msg.kind === 'exit') {
+  if (msg.kind === 'start') {
+    setRunning(true);
+    window.dispatchEvent(new CustomEvent('cf-script', { detail: { event: 'start' } }));
+  } else if (msg.kind === 'exit') {
     setRunning(false);
-    window.dispatchEvent(new CustomEvent('cf-script', { detail: { event: 'exit', ok: (msg.text || '').startsWith('✓') } }));
+    window.dispatchEvent(new CustomEvent('cf-script', { detail: { event: 'exit', ok: (msg.text || '').startsWith('✓'), stopped: (msg.text || '').startsWith('■') } }));
   } else if (msg.kind === 'err') {
-    window.dispatchEvent(new CustomEvent('cf-script', { detail: { event: 'error' } }));
+    const emergency = (msg.text || '').startsWith('NOODSTOP');
+    window.dispatchEvent(new CustomEvent('cf-script', { detail: { event: emergency ? 'emergency' : 'error' } }));
   }
 }
 

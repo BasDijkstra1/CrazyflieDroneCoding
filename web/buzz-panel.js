@@ -13,7 +13,7 @@ const EMPTY = 'Hoi, ik ben Buzz. Vraag me iets over je script, een foutmelding o
   'Ik kijk mee met je script en de console in het tabblad Scripts.';
 let bridge = null;
 let BUZZ_EVENTS = null;
-let SCENES = {};
+let SCENES = {}, EFFECTS = {}, ANIMS = [];
 let busy = false;
 let history = [];
 
@@ -154,6 +154,8 @@ async function loadCharacter() {
     const mod = await import('/buzz/buzz.js');
     BUZZ_EVENTS = mod.BUZZ_EVENTS;
     SCENES = mod.SCENE_CATALOG || {};
+    EFFECTS = mod.EFFECT_CATALOG || {};
+    ANIMS = mod.ANIMATIONS || [];
     return !!customElements.get('buzz-assistant');
   } catch (e) {
     return false;
@@ -172,27 +174,79 @@ function proactive(buzz, text, state) {
   return true;
 }
 
+// Wat gebeurt er wanneer (de gastheer beslist, Buzz doet alleen de animatie):
+//   script start      gedachtewolkje
+//   script klaar      confetti over het hele scherm + feestje
+//   script mislukt    uitroeptekens + hulp aanbieden (hooguit eens per 90 s praten)
+//   script gestopt    rookwolkjes
+//   noodstop          uitroeptekens
+//   drone verbonden   vonken
+//   drone geland      wakker + sterretjes (na het vliegen is Buzz weer actief)
+//   drone vliegt      Buzz is stil
+const fx = (buzz, name, extra = {}) => { if (!bridge.quiet) void buzz.playEffect(name, { attach: 'stage', ...extra }).catch(() => {}); };
+
 function hostEvents(buzz) {
-  // Tijdens het vliegen is Buzz stil (geen beweging of spraak), na het landen is hij er weer
-  window.addEventListener('cf-flight', e => bridge.setQuiet(!!e.detail.flying));
+  window.addEventListener('cf-flight', e => {
+    bridge.setQuiet(!!e.detail.flying);
+    if (!e.detail.flying) { safeCall(() => buzz.wakeUp()); fx(buzz, 'stars', { attach: 'buzz' }); }
+  });
+  window.addEventListener('cf-drone', () => fx(buzz, 'sparks', { attach: 'buzz' }));
   window.addEventListener('cf-script', e => {
     if (bridge.quiet) return;
-    if (e.detail.event === 'error') {
+    const d = e.detail;
+    if (d.event === 'start') fx(buzz, 'thought', { attach: 'buzz' });
+    else if (d.event === 'error') {
+      fx(buzz, 'exclamations', { attach: 'buzz' });
       proactive(buzz, 'Ik zie een foutmelding in de console. Klik op mij en vraag het als je wilt dat ik meekijk.', 'offering-help');
-    } else if (e.detail.event === 'exit' && e.detail.ok && proactive(buzz, 'Het script is klaar. Goed gedaan!', null)) {
+    } else if (d.event === 'exit' && d.ok) {
+      fx(buzz, 'confetti', { count: 30, duration: 2600, intensity: 1.3 });
+      lastProactive = 0;
+      proactive(buzz, 'Het script is klaar. Goed gedaan!', null);
       void buzz.celebrate();
-    }
+    } else if (d.event === 'exit' && d.stopped) fx(buzz, 'smoke', { attach: 'buzz' });
+    else if (d.event === 'emergency') fx(buzz, 'exclamations', { attach: 'buzz' });
   });
 }
+// Te veel heen en weer slepen maakt Buzz duizelig (scene "Duizelig" van Buzz zelf)
+function dizzyWhenShaken(buzz) {
+  let path = 0, last = null, started = 0;
+  buzz.addEventListener('pointerdown', e => { path = 0; last = { x: e.clientX, y: e.clientY }; started = Date.now(); });
+  window.addEventListener('pointermove', e => {
+    if (!last) return;
+    path += Math.hypot(e.clientX - last.x, e.clientY - last.y);
+    last = { x: e.clientX, y: e.clientY };
+  });
+  window.addEventListener('pointerup', () => {
+    if (!last) return;
+    const long = path > 1800 && Date.now() - started < 8000;
+    last = null;
+    if (long && !bridge.quiet) setTimeout(() => { void buzz.playScene('dizzy-drone').catch(() => {}); }, 450);
+  });
+}
+const safeCall = fn => { try { fn(); } catch (_) { /* Buzz mag het paneel nooit breken */ } };
 
-// Alle scenes van Buzz zelf laten afspelen (in het chatvenster)
+// Alles wat Buzz kan, in een keuzelijst: scenes, losse effecten en bewegingen
+const ANIM_LABELS = { hover: 'Zweven', blink: 'Knipperen', 'look-at': 'Rondkijken', 'follow-cursor': 'Muis volgen', think: 'Nadenken',
+  speak: 'Praten', celebrate: 'Feestje', 'fly-to': 'Wegvliegen en terug', sleep: 'Slapen', 'wake-up': 'Wakker worden', enter: 'Binnenkomen', exit: 'Weggaan' };
 function sceneMenu(buzz) {
   const select = $('buzz-scene'), play = $('buzz-scene-play');
   if (!select || !play) return;
-  for (const [name, scene] of Object.entries(SCENES)) select.append(new Option(scene.label + (scene.rare ? ' (zeldzaam)' : ''), name));
-  play.addEventListener('click', () => {
+  const group = (label, items) => {
+    const g = document.createElement('optgroup'); g.label = label;
+    items.forEach(([v, t]) => g.append(new Option(t, v))); select.append(g);
+  };
+  group('Scenes', Object.entries(SCENES).map(([n, sc]) => ['scene:' + n, sc.label + (sc.rare ? ' (zeldzaam)' : '')]));
+  group('Effecten', Object.entries(EFFECTS).map(([n, label]) => ['effect:' + n, label]));
+  group('Bewegingen', ANIMS.map(n => ['anim:' + n, ANIM_LABELS[n] || n]));
+  play.addEventListener('click', async () => {
     if (bridge.quiet || busy) return;
-    if (select.value) void buzz.playScene(select.value); else void buzz.playRandomScene();
+    const [kind, name] = (select.value || '').split(':');
+    try {
+      if (kind === 'scene') await buzz.playScene(name);
+      else if (kind === 'effect') await buzz.playEffect(name, { attach: name === 'confetti' ? 'stage' : 'buzz', count: name === 'confetti' ? 30 : undefined });
+      else if (kind === 'anim') await buzz.playAnimation(name, name === 'fly-to' ? { target: { x: innerWidth * 0.5, y: innerHeight * 0.5 } } : {});
+      else await buzz.playRandomScene();
+    } catch (_) { /* onbekende of onderbroken animatie: negeren */ }
   });
 }
 
@@ -216,6 +270,7 @@ export async function initBuzz() {
   bridge.configure({ reactions: b.reactions !== false, easterEggs: b.surprises !== false,
     activityLevel: Number.isFinite(b.activity) ? b.activity : 1, motionIntensity: Number.isFinite(b.motion) ? b.motion : 1 });
   hostEvents(buzz);
+  dizzyWhenShaken(buzz);
   sceneMenu(buzz);
 
   // Snelle vraag

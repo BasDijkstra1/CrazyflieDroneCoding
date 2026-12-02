@@ -201,6 +201,7 @@ function select(name) {
 // ------------------------------------------------------------ state
 
 let wasFlying = false;
+const wasLive = {};
 function onState(msg) {
   onGamepad(msg.gamepad);
   state = msg;
@@ -218,6 +219,8 @@ function onState(msg) {
   $('scan-deep').disabled = $('scan').disabled;
   for (const [name, raw] of Object.entries(msg.drones)) {
     const t = msg.drones[name] = restFilter(name, raw);
+    if (t.status === 'connected' && wasLive[name] === false) window.dispatchEvent(new CustomEvent('cf-drone', { detail: { name } }));
+    wasLive[name] = t.status === 'connected' || t.status === 'testing' || t.status === 'flying' || t.status === 'mission';
     if (!replay) map.update(name, t);
     const h = history[name];
     if (h && t.updated && t.updated !== h.updated) {

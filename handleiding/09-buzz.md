@@ -37,3 +37,22 @@ Dat doe jij.
   wachten kun je gewoon verder werken.
 - Buzz kan zich vergissen. Controleer wat hij zegt, zeker als het om veiligheid gaat.
 - Je docent kan Buzz uitzetten. Dan zie je hem niet.
+
+## Wat Buzz doet en wanneer
+
+| Gebeurtenis | Wat Buzz doet |
+|---|---|
+| Script start | Gedachtewolkje |
+| Script klaar zonder fout | Confetti over het hele scherm en een feestje |
+| Fout in de console | Uitroeptekens en hulp aanbieden |
+| Script gestopt met de stopknop | Rookwolkjes |
+| Noodstop | Uitroeptekens |
+| Drone verbonden | Vonken |
+| Drone vliegt | Buzz is stil |
+| Drone geland | Buzz wordt wakker, sterretjes |
+| Muis blijft in de buurt of beweegt snel | Buzz kijkt, schrikt of speelt mee |
+| Buzz te veel heen en weer slepen | Hij wordt duizelig |
+| Een tijdje niets | Hij doet zelf een scene (Dansje, Kiekeboe, Eureka en meer) |
+
+Alle scenes, effecten en bewegingen kun je zelf afspelen: open het chatvenster en kies onder
+"Laat Buzz iets doen" wat je wilt zien.
