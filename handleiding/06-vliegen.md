@@ -69,7 +69,8 @@ Wat elke knop en stick doet, stel je zelf in: **Instellingen**, tabblad **Contro
 zie je alleen als er een controller verbonden is. Druk op een knop of beweeg een stick, dan licht de
 regel op. Kies daar wat hij doet, zet **omkeren** aan als een richting andersom voelt, en sla op.
 Knoppen kunnen ook armen, ontarmen, de motoren uitzetten, hoogte vasthouden aan of uit zetten, een
-andere drone kiezen of de snelheid in stappen hoger of lager zetten.
+andere drone kiezen, de snelheid in stappen hoger of lager zetten of een script starten en stoppen.
+**Standaardwaarden** onderaan zet de indeling hieronder terug.
 
 | Controller | Beweging |
 | --- | --- |
@@ -79,7 +80,15 @@ andere drone kiezen of de snelheid in stappen hoger of lager zetten.
 | Rechter stick links / rechts | links / rechts |
 | A | opstijgen |
 | B | landen |
+| X | hoogte vasthouden aan / uit |
+| Y | noodstop voor alle drones |
+| LB / RB | sneller / langzamer |
 | Back (twee vierkantjes) | noodstop voor alle drones |
+| Start (drie streepjes) | het script dat open staat in het tabblad Scripts starten, of stoppen als het al draait |
+| Linker of rechter stick indrukken | motoren uit (de drone valt) |
+
+Met **Start** draait de opgeslagen versie van het script. Is de drone verbonden met het paneel, dan
+maakt het paneel die verbinding eerst los, net als bij **Uitvoeren**.
 
 Hoe verder je de stick duwt, hoe sneller, tot de snelheid van het schuifje. Laat je los, dan blijft de
 drone hangen. Een heel klein beetje uitslag telt niet mee. De grenzen hieronder gelden ook voor de
@@ -114,8 +123,8 @@ Er is geen muur op basis van waar de drone denkt dat hij is. Die schatting loopt
 
 ## Landen
 
-Klik op **Landen** of druk op **L**. De drone zakt rustig en de motoren gaan uit. Daarna is hij
-ontarmd.
+Klik op **Landen** of druk op **L**. De drone zakt rustig. Zodra hij op de grond staat, gaan de
+motoren uit en is hij ontarmd, zodat de propellers meteen stilstaan.
 
 ## Tips voor je eerste vlucht
 

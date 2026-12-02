@@ -172,6 +172,9 @@ class Gamepad:
             self.speed_step = max(0, min(len(SPEED_STEPS) - 1, self.speed_step + (1 if action == "faster" else -1)))
             hub.log(f"Controller: snelheid {SPEED_STEPS[self.speed_step] * 100:.0f} % van het maximum")
             return
+        if action == "script":
+            self._script()
+            return
         if action == "next_drone":
             names = list(hub.drones)
             if names:
@@ -194,6 +197,33 @@ class Gamepad:
             threading.Thread(target=drone.disarm, daemon=True).start()
         elif action == "hold":
             drone.set_hold_height(not drone.hold_height)
+
+    def _script(self):
+        """
+        Het script dat open staat in het tabblad Scripts starten (de opgeslagen versie), of stoppen als er
+        al een draait. Verbonden drones worden eerst losgekoppeld, net als bij Uitvoeren in het tabblad.
+        """
+        hub = self.hub
+        app, loop = hub.app, getattr(hub, "loop", None)
+        if app is None or loop is None or "scripts" not in app:
+            return
+        import asyncio
+        runner = app["scripts"]
+
+        async def go():
+            if runner.running():
+                hub.log(f"Controller: script {runner.name} stoppen")
+                await runner.stop()
+                return
+            name = runner.selected
+            if not name:
+                hub.log("Controller: open eerst een script in het tabblad Scripts", "warn", popup=True)
+                return
+            hub.log(f"Controller: script {name} starten")
+            r = await runner.start(name, free_radio=True)
+            if not r.get("ok"):
+                hub.log(f"Controller: script {name} starten lukt niet. {r.get('error', '')}", "warn", popup=True)
+        asyncio.run_coroutine_threadsafe(go(), loop)
 
     # ---------------------------------------------------------------- sturen
 

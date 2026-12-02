@@ -46,7 +46,8 @@ DEFAULTS = {
     "CONTROLLER": {
         "axes": {"0": {"action": "yaw", "invert": True}, "1": {"action": "dz", "invert": False},
                  "3": {"action": "vy", "invert": False}, "4": {"action": "vx", "invert": False}},
-        "buttons": {"0": "takeoff", "1": "land", "6": "emergency"},
+        "buttons": {"0": "takeoff", "1": "land", "2": "hold", "3": "emergency", "4": "faster", "5": "slower",
+                    "6": "emergency", "7": "script", "9": "kill", "10": "kill"},
     },
 }
 
@@ -56,7 +57,8 @@ CONTROLLER_AXIS_ACTIONS = {"none": "Niets", "vx": "Vooruit / achteruit", "vy": "
 CONTROLLER_BUTTON_ACTIONS = {"none": "Niets", "takeoff": "Opstijgen", "land": "Landen",
                              "emergency": "Noodstop (alle drones)", "kill": "Motoren uit (deze drone)",
                              "arm": "Armen", "disarm": "Ontarmen", "hold": "Hoogte vasthouden aan/uit",
-                             "next_drone": "Volgende drone", "faster": "Sneller", "slower": "Langzamer"}
+                             "next_drone": "Volgende drone", "faster": "Sneller", "slower": "Langzamer",
+                             "script": "Script starten / stoppen"}
 
 # ---------------------------------------------------------------------------
 # Grenzen met een plafond. De student stelt de waarde zelf in, maar niet verder dan het plafond.

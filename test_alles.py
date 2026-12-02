@@ -404,6 +404,76 @@ def xbox_controller_via_usb_bestuurt_de_drone():
 
 
 @test
+def controllerknop_start_en_stopt_het_open_script():
+    import asyncio
+    import threading
+    from gui.hub import Hub
+    from gui.gamepad import Gamepad
+    from gui.scripts import ScriptRunner
+    hub = Hub(sim=True, echo=False)
+    loop = asyncio.new_event_loop()
+    threading.Thread(target=loop.run_forever, daemon=True).start()
+
+    async def nothing(payload):
+        pass
+    runner = ScriptRunner(hub, True, nothing)
+    hub.app, hub.loop = {"scripts": runner}, loop
+    pad = Gamepad(hub, pattern=os.path.join(TMP, "geen_controller"))
+    assert config.CONTROLLER["buttons"].get("7") == "script"     # standaardindeling: knop 7
+    name = "zz_controller_test.py"
+    runner.save(name, "import time\nprint('hoi')\ntime.sleep(20)\n")
+    try:
+        pad.do("script")                                # nog niets open: melding, niets gestart
+        time.sleep(0.5)
+        assert not runner.running()
+        runner.read(name)                               # openen in het tabblad Scripts
+        pad.do("script")
+        end = time.time() + 5
+        while not runner.running() and time.time() < end:
+            time.sleep(0.1)
+        assert runner.running() and runner.name == name
+        pad.do("script")                                # nog een keer: stoppen
+        end = time.time() + 8
+        while runner.running() and time.time() < end:
+            time.sleep(0.1)
+        assert not runner.running()
+    finally:
+        asyncio.run_coroutine_threadsafe(runner.stop(), loop).result(10)
+        runner.delete(name)
+        loop.call_soon_threadsafe(loop.stop)
+
+
+@test
+def na_het_landen_gaan_de_motoren_snel_uit():
+    from gui.hub import Hub
+    hub = Hub(sim=True, echo=False)
+    a = hub.drones["A"]
+    assert a.connect()
+    time.sleep(1.0)
+    threading.Thread(target=a.takeoff, daemon=True).start()
+    end = time.time() + 15
+    while a.mode != "manual" and time.time() < end:
+        time.sleep(0.2)
+    assert a.mode == "manual", a.mode
+    time.sleep(3.0)
+    body = a.scf.body
+    t0 = time.time()
+    a.land()
+    while body.active and time.time() < t0 + 6:
+        time.sleep(0.02)
+    took = time.time() - t0
+    # voorheen: hele daalcurve plus 0,3 s op 3 cm; nu uit zodra de hoogtemeter de grond ziet
+    assert not body.active and took < config.LAND_TIME + 0.2, took
+    time.sleep(0.3)
+    assert not body.armed                            # ontarmd: de propellers draaien niet stationair door
+    end = time.time() + 5
+    while a.mode != "idle" and time.time() < end:
+        time.sleep(0.1)
+    assert a.mode == "idle"
+    a.disconnect()
+
+
+@test
 def zonder_drone_zoeken_voegt_de_drone_toe():
     from gui.hub import Hub
     from drivers.crazyflie import merge_duplicates

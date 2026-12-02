@@ -217,6 +217,7 @@ class Mission:
         except Exception as e:
             self.hub.log(f"{drone.name}: fout in missie. {explain(e)}", "error")
         finally:
+            drone._disarm_after_landing()       # propellers meteen stil (de Brushless draait anders stationair door)
             if drone.mode == "mission":
                 drone.mode = "idle"
             if drone.status == "mission":

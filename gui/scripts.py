@@ -109,6 +109,7 @@ class ScriptRunner:
         self._skipped = 0
         self._last_flush = 0.0
         self.simulating = False   # draait het script tegen de gesimuleerde drone?
+        self.selected = None      # script dat open staat in het tabblad Scripts (voor de controllerknop)
         self._sim_state = None    # laatste toestand van de gesimuleerde drone
 
     # ---- bestanden
@@ -132,6 +133,7 @@ class ScriptRunner:
         p = _run_path(name)
         if not os.path.exists(p):
             raise ScriptError("Dit script bestaat niet")
+        self.selected = name          # openen in het tabblad = het script voor de controllerknop
         return _read_file(p)
 
     def save(self, name, code):
@@ -184,6 +186,7 @@ class ScriptRunner:
 
     async def start(self, name, free_radio=False, simulate=False, world="doos"):
         """
+        Script starten. Het wordt ook het gekozen script voor de controllerknop "Script starten / stoppen".
         Geeft {"ok": True} of {"ok": False, "error": ..., "needs_disconnect": [...]}.
         simulate=True: het script krijgt een nagebootste cflib (map sim_cflib/) en vliegt in een kamer op
         het scherm. Geen radio nodig, en er is geen bescherming: botsen kan.
@@ -193,6 +196,7 @@ class ScriptRunner:
         p = _run_path(name)
         if not os.path.exists(p):
             return {"ok": False, "error": "Sla het script eerst op"}
+        self.selected = name
         if simulate:
             return await self._launch(name, p, simulate=True, world=world if world in WORLDS else "doos")
         connected, flying = self._busy_drones()

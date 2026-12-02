@@ -39,6 +39,7 @@ OBSTACLE_REACT = 0.6  # s: per m/s snelheid begint het afremmen zoveel eerder (r
 OBSTACLE_IGNORE = 0.05 # m: kortere metingen zijn geen obstakel maar een fout of iets op de drone zelf
 PUSH_AFTER = 0.15     # s: pas terugduwen als een obstakel zo lang binnen de grens blijft (geen losse uitschieters)
 SQUAL_LOW = 30        # kwaliteit van het Flow deck (motion.squal): daaronder ziet hij de vloer slecht
+TOUCHDOWN_HEIGHT = 0.06  # m: lager dan dit tijdens het landen = op de grond, motoren uit
 GROUND_JUMP = 0.03    # m per meting (50 ms): zo'n sprong in de hoogtemeting is iets dat onder de drone schuift;
                       # zelf stijgen of dalen gaat hooguit 1,5 cm per meting (0,3 m/s)
 ARM_WAIT = 1.0        # s tussen armen en opstijgen
@@ -310,6 +311,28 @@ class DroneLink:
             self.hub.log(f"{self.name}: na het landen meldt de firmware: {supervisor_text(sv)} "
                          f"({flags}). {problem}", "warn", popup=True)
 
+    def _disarm_after_landing(self):
+        """
+        Na het landen ontarmen. De Brushless laat de propellers stationair draaien zolang hij gearmd is;
+        zo staan ze meteen stil. Opstijgen armt vanzelf opnieuw.
+        """
+        zr = self.t.get("zrange")
+        h = zr if zr is not None else self.t.get("z")
+        if h is not None and h > 0.15:
+            return                     # nog in de lucht (bijv. fout tijdens een missie): niet laten vallen
+        platform = getattr(self.scf.cf, "platform", None) if self.scf else None
+        if platform is not None and hasattr(platform, "send_arming_request"):
+            try:
+                platform.send_arming_request(False)
+            except Exception:
+                pass
+
+    def _touched_down(self):
+        """Staat de drone op de grond? Liefst de hoogtemeter (meet tot wat eronder ligt), anders de geschatte z."""
+        zr = self.t.get("zrange")
+        h = zr if zr is not None else self.t.get("z")
+        return h is not None and h < TOUCHDOWN_HEIGHT
+
     def _land_now(self):
         """Rustig landen zonder handbesturing, bijvoorbeeld na opnieuw verbinden."""
         cmd = self.guard
@@ -321,6 +344,7 @@ class DroneLink:
                 time.sleep(1 / config.LOOP_HZ)
             cmd.send_stop_setpoint()
             cmd.send_notify_setpoint_stop()
+            self._disarm_after_landing()
         except Exception as e:
             self.hub.log(f"{self.name}: landen mislukt ({explain(e)})", "error")
 
@@ -780,15 +804,23 @@ class DroneLink:
             if not cmd.killed and not crashed and self.scf is not None:
                 z = _clamp(self.t["z"], 0.05, self.target_z)
                 steps = int(config.LAND_TIME * config.LOOP_HZ)
+                down = False
                 for i in range(steps):
                     cmd.send_hover_setpoint(0, 0, 0, max(z * (1 - i / steps), 0.03))
                     time.sleep(dt)
-                for _ in range(int(0.3 * config.LOOP_HZ)):
-                    cmd.send_hover_setpoint(0, 0, 0, 0.03)
-                    time.sleep(dt)
+                    if i > steps // 3 and self._touched_down():
+                        down = True          # staat op de grond: motoren meteen uit, niet nog doordraaien
+                        break
+                if not down:
+                    for _ in range(int(0.15 * config.LOOP_HZ)):
+                        cmd.send_hover_setpoint(0, 0, 0, 0.03)
+                        time.sleep(dt)
+                        if self._touched_down():
+                            break
             if self.scf is not None:
                 cmd.send_stop_setpoint()
                 cmd.send_notify_setpoint_stop()
+                self._disarm_after_landing()
                 self.check_after_landing()
         except Exception as e:
             self.hub.log(f"{self.name}: fout tijdens vliegen. {explain(e)}", "error")
