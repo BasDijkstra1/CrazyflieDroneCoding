@@ -47,6 +47,32 @@ DEFAULTS = {
     "buzz_surprises": True,       # zeldzame verrassingen (easter eggs) en "Welkom terug"
     "buzz_activity": 1.0,         # hoe vaak hij zelf iets doet: 0 (nooit) tot 2 (vaak)
     "buzz_motion": 1.0,           # hoe groot zijn bewegingen zijn: 0 tot 1,5
+    "buzz_sound_volume": 0.5,
+    "buzz_sound_pitch": 1.0,
+    "buzz_hover_speed": 1.0,
+    "buzz_hover_amplitude": 4.0,
+    "buzz_rotor_speed": 1.15,
+    "buzz_scale": 1.0,
+    "buzz_tilt": 0.0,
+    "buzz_scene_min": 0.0,
+    "buzz_scene_max": 0.0,
+    "buzz_talk_gap": 90.0,
+    "buzz_sound": False,
+    "buzz_sound_cues": True,
+    "buzz_follow_cursor": True,
+    "buzz_blink": True,
+    "buzz_autonomous": True,
+    "buzz_welcome": True,
+    "buzz_ev_start": True,
+    "buzz_ev_ok": True,
+    "buzz_ev_error": True,
+    "buzz_ev_stop": True,
+    "buzz_ev_drone": True,
+    "buzz_ev_landed": True,
+    "buzz_ev_dizzy": True,
+    "buzz_ev_talk": True,
+    "buzz_sound_voice": "blips",    # stem: blips (blipjes) of speech (voorleesstem van de browser)
+    "buzz_scene_weights": "",       # kans per scene, bijvoorbeeld dance=3,coffee=0 (0 = nooit)
     "buzz_port": 8765,            # poort van het brein van Buzz (alleen op deze laptop, 127.0.0.1)
     "bind_host": "127.0.0.1",
     "port": 8080,
@@ -89,6 +115,32 @@ LABELS = {
     "buzz_surprises": "Buzz: zeldzame verrassingen",
     "buzz_activity": "Buzz: hoe vaak hij zelf iets doet (0 tot 2)",
     "buzz_motion": "Buzz: hoe groot zijn bewegingen zijn (0 tot 1,5)",
+    "buzz_sound_volume": 'Geluid: volume (0 tot 1)',
+    "buzz_sound_pitch": 'Geluid: toonhoogte van de stem (0,5 tot 2)',
+    "buzz_hover_speed": 'Beweging: zweefsnelheid (0 tot 3)',
+    "buzz_hover_amplitude": 'Beweging: zweefhoogte in pixels (0 tot 12)',
+    "buzz_rotor_speed": 'Beweging: rotorsnelheid (0 tot 5)',
+    "buzz_scale": 'Uiterlijk: grootte (0,4 tot 1,25)',
+    "buzz_tilt": 'Uiterlijk: kanteling in graden (-14 tot 14)',
+    "buzz_scene_min": 'Scenes: kortste wachttijd in seconden (0 = volgens karakter)',
+    "buzz_scene_max": 'Scenes: langste wachttijd in seconden (0 = volgens karakter)',
+    "buzz_talk_gap": 'Praten uit zichzelf: minimaal aantal seconden tussen twee keer',
+    "buzz_sound": 'Geluid aan',
+    "buzz_sound_cues": 'Geluid: geluidjes bij scenes en gebeurtenissen',
+    "buzz_follow_cursor": 'Uiterlijk: kijkt naar de muis',
+    "buzz_blink": 'Uiterlijk: knippert met zijn ogen',
+    "buzz_autonomous": 'Doet zelf scenes',
+    "buzz_welcome": 'Zwaait bij het openen van het paneel',
+    "buzz_ev_start": 'Bij script start: gedachtewolkje',
+    "buzz_ev_ok": 'Bij script klaar: confetti en feestje',
+    "buzz_ev_error": 'Bij fout: uitroeptekens en hulp aanbieden',
+    "buzz_ev_stop": 'Bij stoppen: rookwolkjes',
+    "buzz_ev_drone": 'Drone verbonden: vonken',
+    "buzz_ev_landed": 'Drone geland: wakker en sterretjes',
+    "buzz_ev_dizzy": 'Duizelig bij te veel slepen',
+    "buzz_ev_talk": 'Mag uit zichzelf iets zeggen',
+    "buzz_sound_voice": "Geluid: stem",
+    "buzz_scene_weights": "Scenes: kans per scene",
     "buzz_port": "Buzz: poort van het brein (herstart nodig)",
     "bind_host": "Luister op adres (herstart nodig)",
     "port": "Poort (herstart nodig)",
@@ -204,6 +256,20 @@ def has_password():
     return bool(_data.get("password_hash"))
 
 
+BUZZ_RANGES = {
+    "buzz_sound_volume": (0, 1),
+    "buzz_sound_pitch": (0.5, 2),
+    "buzz_hover_speed": (0, 3),
+    "buzz_hover_amplitude": (0, 12),
+    "buzz_rotor_speed": (0, 5),
+    "buzz_scale": (0.4, 1.25),
+    "buzz_tilt": (-14, 14),
+    "buzz_scene_min": (0, 3600),
+    "buzz_scene_max": (0, 3600),
+    "buzz_talk_gap": (10, 3600),
+}
+
+
 def validate(new):
     errors = []
     s = {}
@@ -249,6 +315,18 @@ def validate(new):
     if not isinstance(s["buzz_port"], int) or isinstance(s["buzz_port"], bool) or not 1024 <= s["buzz_port"] <= 65535 \
             or s["buzz_port"] == s["port"]:
         errors.append("Buzz: kies een poort tussen 1024 en 65535 die niet gelijk is aan die van het paneel")
+    for key, (lo, hi) in BUZZ_RANGES.items():
+        if not lo <= s[key] <= hi:
+            errors.append(f"{LABELS[key]}: kies een getal tussen {lo} en {hi}".replace(".", ","))
+    if s["buzz_scene_min"] or s["buzz_scene_max"]:
+        if not 1 <= s["buzz_scene_min"] <= s["buzz_scene_max"]:
+            errors.append("Scenes: vul beide wachttijden in en de kortste mag niet langer zijn dan de langste (of laat beide op 0)")
+    if s["buzz_sound_voice"] not in ("blips", "speech"):
+        errors.append("Geluid: kies blipjes of voorleesstem")
+    if s["buzz_scene_weights"] and not re.match(r"^[a-z0-9\-]+=\d{1,3}(\.\d+)?(,[a-z0-9\-]+=\d{1,3}(\.\d+)?)*$", s["buzz_scene_weights"]):
+        errors.append("Scenes: kans per scene is niet leesbaar (voorbeeld: dance=3,coffee=0)")
+    elif s["buzz_scene_weights"] and any(float(p.split("=")[1]) > 100 for p in s["buzz_scene_weights"].split(",")):
+        errors.append("Scenes: een kans is een getal van 0 tot 100")
     if not 0 <= s["buzz_activity"] <= 2:
         errors.append("Buzz: activiteit is een getal van 0 tot 2")
     if not 0 <= s["buzz_motion"] <= 1.5:

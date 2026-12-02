@@ -5,6 +5,7 @@
 // Buzz is een losse component (map external/, niet in deze repository). Het paneel laadt hem hier pas,
 // en alleen als hij geïnstalleerd en aan is. Ontbreekt hij of valt hij uit, dan werkt de rest van het paneel gewoon.
 // Antwoorden komen van het brein van Buzz (een aparte lokale service) via /api/buzz/ask, met een taalmodel van Ollama.
+import { createAudio } from './buzz-audio.js';
 import { CharacterBridge } from './buzz-bridge.js';
 
 const $ = id => document.getElementById(id);
@@ -14,6 +15,8 @@ const EMPTY = 'Hoi, ik ben Buzz. Vraag me iets over je script, een foutmelding o
 let bridge = null;
 let BUZZ_EVENTS = null;
 let SCENES = {}, EFFECTS = {}, ANIMS = [];
+let B = {};                         // gedragsinstellingen uit Admin
+let audio = null;
 let busy = false;
 let history = [];
 
@@ -167,7 +170,7 @@ const AVOID = () => [$('buzz-quick'), $('buzz-chat')];
 let lastProactive = 0;
 function proactive(buzz, text, state) {
   const now = Date.now();
-  if (!bridge || bridge.quiet || busy || now - lastProactive < 90000 || buzz.state === 'hidden') return false;
+  if (!bridge || bridge.quiet || busy || B.ev_talk === false || now - lastProactive < (Number.isFinite(B.talk_gap) ? B.talk_gap : 90) * 1000 || buzz.state === 'hidden') return false;
   lastProactive = now;
   if (state) buzz.setState(state);
   buzz.speak(text, { proactive: true, duration: readTime(text), avoid: AVOID() });
@@ -183,30 +186,52 @@ function proactive(buzz, text, state) {
 //   drone verbonden   vonken
 //   drone geland      wakker + sterretjes (na het vliegen is Buzz weer actief)
 //   drone vliegt      Buzz is stil
-const fx = (buzz, name, extra = {}) => { if (!bridge.quiet) void buzz.playEffect(name, { attach: 'stage', ...extra }).catch(() => {}); };
+const fx = (buzz, name, extra = {}, sound = null) => {
+  if (bridge.quiet) return;
+  void buzz.playEffect(name, { attach: 'stage', ...extra }).catch(() => {});
+  if (sound) audio.effectSound(sound);
+};
+const on = key => B[key] !== false;
+
+function welcome(buzz) {
+  if (!on('welcome')) return;
+  let seen = false;
+  try { seen = sessionStorage.getItem('buzz-welcome') === '1'; sessionStorage.setItem('buzz-welcome', '1'); } catch (_) { /* geen opslag: elke keer zwaaien */ }
+  if (seen) return;
+  setTimeout(() => {
+    if (bridge.quiet) return;
+    safeCall(() => { void buzz.playAnimation('enter'); });
+    proactive(buzz, 'Hoi! Ik ben Buzz. Klik op mij als je een vraag hebt.', null);
+    audio.effectSound('chirp');
+  }, 900);
+}
 
 function hostEvents(buzz) {
   window.addEventListener('cf-flight', e => {
     bridge.setQuiet(!!e.detail.flying);
-    if (!e.detail.flying) { safeCall(() => buzz.wakeUp()); fx(buzz, 'stars', { attach: 'buzz' }); }
+    if (!e.detail.flying && on('ev_landed')) { safeCall(() => buzz.wakeUp()); fx(buzz, 'stars', { attach: 'buzz' }, 'sparkle'); }
   });
-  window.addEventListener('cf-drone', () => fx(buzz, 'sparks', { attach: 'buzz' }));
+  window.addEventListener('cf-drone', () => { if (on('ev_drone')) fx(buzz, 'sparks', { attach: 'buzz' }, 'chirp'); });
   window.addEventListener('cf-script', e => {
     if (bridge.quiet) return;
     const d = e.detail;
-    if (d.event === 'start') fx(buzz, 'thought', { attach: 'buzz' });
+    if (d.event === 'start') { if (on('ev_start')) fx(buzz, 'thought', { attach: 'buzz' }); }
     else if (d.event === 'error') {
-      fx(buzz, 'exclamations', { attach: 'buzz' });
+      if (!on('ev_error')) return;
+      fx(buzz, 'exclamations', { attach: 'buzz' }, 'error');
       proactive(buzz, 'Ik zie een foutmelding in de console. Klik op mij en vraag het als je wilt dat ik meekijk.', 'offering-help');
     } else if (d.event === 'exit' && d.ok) {
-      fx(buzz, 'confetti', { count: 30, duration: 2600, intensity: 1.3 });
+      if (!on('ev_ok')) return;
+      fx(buzz, 'confetti', { count: 30, duration: 2600, intensity: 1.3 }, 'celebration');
       lastProactive = 0;
       proactive(buzz, 'Het script is klaar. Goed gedaan!', null);
       void buzz.celebrate();
-    } else if (d.event === 'exit' && d.stopped) fx(buzz, 'smoke', { attach: 'buzz' });
-    else if (d.event === 'emergency') fx(buzz, 'exclamations', { attach: 'buzz' });
+    } else if (d.event === 'exit' && d.stopped) { if (on('ev_stop')) fx(buzz, 'smoke', { attach: 'buzz' }, 'puff'); }
+    else if (d.event === 'emergency') { if (on('ev_stop')) fx(buzz, 'exclamations', { attach: 'buzz' }, 'bump'); }
   });
 }
+const safeCall = fn => { try { fn(); } catch (_) { /* Buzz mag het paneel nooit breken */ } };
+
 // Te veel heen en weer slepen maakt Buzz duizelig (scene "Duizelig" van Buzz zelf)
 function dizzyWhenShaken(buzz) {
   let path = 0, last = null, started = 0;
@@ -223,7 +248,6 @@ function dizzyWhenShaken(buzz) {
     if (long && !bridge.quiet) setTimeout(() => { void buzz.playScene('dizzy-drone').catch(() => {}); }, 450);
   });
 }
-const safeCall = fn => { try { fn(); } catch (_) { /* Buzz mag het paneel nooit breken */ } };
 
 // Alles wat Buzz kan, in een keuzelijst: scenes, losse effecten en bewegingen
 const ANIM_LABELS = { hover: 'Zweven', blink: 'Knipperen', 'look-at': 'Rondkijken', 'follow-cursor': 'Muis volgen', think: 'Nadenken',
@@ -265,12 +289,22 @@ export async function initBuzz() {
   });
   bridge.setPreset(['calm', 'balanced', 'playful'].includes(status.preset) ? status.preset : 'balanced');
   bridge.readTime = readTime;
-  // Gedrag volgens Admin: reageren op de muis (hover, dichtbij, wiebelen, slepen), verrassingen, hoe vaak en hoe groot
-  const b = status.behavior || {};
-  bridge.configure({ reactions: b.reactions !== false, easterEggs: b.surprises !== false,
-    activityLevel: Number.isFinite(b.activity) ? b.activity : 1, motionIntensity: Number.isFinite(b.motion) ? b.motion : 1 });
+  // Alles wat in Admin is ingesteld: gedrag, uiterlijk, geluid en scenes
+  B = status.behavior || {};
+  const num = (v, d) => Number.isFinite(v) ? v : d;
+  audio = createAudio(() => ({ enabled: !!B.sound && !(bridge && bridge.quiet), volume: num(B.sound_volume, 0.5),
+    pitch: num(B.sound_pitch, 1), voice: B.sound_voice || 'blips', cues: B.sound_cues !== false }));
+  const weights = {};
+  String(B.scene_weights || '').split(',').filter(Boolean).forEach(p => { const [n, w] = p.split('='); weights[n] = Number(w); });
+  const interval = B.scene_min > 0 && B.scene_max >= B.scene_min ? { min: B.scene_min * 1000, max: B.scene_max * 1000 } : null;
+  bridge.configure({ reactions: B.reactions !== false, easterEggs: B.surprises !== false, autonomous: B.autonomous !== false,
+    activityLevel: num(B.activity, 1), motionIntensity: num(B.motion, 1), followCursor: B.follow_cursor !== false, blink: B.blink !== false,
+    hoverSpeed: num(B.hover_speed, 1), hoverAmplitude: num(B.hover_amplitude, 4), rotorSpeed: num(B.rotor_speed, 1.15),
+    scale: num(B.scale, 1), tilt: num(B.tilt, 0), sceneInterval: interval, sceneWeights: weights,
+    audioEnabled: !!B.sound, audioAdapter: audio });
+  welcome(buzz);
   hostEvents(buzz);
-  dizzyWhenShaken(buzz);
+  if (B.ev_dizzy !== false) dizzyWhenShaken(buzz);
   sceneMenu(buzz);
 
   // Snelle vraag

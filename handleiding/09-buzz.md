@@ -56,3 +56,15 @@ Dat doe jij.
 
 Alle scenes, effecten en bewegingen kun je zelf afspelen: open het chatvenster en kies onder
 "Laat Buzz iets doen" wat je wilt zien.
+
+## Alles instellen in Admin (docent)
+
+Op het tabblad Buzz van de Admin-pagina kun je alles aanpassen. De kaarten zijn:
+
+- **Gedrag van het figuurtje**: muisreacties, verrassingen, zelf scenes doen, kijken naar de muis, knipperen, zwaaien bij het openen, hoe vaak en hoe groot.
+- **Uiterlijk en beweging**: grootte, kanteling, zweefsnelheid, zweefhoogte en rotorsnelheid.
+- **Geluid**: aan of uit, volume, toonhoogte, blipjes of de voorleesstem van de browser, en een knop om te testen. De browser start geluid pas na de eerste klik op de pagina.
+- **Wat Buzz doet bij gebeurtenissen**: elke reactie uit de tabel hierboven kun je apart uitzetten.
+- **Scenes**: de wachttijd tussen scenes en per scene de kans (0 zet een scene uit).
+
+Wijzigingen zie je nadat het paneel opnieuw is geladen.

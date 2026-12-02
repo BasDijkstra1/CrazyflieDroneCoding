@@ -164,6 +164,18 @@ async def main():
             check("hintniveau boven 5 geweigerd", not d["ok"], d)
             s_, d = await j("POST", "/api/admin/settings", {"buzz_preset": "streng"})
             check("onbekend karakter van Buzz geweigerd", not d["ok"], d)
+            for bad, why in (({"buzz_sound_volume": 3}, "volume boven 1"), ({"buzz_scale": 5}, "grootte te groot"),
+                             ({"buzz_scene_min": 50, "buzz_scene_max": 10}, "kortste wachttijd langer dan langste"),
+                             ({"buzz_scene_weights": "dance=abc"}, "onleesbare scenekans"),
+                             ({"buzz_scene_weights": "dance=500"}, "scenekans boven 100"),
+                             ({"buzz_sound_voice": "robot"}, "onbekende stem")):
+                s_, d = await j("POST", "/api/admin/settings", bad)
+                check("Buzz-instelling geweigerd: " + why, not d["ok"], d)
+            s_, d = await j("GET", "/api/buzz/status")
+            check("status geeft alle gedragsinstellingen mee", all(k in d["behavior"] for k in
+                  ("sound", "sound_volume", "hover_speed", "scene_weights", "ev_ok", "welcome", "talk_gap")), d)
+            r = await http.get(BASE + "/web/buzz-audio.js")
+            check("geluidsmodule wordt geserveerd", r.status == 200)
             r = await http.get(BASE + "/")
             check("pagina laadt Buzz pas via buzz-panel.js", "buzz-panel.js" in (await r.text()))
             r = await http.get(BASE + "/api/public")

@@ -177,12 +177,21 @@ def _model_names(models):
     return [m.get("name", "") if isinstance(m, dict) else str(m) for m in models]
 
 
+def behavior():
+    """Alle gedragsinstellingen uit Admin, zonder het voorvoegsel buzz_ (voor de pagina)."""
+    out = {}
+    for key in admin.DEFAULTS:
+        if key.startswith("buzz_") and key not in ("buzz_enabled", "buzz_provider", "buzz_model", "buzz_ollama_url",
+                                                   "buzz_port", "buzz_hint_level"):
+            out[key[5:]] = admin.get(key)
+    return out
+
+
 def status():
     """Voor de pagina en de admin: is Buzz geïnstalleerd, aan, en antwoordt het brein?"""
     out = {"enabled": bool(admin.get("buzz_enabled")), "installed": installed(), "provider": admin.get("buzz_provider"),
            "model": admin.get("buzz_model"), "preset": admin.get("buzz_preset"),
-           "behavior": {"reactions": bool(admin.get("buzz_reactions")), "surprises": bool(admin.get("buzz_surprises")),
-                        "activity": float(admin.get("buzz_activity")), "motion": float(admin.get("buzz_motion"))},
+           "behavior": behavior(),
            "available": False, "error": "", "ollama": None, "models": []}
     out["usable"] = out["enabled"] and out["installed"]
     if not out["installed"]:

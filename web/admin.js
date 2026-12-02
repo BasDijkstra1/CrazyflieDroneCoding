@@ -2,15 +2,17 @@
 
 import { showVersion } from './version.js';
 import { ask } from './dialog.js';
+import { createAudio } from './buzz-audio.js';
 
 const $ = id => document.getElementById(id);
 const post = (url, data) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(data || {}) }).then(r => r.json().catch(() => ({ ok: false, error: 'Geen geldig antwoord van de server' })));
 
-const TEXT = ['manual_url', 'bind_host', 'scripts_dir', 'buzz_provider', 'buzz_preset', 'buzz_model', 'buzz_ollama_url'];
-const NUM = ['port', 'buzz_port', 'buzz_hint_level', 'buzz_activity', 'buzz_motion', 'script_max_seconds', 'limit_max_height', 'limit_max_speed',
+const TEXT = ['manual_url', 'bind_host', 'scripts_dir', 'buzz_provider', 'buzz_preset', 'buzz_sound_voice', 'buzz_scene_weights', 'buzz_model', 'buzz_ollama_url'];
+const NUM = ['buzz_sound_volume','buzz_sound_pitch','buzz_hover_speed','buzz_hover_amplitude','buzz_rotor_speed','buzz_scale','buzz_tilt','buzz_scene_min','buzz_scene_max','buzz_talk_gap',
+  'port', 'buzz_port', 'buzz_hint_level', 'buzz_activity', 'buzz_motion', 'script_max_seconds', 'limit_max_height', 'limit_max_speed',
   'limit_obstacle_min', 'limit_battery_min', 'limit_battery_takeoff_min'];
-const SWITCH = ['mapping_enabled', 'multi_drone', 'takeoff_imu', 'buzz_enabled', 'buzz_reactions', 'buzz_surprises', 'auto_open_browser', 'fullscreen', 'clean_start'];
+const SWITCH = ['mapping_enabled', 'multi_drone', 'takeoff_imu', 'buzz_enabled', 'buzz_reactions', 'buzz_surprises', 'buzz_sound','buzz_sound_cues','buzz_follow_cursor','buzz_blink','buzz_autonomous','buzz_welcome','buzz_ev_start','buzz_ev_ok','buzz_ev_error','buzz_ev_stop','buzz_ev_drone','buzz_ev_landed','buzz_ev_dizzy','buzz_ev_talk', 'auto_open_browser', 'fullscreen', 'clean_start'];
 
 function show(el, kind, text) {
   el.textContent = text;
@@ -87,6 +89,7 @@ async function load() {
   $('panels').classList.remove('hidden');
   $('logout').classList.remove('hidden');
   loadDrones();
+  buildSceneTable();
 }
 
 $('save').addEventListener('click', async () => {
@@ -236,3 +239,42 @@ document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () =>
 let savedTab = 'algemeen';
 try { savedTab = sessionStorage.getItem('admin-tab') || 'algemeen'; } catch (e) { /* geen opslag */ }
 showTab(savedTab);
+
+
+// ---------- Buzz: geluid testen en kans per scene
+
+const testAudio = createAudio(() => ({ enabled: true, cues: true, voice: 'blips',
+  volume: Number($('buzz_sound_volume').value) || 0, pitch: Number($('buzz_sound_pitch').value) || 1 }));
+$('buzz-sound-test').addEventListener('click', () => testAudio.test());
+
+let sceneCatalog = null;
+async function buildSceneTable() {
+  const box = $('scene-table');
+  if (!sceneCatalog) {
+    try { sceneCatalog = (await import('/buzz/buzz.js')).SCENE_CATALOG; } catch (_) { sceneCatalog = null; }
+  }
+  if (!sceneCatalog) return;                                  // Buzz niet geïnstalleerd of uit: de uitleg blijft staan
+  const current = {};
+  String($('buzz_scene_weights').value || '').split(',').filter(Boolean).forEach(p => { const [n, w] = p.split('='); current[n] = w; });
+  box.textContent = '';
+  for (const [name, sc] of Object.entries(sceneCatalog)) {
+    const row = document.createElement('label');
+    row.className = 'scene-row';
+    const text = document.createElement('span');
+    text.textContent = sc.label + (sc.rare ? ' (zeldzaam)' : '');
+    const input = document.createElement('input');
+    input.type = 'number'; input.min = '0'; input.max = '100'; input.step = '1';
+    input.placeholder = String(sc.weight ?? 1);
+    input.dataset.scene = name;
+    input.value = current[name] ?? '';
+    input.addEventListener('input', collectScenes);
+    row.append(text, input);
+    box.append(row);
+  }
+}
+function collectScenes() {
+  const parts = [...$('scene-table').querySelectorAll('input[data-scene]')]
+    .filter(i => i.value !== '' && Number.isFinite(Number(i.value)))
+    .map(i => `${i.dataset.scene}=${Number(i.value)}`);
+  $('buzz_scene_weights').value = parts.join(',');
+}

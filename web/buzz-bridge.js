@@ -32,7 +32,11 @@ export class CharacterBridge {
     safe(() => buzz.configure({ boundary: stage, followCursor: true, audioEnabled: false }));
   }
 
-  configure(options) { safe(() => this.buzz.configure(options)); }
+  // Een foute waarde mag de rest niet tegenhouden: eerst alles tegelijk, anders per instelling
+  configure(options) {
+    try { this.buzz.configure(options); return; } catch (_) { /* per instelling opnieuw proberen */ }
+    for (const [key, value] of Object.entries(options)) safe(() => this.buzz.configure({ [key]: value }));
+  }
 
   // Stil (bijvoorbeeld tijdens het vliegen): geen beweging, geen scenes, geen spraak uit zichzelf
   setQuiet(quiet) {

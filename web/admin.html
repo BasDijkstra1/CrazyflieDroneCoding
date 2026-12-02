@@ -171,11 +171,104 @@
           <span>Zeldzame verrassingen en "Welkom terug"</span>
           <button id="buzz_surprises" class="switch" role="switch" aria-checked="false"><i></i></button>
         </div>
+        <div class="f row">
+          <span>Doet zelf scenes (dansje, kiekeboe, eureka en meer)</span>
+          <button id="buzz_autonomous" class="switch" role="switch" aria-checked="false"><i></i></button>
+        </div>
+        <div class="f row">
+          <span>Kijkt naar de muis</span>
+          <button id="buzz_follow_cursor" class="switch" role="switch" aria-checked="false"><i></i></button>
+        </div>
+        <div class="f row">
+          <span>Knippert met zijn ogen</span>
+          <button id="buzz_blink" class="switch" role="switch" aria-checked="false"><i></i></button>
+        </div>
+        <div class="f row">
+          <span>Zwaait en zegt hoi bij het openen van het paneel</span>
+          <button id="buzz_welcome" class="switch" role="switch" aria-checked="false"><i></i></button>
+        </div>
+        <div class="f row">
+          <span>Mag uit zichzelf iets zeggen (bij fouten en als een script klaar is)</span>
+          <button id="buzz_ev_talk" class="switch" role="switch" aria-checked="false"><i></i></button>
+        </div>
         <div class="grid2">
           <label class="f"><span>Hoe vaak hij zelf iets doet <em>(0 = nooit, 1 = normaal, 2 = vaak)</em></span><input id="buzz_activity" type="number" min="0" max="2" step="0.1"></label>
           <label class="f"><span>Hoe groot zijn bewegingen zijn <em>(0 tot 1,5)</em></span><input id="buzz_motion" type="number" min="0" max="1.5" step="0.1"></label>
+          <label class="f"><span>Seconden tussen twee keer praten uit zichzelf</span><input id="buzz_talk_gap" type="number" min="10" max="3600" step="10"></label>
         </div>
-        <p class="muted small">Buzz kent 29 scenes (onder andere Dansje, Kiekeboe, Eureka, Raketlancering, De hacker) die hij zelf afspeelt volgens het karakter. Tijdens het vliegen wordt hij stil, bij een foutmelding biedt hij hulp aan en als een script klaar is viert hij dat. Studenten kunnen elke scene zelf afspelen in het chatvenster.</p>
+      </section>
+
+      <section class="card">
+        <h2>Uiterlijk en beweging</h2>
+        <div class="grid2">
+          <label class="f"><span>Grootte <em>(0,4 tot 1,25)</em></span><input id="buzz_scale" type="number" min="0.4" max="1.25" step="0.05"></label>
+          <label class="f"><span>Kanteling in graden <em>(-14 tot 14)</em></span><input id="buzz_tilt" type="number" min="-14" max="14" step="1"></label>
+          <label class="f"><span>Zweefsnelheid <em>(0 tot 3)</em></span><input id="buzz_hover_speed" type="number" min="0" max="3" step="0.1"></label>
+          <label class="f"><span>Zweefhoogte in pixels <em>(0 tot 12)</em></span><input id="buzz_hover_amplitude" type="number" min="0" max="12" step="0.5"></label>
+          <label class="f"><span>Rotorsnelheid <em>(0 tot 5)</em></span><input id="buzz_rotor_speed" type="number" min="0" max="5" step="0.05"></label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Geluid</h2>
+        <div class="f row">
+          <span>Geluid aan <em>(de browser start geluid pas na een klik op de pagina)</em></span>
+          <button id="buzz_sound" class="switch" role="switch" aria-checked="false"><i></i></button>
+        </div>
+        <div class="f row">
+          <span>Geluidjes bij scenes en gebeurtenissen (confetti, fout, drone verbonden)</span>
+          <button id="buzz_sound_cues" class="switch" role="switch" aria-checked="false"><i></i></button>
+        </div>
+        <div class="grid2">
+          <label class="f"><span>Stem</span><select id="buzz_sound_voice"><option value="blips">Blipjes (vrolijk, geen taal)</option><option value="speech">Voorleesstem van de browser</option></select></label>
+          <label class="f"><span>Volume <em>(0 tot 1)</em></span><input id="buzz_sound_volume" type="number" min="0" max="1" step="0.05"></label>
+          <label class="f"><span>Toonhoogte <em>(0,5 tot 2)</em></span><input id="buzz_sound_pitch" type="number" min="0.5" max="2" step="0.1"></label>
+        </div>
+        <div class="row"><button id="buzz-sound-test" class="btn btn-sm" type="button">Geluid testen</button><span class="muted small">Speelt een geluidje met het volume en de toonhoogte hierboven.</span></div>
+      </section>
+
+      <section class="card">
+        <h2>Wat Buzz doet bij gebeurtenissen</h2>
+        <div class="f row">
+          <span>Script start: gedachtewolkje</span>
+          <button id="buzz_ev_start" class="switch" role="switch" aria-checked="false"><i></i></button>
+        </div>
+        <div class="f row">
+          <span>Script klaar: confetti over het scherm en een feestje</span>
+          <button id="buzz_ev_ok" class="switch" role="switch" aria-checked="false"><i></i></button>
+        </div>
+        <div class="f row">
+          <span>Fout in de console: uitroeptekens en hulp aanbieden</span>
+          <button id="buzz_ev_error" class="switch" role="switch" aria-checked="false"><i></i></button>
+        </div>
+        <div class="f row">
+          <span>Script gestopt: rookwolkjes</span>
+          <button id="buzz_ev_stop" class="switch" role="switch" aria-checked="false"><i></i></button>
+        </div>
+        <div class="f row">
+          <span>Drone verbonden: vonken</span>
+          <button id="buzz_ev_drone" class="switch" role="switch" aria-checked="false"><i></i></button>
+        </div>
+        <div class="f row">
+          <span>Drone geland: wakker worden en sterretjes</span>
+          <button id="buzz_ev_landed" class="switch" role="switch" aria-checked="false"><i></i></button>
+        </div>
+        <div class="f row">
+          <span>Te veel heen en weer slepen: duizelig</span>
+          <button id="buzz_ev_dizzy" class="switch" role="switch" aria-checked="false"><i></i></button>
+        </div>
+        <p class="muted small">Tijdens het vliegen is Buzz altijd stil.</p>
+      </section>
+
+      <section class="card">
+        <h2>Scenes</h2>
+        <div class="grid2">
+          <label class="f"><span>Kortste wachttijd tussen scenes in seconden <em>(0 = volgens karakter)</em></span><input id="buzz_scene_min" type="number" min="0" max="3600" step="5"></label>
+          <label class="f"><span>Langste wachttijd in seconden <em>(0 = volgens karakter)</em></span><input id="buzz_scene_max" type="number" min="0" max="3600" step="5"></label>
+        </div>
+        <p class="muted small">Kans per scene: laat leeg voor de standaard, zet op 0 om een scene uit te zetten, hoger betekent vaker.</p>
+        <input id="buzz_scene_weights" type="hidden">
+        <div id="scene-table" class="scene-table"><span class="muted small">De scenes verschijnen hier zodra Buzz geïnstalleerd en aan is.</span></div>
       </section>
 
       <section class="card">
