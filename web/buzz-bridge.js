@@ -27,8 +27,17 @@ export class CharacterBridge {
     this.targets = targets;
     this.current = null;
     this.turn = 0;
+    this.quiet = false;
     this.readTime = () => 8000;
     safe(() => buzz.configure({ boundary: stage, followCursor: true, audioEnabled: false }));
+  }
+
+  configure(options) { safe(() => this.buzz.configure(options)); }
+
+  // Stil (bijvoorbeeld tijdens het vliegen): geen beweging, geen scenes, geen spraak uit zichzelf
+  setQuiet(quiet) {
+    this.quiet = quiet;
+    this.stop();
   }
 
   setPreset(personality) { safe(() => this.buzz.configure({ personality })); }
@@ -38,6 +47,7 @@ export class CharacterBridge {
     this.stop();
     const ticket = { id, motion: new AbortController(), speaking: false, onEnd: null };
     this.current = ticket;
+    if (this.quiet) return ticket;                       // stil: het antwoord staat alleen in het chatvenster
     safe(() => {
       this.buzz.wakeUp();
       this.buzz.pauseAutonomy(true);
@@ -51,6 +61,7 @@ export class CharacterBridge {
   speak(ticket, result, events) {
     const buzz = this.buzz;
     if (ticket !== this.current) return;
+    if (this.quiet) { this.stop(); return; }
     const reply = result.reply || {};
     safe(() => {
       buzz.cancelAnimations();
@@ -83,8 +94,8 @@ export class CharacterBridge {
     safe(() => {
       this.buzz.setFace(null);
       this.buzz.lookAt(null);
-      this.buzz.setState('idle');
-      this.buzz.pauseAutonomy(false);
+      this.buzz.setState(this.quiet ? 'quiet' : 'idle');
+      this.buzz.pauseAutonomy(this.quiet);
     });
   }
 }

@@ -180,7 +180,10 @@ def _model_names(models):
 def status():
     """Voor de pagina en de admin: is Buzz geïnstalleerd, aan, en antwoordt het brein?"""
     out = {"enabled": bool(admin.get("buzz_enabled")), "installed": installed(), "provider": admin.get("buzz_provider"),
-           "model": admin.get("buzz_model"), "preset": admin.get("buzz_preset"), "available": False, "error": "", "ollama": None, "models": []}
+           "model": admin.get("buzz_model"), "preset": admin.get("buzz_preset"),
+           "behavior": {"reactions": bool(admin.get("buzz_reactions")), "surprises": bool(admin.get("buzz_surprises")),
+                        "activity": float(admin.get("buzz_activity")), "motion": float(admin.get("buzz_motion"))},
+           "available": False, "error": "", "ollama": None, "models": []}
     out["usable"] = out["enabled"] and out["installed"]
     if not out["installed"]:
         out["error"] = "Buzz is niet geïnstalleerd op deze laptop. Draai: bash tools/buzz_installeren.sh"

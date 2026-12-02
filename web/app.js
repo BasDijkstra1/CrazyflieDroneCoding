@@ -200,11 +200,16 @@ function select(name) {
 
 // ------------------------------------------------------------ state
 
+let wasFlying = false;
 function onState(msg) {
   onGamepad(msg.gamepad);
   state = msg;
   if (msg.scan) renderScan(msg.scan);
   const flying = Object.values(msg.drones).some(d => d.mode !== 'idle');
+  if (flying !== wasFlying) {                           // Buzz wordt stil tijdens het vliegen
+    wasFlying = flying;
+    window.dispatchEvent(new CustomEvent('cf-flight', { detail: { flying } }));
+  }
   const anyBusy = msg.check_busy || msg.mission.active || msg.mission.busy || flying;
   $('check-all').disabled = anyBusy;
   $('check-all').textContent = msg.check_busy ? 'Bezig met zoeken en testen…' : 'Zoeken, verbinden en motortest';

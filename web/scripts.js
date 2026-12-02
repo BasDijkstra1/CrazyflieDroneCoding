@@ -244,7 +244,12 @@ export function onScriptMessage(msg) {
   }
   line(msg.kind, msg.text, msg.kind === 'start' ? undefined : msg.t);
   if (msg.kind === 'start') setRunning(true);
-  else if (msg.kind === 'exit') setRunning(false);
+  else if (msg.kind === 'exit') {
+    setRunning(false);
+    window.dispatchEvent(new CustomEvent('cf-script', { detail: { event: 'exit', ok: (msg.text || '').startsWith('✓') } }));
+  } else if (msg.kind === 'err') {
+    window.dispatchEvent(new CustomEvent('cf-script', { detail: { event: 'error' } }));
+  }
 }
 
 function insertAtCursor(text) {

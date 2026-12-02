@@ -13,6 +13,7 @@ const EMPTY = 'Hoi, ik ben Buzz. Vraag me iets over je script, een foutmelding o
   'Ik kijk mee met je script en de console in het tabblad Scripts.';
 let bridge = null;
 let BUZZ_EVENTS = null;
+let SCENES = {};
 let busy = false;
 let history = [];
 
@@ -152,10 +153,47 @@ async function loadCharacter() {
   try {
     const mod = await import('/buzz/buzz.js');
     BUZZ_EVENTS = mod.BUZZ_EVENTS;
+    SCENES = mod.SCENE_CATALOG || {};
     return !!customElements.get('buzz-assistant');
   } catch (e) {
     return false;
   }
+}
+
+// Gebeurtenissen van het paneel (de gastheer beslist; Buzz doet alleen het figuurtje)
+const AVOID = () => [$('buzz-quick'), $('buzz-chat')];
+let lastProactive = 0;
+function proactive(buzz, text, state) {
+  const now = Date.now();
+  if (!bridge || bridge.quiet || busy || now - lastProactive < 90000 || buzz.state === 'hidden') return false;
+  lastProactive = now;
+  if (state) buzz.setState(state);
+  buzz.speak(text, { proactive: true, duration: readTime(text), avoid: AVOID() });
+  return true;
+}
+
+function hostEvents(buzz) {
+  // Tijdens het vliegen is Buzz stil (geen beweging of spraak), na het landen is hij er weer
+  window.addEventListener('cf-flight', e => bridge.setQuiet(!!e.detail.flying));
+  window.addEventListener('cf-script', e => {
+    if (bridge.quiet) return;
+    if (e.detail.event === 'error') {
+      proactive(buzz, 'Ik zie een foutmelding in de console. Klik op mij en vraag het als je wilt dat ik meekijk.', 'offering-help');
+    } else if (e.detail.event === 'exit' && e.detail.ok && proactive(buzz, 'Het script is klaar. Goed gedaan!', null)) {
+      void buzz.celebrate();
+    }
+  });
+}
+
+// Alle scenes van Buzz zelf laten afspelen (in het chatvenster)
+function sceneMenu(buzz) {
+  const select = $('buzz-scene'), play = $('buzz-scene-play');
+  if (!select || !play) return;
+  for (const [name, scene] of Object.entries(SCENES)) select.append(new Option(scene.label + (scene.rare ? ' (zeldzaam)' : ''), name));
+  play.addEventListener('click', () => {
+    if (bridge.quiet || busy) return;
+    if (select.value) void buzz.playScene(select.value); else void buzz.playRandomScene();
+  });
 }
 
 export async function initBuzz() {
@@ -173,6 +211,12 @@ export async function initBuzz() {
   });
   bridge.setPreset(['calm', 'balanced', 'playful'].includes(status.preset) ? status.preset : 'balanced');
   bridge.readTime = readTime;
+  // Gedrag volgens Admin: reageren op de muis (hover, dichtbij, wiebelen, slepen), verrassingen, hoe vaak en hoe groot
+  const b = status.behavior || {};
+  bridge.configure({ reactions: b.reactions !== false, easterEggs: b.surprises !== false,
+    activityLevel: Number.isFinite(b.activity) ? b.activity : 1, motionIntensity: Number.isFinite(b.motion) ? b.motion : 1 });
+  hostEvents(buzz);
+  sceneMenu(buzz);
 
   // Snelle vraag
   buzz.addEventListener(BUZZ_EVENTS.interact, () => openQuick($('buzz-quick').classList.contains('hidden')));

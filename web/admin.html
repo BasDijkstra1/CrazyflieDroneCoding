@@ -162,6 +162,23 @@
       </section>
 
       <section class="card">
+        <h2>Gedrag van het figuurtje</h2>
+        <div class="f row">
+          <span>Reageert op de muis en is te verslepen</span>
+          <button id="buzz_reactions" class="switch" role="switch" aria-checked="false"><i></i></button>
+        </div>
+        <div class="f row">
+          <span>Zeldzame verrassingen en "Welkom terug"</span>
+          <button id="buzz_surprises" class="switch" role="switch" aria-checked="false"><i></i></button>
+        </div>
+        <div class="grid2">
+          <label class="f"><span>Hoe vaak hij zelf iets doet <em>(0 = nooit, 1 = normaal, 2 = vaak)</em></span><input id="buzz_activity" type="number" min="0" max="2" step="0.1"></label>
+          <label class="f"><span>Hoe groot zijn bewegingen zijn <em>(0 tot 1,5)</em></span><input id="buzz_motion" type="number" min="0" max="1.5" step="0.1"></label>
+        </div>
+        <p class="muted small">Buzz kent 29 scenes (onder andere Dansje, Kiekeboe, Eureka, Raketlancering, De hacker) die hij zelf afspeelt volgens het karakter. Tijdens het vliegen wordt hij stil, bij een foutmelding biedt hij hulp aan en als een script klaar is viert hij dat. Studenten kunnen elke scene zelf afspelen in het chatvenster.</p>
+      </section>
+
+      <section class="card">
         <h2>Taalmodel</h2>
         <div class="grid2">
           <label class="f"><span>Bron van de antwoorden</span><select id="buzz_provider"><option value="ollama">Ollama (taalmodel)</option><option value="mock">Vaste antwoorden (testen zonder model)</option></select></label>
