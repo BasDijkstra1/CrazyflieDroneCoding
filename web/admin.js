@@ -7,7 +7,7 @@ const $ = id => document.getElementById(id);
 const post = (url, data) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(data || {}) }).then(r => r.json().catch(() => ({ ok: false, error: 'Geen geldig antwoord van de server' })));
 
-const TEXT = ['manual_url', 'bind_host', 'scripts_dir', 'buzz_provider', 'buzz_model', 'buzz_ollama_url'];
+const TEXT = ['manual_url', 'bind_host', 'scripts_dir', 'buzz_provider', 'buzz_preset', 'buzz_model', 'buzz_ollama_url'];
 const NUM = ['port', 'buzz_port', 'buzz_hint_level', 'script_max_seconds', 'limit_max_height', 'limit_max_speed',
   'limit_obstacle_min', 'limit_battery_min', 'limit_battery_takeoff_min'];
 const SWITCH = ['mapping_enabled', 'multi_drone', 'takeoff_imu', 'buzz_enabled', 'auto_open_browser', 'fullscreen', 'clean_start'];
@@ -220,3 +220,19 @@ $('buzz-check').addEventListener('click', async () => {
     out.className = 'small err';
   }
 });
+
+// Tabbladen (Algemeen, Buzz); de keuze blijft staan als je de pagina herlaadt
+function showTab(name) {
+  if (!document.getElementById('tab-' + name)) name = 'algemeen';
+  document.querySelectorAll('.tab').forEach(b => {
+    const on = b.dataset.tab === name;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+    document.getElementById('tab-' + b.dataset.tab).classList.toggle('hidden', !on);
+  });
+  try { sessionStorage.setItem('admin-tab', name); } catch (e) { /* geen opslag */ }
+}
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+let savedTab = 'algemeen';
+try { savedTab = sessionStorage.getItem('admin-tab') || 'algemeen'; } catch (e) { /* geen opslag */ }
+showTab(savedTab);

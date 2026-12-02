@@ -34,6 +34,11 @@
     </section>
 
     <div id="panels" class="hidden">
+      <nav class="tabs" role="tablist" aria-label="Onderdelen van Admin">
+        <button id="tabbtn-algemeen" class="tab active" role="tab" aria-selected="true" data-tab="algemeen">Algemeen</button>
+        <button id="tabbtn-buzz" class="tab" role="tab" aria-selected="false" data-tab="buzz">Buzz</button>
+      </nav>
+      <div id="tab-algemeen" role="tabpanel">
       <section class="card">
         <h2>Handleiding</h2>
         <p class="muted">De knop <i>Handleiding</i> bovenin het paneel opent deze pagina. Standaard is dat de eigen handleiding (<span class="mono">/handleiding/</span>, werkt zonder internet). Een webadres mag ook.</p>
@@ -57,27 +62,6 @@
           <button id="takeoff_imu" class="switch" role="switch" aria-checked="false"><i></i></button>
         </div>
         <p class="muted small">Uit (standaard): de drone stijgt op met het Flow deck aan. Aan: de eerste 15 cm alleen met de IMU en de hoogtemeter, voor vloeren of licht waarbij het Flow deck op de grond te weinig ziet. Daarbij kan de drone wel meer wegdrijven.</p>
-      </section>
-
-      <section class="card">
-        <h2>Buzz (AI-assistent)</h2>
-        <div class="f row">
-          <span>Buzz aan</span>
-          <button id="buzz_enabled" class="switch" role="switch" aria-checked="false"><i></i></button>
-        </div>
-        <p class="muted small">Buzz staat rechtsonder in het paneel. Studenten klikken erop en stellen een vraag; Buzz krijgt de console, de foutmeldingen en de status van de drone mee. Het script gaat alleen mee als de student dat bij de vraag aanvinkt. Buzz en zijn brein staan los van het paneel (map external/, installeren met tools/buzz_installeren.sh). Het paneel werkt ook zonder Buzz. De antwoorden komen van een taalmodel in Ollama op deze laptop.</p>
-        <div class="grid2">
-          <label class="f"><span>Bron van de antwoorden</span><select id="buzz_provider"><option value="ollama">Ollama (taalmodel)</option><option value="mock">Vaste antwoorden (testen zonder model)</option></select></label>
-          <label class="f"><span>Model in Ollama</span><input id="buzz_model" spellcheck="false" placeholder="qwen3.5:2b"></label>
-          <label class="f"><span>Karakter van Buzz</span><select id="buzz_preset"><option value="balanced">Gebalanceerd</option><option value="calm">Rustig</option><option value="playful">Speels</option></select></label>
-          <label class="f"><span>Hoever Buzz mag helpen <em>(0 = alleen vragen stellen, 5 = bijna het antwoord)</em></span><input id="buzz_hint_level" type="number" min="0" max="5"></label>
-          <label class="f"><span>Adres van Ollama</span><input id="buzz_ollama_url" spellcheck="false"></label>
-          <label class="f"><span>Poort van het brein <em>(herstart nodig)</em></span><input id="buzz_port" type="number" min="1024" max="65535"></label>
-        </div>
-        <div class="btn-row-inline">
-          <button id="buzz-check" class="btn btn-sm">Controleren</button>
-          <span id="buzz-check-result" class="small"></span>
-        </div>
       </section>
 
       <section class="card">
@@ -153,6 +137,41 @@
         <div id="shutdown-msg" class="msg hidden"></div>
         <button id="shutdown" class="btn btn-danger btn-sm">Paneel afsluiten</button>
       </section>
+      </div>
+      <div id="tab-buzz" role="tabpanel" class="hidden">
+      <section class="card">
+        <h2>Buzz</h2>
+        <div class="f row">
+          <span>Buzz aan</span>
+          <button id="buzz_enabled" class="switch" role="switch" aria-checked="false"><i></i></button>
+        </div>
+        <p class="muted small">Buzz zweeft over het paneel. Studenten klikken op hem en stellen een vraag. Hij is een los onderdeel (map <span class="mono">external/</span>, installeren met <span class="mono">bash tools/buzz_installeren.sh</span>); het paneel werkt ook zonder hem.</p>
+        <div class="btn-row-inline">
+          <button id="buzz-check" class="btn btn-sm">Controleren</button>
+          <span id="buzz-check-result" class="small"></span>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Karakter en hulp</h2>
+        <div class="grid2">
+          <label class="f"><span>Karakter van Buzz</span><select id="buzz_preset"><option value="balanced">Gebalanceerd</option><option value="calm">Rustig</option><option value="playful">Speels</option></select></label>
+          <label class="f"><span>Hoever Buzz mag helpen <em>(0 = alleen vragen stellen, 5 = bijna het antwoord)</em></span><input id="buzz_hint_level" type="number" min="0" max="5"></label>
+        </div>
+        <p class="muted small">Het karakter bepaalt hoe vaak en hoe groot Buzz beweegt en hoe hij praat. Buzz krijgt de vraag, de les of het onderdeel waar de student is, de console, de foutmeldingen, de status van de drone en zijn eerdere hints mee. Het script en de geselecteerde regels gaan alleen mee als de student dat bij de vraag aanvinkt. Buzz geeft alleen tekst terug en voert niets uit.</p>
+      </section>
+
+      <section class="card">
+        <h2>Taalmodel</h2>
+        <div class="grid2">
+          <label class="f"><span>Bron van de antwoorden</span><select id="buzz_provider"><option value="ollama">Ollama (taalmodel)</option><option value="mock">Vaste antwoorden (testen zonder model)</option></select></label>
+          <label class="f"><span>Model in Ollama</span><input id="buzz_model" spellcheck="false" placeholder="qwen3.5:2b"></label>
+          <label class="f"><span>Adres van Ollama</span><input id="buzz_ollama_url" spellcheck="false"></label>
+          <label class="f"><span>Poort van het brein <em>(herstart nodig)</em></span><input id="buzz_port" type="number" min="1024" max="65535"></label>
+        </div>
+        <p class="muted small">Antwoorden komen van een taalmodel in Ollama op deze laptop, zonder internet. Een antwoord kan 10 tot 30 seconden duren. Model installeren: <span class="mono">ollama pull qwen3.5:2b</span>.</p>
+      </section>
+      </div>
     </div>
   </main>
 </div>

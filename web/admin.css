@@ -27,3 +27,8 @@ body { overflow: auto; }
 .savebar { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 12px 0; margin-bottom: 16px; background: linear-gradient(transparent, var(--bg) 40%); }
 #test-result.ok, #buzz-check-result.ok { color: var(--ok-text, #7ed9a9); } #test-result.err, #buzz-check-result.err { color: var(--danger-text2, #ff9a9a); }
 :root[data-theme="light"] { --ok-text: #167a4c; --danger-text2: #c0342d; }
+
+.tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+.tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 14px; font: inherit; color: var(--muted); cursor: pointer; }
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--text); border-bottom-color: var(--accent-hi); font-weight: 600; }

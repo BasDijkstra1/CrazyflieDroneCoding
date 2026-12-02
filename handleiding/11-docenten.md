@@ -139,7 +139,7 @@ Het script zet het figuurtje en het brein in de map `external/`, op de versies u
 Daarna herstart je het paneel. Het brein start dan vanzelf als aparte service op `127.0.0.1` (poort in
 Admin, standaard 8765). Buzz heeft Python 3.12 of nieuwer nodig (Ubuntu 24.04) en voor echte antwoorden
 Ollama met een model (`ollama pull qwen3.5:2b`, een paar GB). In Admin onder Buzz zet je hem aan of uit,
-en met **Controleren** zie je of het brein antwoordt en het model er staat.
+en met **Controleren** zie je of het brein antwoordt en het model er staat. Alle Buzz-instellingen staan op het tabblad **Buzz** in Admin (karakter, hoever hij mag helpen, taalmodel).
 
 Buzz krijgt alleen de vraag, de console, de foutmeldingen en de status van de drone. Het script gaat
 alleen mee als de student dat bij de vraag aanvinkt. Buzz geeft tekst terug en voert zelf niets uit.
