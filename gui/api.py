@@ -12,6 +12,7 @@ import json
 import os
 import re
 import signal
+import subprocess
 from urllib.parse import urlparse
 
 import aiohttp
@@ -279,6 +280,94 @@ async def admin_shutdown(request):
     return ok()
 
 
+_refreshing = False
+
+
+async def _run(*cmd, timeout=10):
+    """Commando uitvoeren; geeft (returncode, uitvoer) terug. (None, tekst) als het niet lukt."""
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd, cwd=config.ROOT, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+    except OSError as e:
+        return None, str(e)
+    try:
+        out, _ = await asyncio.wait_for(proc.communicate(), timeout)
+    except asyncio.TimeoutError:
+        proc.kill()
+        return None, "duurde te lang"
+    return proc.returncode, out.decode(errors="replace").strip()
+
+
+async def _can_power_off():
+    """Mag het paneel de laptop uitzetten zonder wachtwoord? (polkit-regel uit deploy/50-crazyflie-panel.rules)"""
+    code, out = await _run("busctl", "call", "org.freedesktop.login1", "/org/freedesktop/login1",
+                           "org.freedesktop.login1.Manager", "CanPowerOff")
+    return code == 0 and '"yes"' in out
+
+
+async def admin_refresh(request):
+    """
+    Einde van de les: nieuwste versie van GitHub ophalen, alles wissen (instellingen, vluchten, eigen
+    scripts) en de laptop uitzetten. Eerst ophalen, dan pas wissen: lukt het ophalen niet (geen internet),
+    dan blijft alles staan, tenzij de docent kiest voor "zonder bijwerken" (offline: true).
+    Wissen gebeurt nu meteen en voor de zekerheid nog een keer bij de volgende start.
+    Kan het paneel de laptop niet uitzetten, dan herstart het alleen zichzelf.
+    """
+    global _refreshing
+    require_admin(request)
+    data = await body(request)
+    offline = bool(data.get("offline"))
+    hub = request.app["hub"]
+    if hub.busy():
+        return fail("Er vliegt nog een drone. Laat eerst alle drones landen.")
+    if request.app["scripts"].running():
+        return fail("Er draait nog een script. Stop dat eerst.")
+    script = os.path.join(config.ROOT, "update.sh")
+    if os.name != "posix" or not os.path.exists(script):
+        return fail("Dit kan alleen op de Ubuntu-laptops (update.sh ontbreekt of dit is geen Linux).")
+    if _refreshing:
+        return fail("Dit is al bezig.")
+    _refreshing = True
+    try:
+        version = ""
+        branch = "main"
+        if not offline:
+            hub.log("Wissen en bijwerken via de admin-pagina: nieuwste versie ophalen…", "warn", popup=False)
+            code, name = await _run("git", "rev-parse", "--abbrev-ref", "HEAD")
+            if code == 0 and name and name != "HEAD":
+                branch = name
+            code, out = await _run("bash", script, branch, "--from-panel", timeout=180)
+            lines = out.splitlines()
+            if code != 0:
+                hub.log("Bijwerken mislukt, er is niets gewist", "error", popup=False)
+                why = "Het ophalen duurde te lang." if code is None else "\n".join(lines[-8:])
+                return fail("Bijwerken mislukt, er is niets gewist.\n" + why, can_offline=True)
+            version = lines[-1] if lines else ""
+        cleanstart.wipe()
+        cleanstart.request_wipe()
+        power_off = await _can_power_off()
+        cleanstart.EXIT_CODE = 3          # niet 0: lukt uitzetten niet, dan start systemd het paneel opnieuw
+        if power_off:
+            hub.log("Alles gewist" + ("" if offline else " en bijgewerkt") + ", de laptop gaat uit", "warn", popup=False)
+        else:
+            hub.log("Alles gewist" + ("" if offline else " en bijgewerkt") +
+                    ". Uitzetten mag het paneel niet, het herstart alleen", "warn", popup=False)
+        under_service = bool(os.environ.get("INVOCATION_ID"))
+        loop = asyncio.get_running_loop()
+
+        def stop():
+            if power_off:
+                # systemd stopt eerst het paneel netjes (drones landen) en zet dan de laptop uit
+                subprocess.Popen(["systemctl", "poweroff", "--no-ask-password"], cwd=config.ROOT,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            else:
+                os.kill(os.getpid(), signal.SIGINT)
+        loop.call_later(1.5, stop)
+        return ok(version=version, service=under_service, branch=branch, power_off=power_off, offline=offline)
+    finally:
+        _refreshing = False
+
+
 async def admin_get(request):
     require_admin(request)
     return web.json_response({"settings": admin.public_settings(), "labels": admin.LABELS})
@@ -341,6 +430,7 @@ def setup_routes(app):
     r.add_post("/api/admin/logout", admin_logout)
     r.add_post("/api/admin/password", admin_password)
     r.add_post("/api/admin/shutdown", admin_shutdown)
+    r.add_post("/api/admin/refresh", admin_refresh)
     r.add_get("/api/admin/settings", admin_get)
     r.add_post("/api/admin/settings", admin_post)
     r.add_get("/api/admin/drones", admin_drones_get)

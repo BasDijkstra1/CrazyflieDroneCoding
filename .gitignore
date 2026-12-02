@@ -11,6 +11,7 @@ cache/
 _to_delete/
 # Boot-stempel voor schoon starten: per laptop, anders blokkeert hij update.sh
 .last_boot
+.wipe_on_start
 .cf_test/
 
 # Eigen scripts en aangepaste kopieën blijven lokaal; de standaard scripts staan in standaard_scripts/

@@ -420,13 +420,17 @@ def clean_start_checks():
     import config
     from gui import admin, cleanstart
     saved = (config.ROOT, config.SETTINGS_FILE, config.DATA_DIR, config.CACHE_DIR, cleanstart.STAMP,
-             cleanstart.BOOT_ID_FILE, admin.USE_DEFAULT_PASSWORD)
+             cleanstart.BOOT_ID_FILE, admin.USE_DEFAULT_PASSWORD, cleanstart.WIPE_FLAG)
+    was_on = admin._data.get("clean_start")
     try:
         config.ROOT = tmp
         config.SETTINGS_FILE = os.path.join(tmp, "settings.json")
         config.DATA_DIR, config.CACHE_DIR = os.path.join(tmp, "data"), os.path.join(tmp, "cache")
         cleanstart.STAMP = os.path.join(tmp, ".last_boot")
         cleanstart.BOOT_ID_FILE = os.path.join(tmp, "boot_id")
+        cleanstart.WIPE_FLAG = os.path.join(tmp, ".wipe_on_start")
+        check("schoon starten staat standaard uit", admin.DEFAULTS["clean_start"] is False)
+        admin._data["clean_start"] = True          # de schakelaar in Admin aan
         for d in (config.DATA_DIR, config.CACHE_DIR, os.path.join(tmp, "scripts")):
             os.makedirs(d)
         files = [config.SETTINGS_FILE, os.path.join(config.DATA_DIR, "vlucht.csv"),
@@ -444,9 +448,22 @@ def clean_start_checks():
               not any(os.path.exists(f) for f in files[:4]))
         check("ook een script met een cijfer ervoor is een eigen script en gaat weg", not os.path.exists(files[4]))
         check("browser krijgt nieuw boot-id", cleanstart.token() == "boot-2")
+        # Schakelaar uit (standaard): een nieuwe boot wist niets, de adminknop (wisverzoek) wel
+        admin._data["clean_start"] = False
+        for f in files:
+            open(f, "w").write("x")
+        open(cleanstart.BOOT_ID_FILE, "w").write("boot-3")
+        check("schakelaar uit: nieuwe boot wist niets", cleanstart.run() is False and all(os.path.exists(f) for f in files))
+        check("schakelaar uit: browser wist niets", cleanstart.token() == "")
+        cleanstart.request_wipe()
+        check("wisverzoek van de adminknop: gegevens gewist", cleanstart.run() is True
+              and not any(os.path.exists(f) for f in files[:4]))
+        check("wisverzoek is daarna weg (wist niet nog een keer)", not os.path.exists(cleanstart.WIPE_FLAG)
+              and cleanstart.run() is False)
     finally:
+        admin._data["clean_start"] = was_on
         (config.ROOT, config.SETTINGS_FILE, config.DATA_DIR, config.CACHE_DIR, cleanstart.STAMP,
-         cleanstart.BOOT_ID_FILE, admin.USE_DEFAULT_PASSWORD) = saved
+         cleanstart.BOOT_ID_FILE, admin.USE_DEFAULT_PASSWORD, cleanstart.WIPE_FLAG) = saved
         shutil.rmtree(tmp, ignore_errors=True)
 
 

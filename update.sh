@@ -5,10 +5,18 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-REPO="https://github.com/BasDijkstra1/CrazyflieDroneCoding.git"
-BRANCH="${1:-main}"     # ./update.sh dev haalt de branch dev op
+REPO="${CF_REPO:-https://github.com/BasDijkstra1/CrazyflieDroneCoding.git}"     # CF_REPO: andere bron (alleen voor tests)
+BRANCH="main"           # ./update.sh dev haalt de branch dev op
+FROM_PANEL=0            # --from-panel: aangeroepen door de adminknop; geen sudo nodig, het paneel herstart zichzelf
+for arg in "$@"; do
+    case "$arg" in
+        --from-panel) FROM_PANEL=1 ;;
+        *) BRANCH="$arg" ;;
+    esac
+done
 
 if ! command -v git >/dev/null 2>&1; then
+    if [ "$FROM_PANEL" = "1" ]; then echo "git is niet geïnstalleerd. Draai eenmalig ./update.sh in een terminal." >&2; exit 1; fi
     echo "==> git installeren"
     sudo apt-get install -y git
 fi
@@ -62,12 +70,24 @@ else
     exit 1
 fi
 
-if ! command -v wmctrl >/dev/null 2>&1; then
+if [ "$FROM_PANEL" = "0" ] && ! command -v wmctrl >/dev/null 2>&1; then
     echo "==> wmctrl installeren (voor volledig scherm)"
     sudo apt-get install -y wmctrl || echo "wmctrl installeren mislukt; het paneel gaat dan in kioskmodus of op de eerste klik naar volledig scherm."
 fi
 
+if [ "$FROM_PANEL" = "1" ]; then
+    echo "Klaar. Versie: $(git log -1 --format='%h %s')"
+    exit 0
+fi
+
 if systemctl list-unit-files crazyflie-panel.service 2>/dev/null | grep -q crazyflie-panel; then
+    RULES=/etc/polkit-1/rules.d/50-crazyflie-panel.rules
+    if ! sudo cmp -s deploy/50-crazyflie-panel.rules "$RULES"; then
+        # Nieuwe rechten voor het paneel (bijvoorbeeld de laptop uitzetten vanuit Admin)
+        echo "==> Rechten van het paneel bijwerken (vraagt om sudo)"
+        sudo mkdir -p /etc/polkit-1/rules.d
+        sudo cp deploy/50-crazyflie-panel.rules "$RULES"
+    fi
     echo "==> Paneel herstarten (vraagt om sudo)"
     sudo systemctl restart crazyflie-panel
     echo "Klaar. Versie: $(git log -1 --format='%h %s')"

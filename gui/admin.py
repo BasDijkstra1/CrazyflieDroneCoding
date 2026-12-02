@@ -43,7 +43,7 @@ DEFAULTS = {
     "script_max_seconds": 0,       # 0 = geen limiet
     "auto_open_browser": True,
     "fullscreen": True,
-    "clean_start": True,
+    "clean_start": False,         # na elke herstart van de laptop alles wissen (uit: alleen wissen via de knop in Admin)
     # Plafonds voor wat studenten zelf mogen instellen (nooit voorbij de vaste grens in config.LIMITS)
     "limit_max_height": 1.0,
     "limit_max_speed": 0.5,

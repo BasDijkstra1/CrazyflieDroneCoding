@@ -44,11 +44,27 @@ Zo test je het de eerste keer:
 Vliegt de hoge drone recht boven de lage, dan duwt zijn luchtstroom de lage drone omlaag. Kort is dat
 geen probleem; blijft het gebeuren, zet de tweede drone dan hoger (maximaal 1,2 m).
 
-## Schoon starten
+## Einde van de les: wissen, bijwerken en uitzetten
 
-Staat **Schoon starten** aan, dan wist het paneel na elke herstart van de laptop de instellingen, de
-vluchten en de eigen scripts van de vorige student. De standaard scripts en de Admin-instellingen
-blijven.
+Onderaan in Admin staat de knop **Wissen, bijwerken en uitzetten**. Een druk op de knop:
+
+1. haalt de nieuwste versie van GitHub op (de branch waar de laptop op staat);
+2. wist de instellingen, eerdere vluchten en eigen scripts van de vorige student;
+3. zet de laptop uit.
+
+De standaard scripts en de Admin-instellingen (met het wachtwoord) blijven. De knop werkt alleen als
+alle drones op de grond staan en er geen script draait.
+
+Lukt het ophalen niet, bijvoorbeeld zonder internet, dan wordt er niets gewist. Er verschijnt dan een
+tweede knop **Toch wissen en uitzetten (zonder bijwerken)**.
+
+Uitzetten vanuit het paneel heeft een recht nodig dat de laptop één keer moet krijgen. Dubbelklik
+daarvoor eenmalig op het icoon **Control Panel updaten** en vul het wachtwoord van de laptop in. Zolang
+dat niet gebeurd is, wist de knop wel alles, maar herstart hij alleen het paneel en zet je de laptop
+zelf uit.
+
+Uitzetten of een lege accu wist niets: alleen deze knop wist. Wil je toch na elke herstart van de laptop
+alles wissen, zet dan in Admin **Schoon starten na opstarten laptop** aan.
 
 ## Standaard scripts
 

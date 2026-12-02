@@ -53,6 +53,8 @@ def main():
         threading.Timer(1.5, launcher.open_browser, [f"http://localhost:{port}", admin.get("fullscreen")]).start()
     try:
         run(sim=args.sim, port=port, host=args.host)
+        if cleanstart.EXIT_CODE:
+            sys.exit(cleanstart.EXIT_CODE)       # herstart gevraagd vanuit Admin: systemd start het paneel opnieuw
     except OSError as e:
         from core.errors import explain
         print(explain(e))

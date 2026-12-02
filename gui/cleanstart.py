@@ -7,7 +7,9 @@ Wat blijft: het programma zelf, de standaard scripts (map standaard_scripts), en
 met het wachtwoord (admin.json en deploy/admin_preset.json).
 
 Een herstart van alleen het paneel (update, service herstarten) wist niets: het boot id is dan gelijk.
-Uitzetten kan in de admin met 'Schoon starten na opstarten laptop'.
+Dit staat standaard UIT. Aanzetten kan in de admin met 'Schoon starten na opstarten laptop'.
+Wissen kan ook met de knop 'Wissen en bijwerken' in de admin: die haalt de nieuwste versie van GitHub op en laat
+het paneel herstarten met een wisverzoek (.wipe_on_start). De nieuwe versie wist dan bij het opstarten.
 """
 
 import glob
@@ -19,6 +21,8 @@ from gui import admin
 
 BOOT_ID_FILE = "/proc/sys/kernel/random/boot_id"
 STAMP = os.path.join(config.ROOT, ".last_boot")
+WIPE_FLAG = os.path.join(config.ROOT, ".wipe_on_start")
+EXIT_CODE = 0     # 3 = herstart gevraagd (systemd start het paneel dan opnieuw, zie Restart=on-failure)
 
 
 def boot_id():
@@ -55,8 +59,18 @@ def wipe():
         _remove(item)
 
 
+def request_wipe():
+    """Laat het paneel bij de volgende start alles wissen (gebruikt door de adminknop)."""
+    with open(WIPE_FLAG, "w", encoding="utf-8") as f:
+        f.write("wissen")
+
+
 def run():
     """Geeft True terug als er schoongemaakt is."""
+    if os.path.exists(WIPE_FLAG):
+        wipe()
+        _remove(WIPE_FLAG)
+        return True
     current = boot_id()
     if not current or not admin.get("clean_start"):
         return False

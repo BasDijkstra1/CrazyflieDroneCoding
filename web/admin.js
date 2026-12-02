@@ -149,6 +149,43 @@ $('pw-save').addEventListener('click', async () => {
   if (r.ok) { $('pw-old').value = ''; $('pw-new').value = ''; }
 });
 
+async function refresh(offline) {
+  const question = offline
+    ? 'Zonder bijwerken alle instellingen, eerdere vluchten en eigen scripts van deze laptop wissen en de laptop uitzetten? Dit kan niet ongedaan worden gemaakt.'
+    : 'De nieuwste versie van GitHub ophalen, alle instellingen, eerdere vluchten en eigen scripts van deze laptop wissen en de laptop uitzetten? Dit kan niet ongedaan worden gemaakt.';
+  if (!(await ask(question, { danger: true, ok: offline ? 'Wissen en uitzetten' : 'Wissen, bijwerken en uitzetten' }))) return;
+  const btns = [$('refresh'), $('refresh-offline')];
+  btns.forEach(b => { b.disabled = true; });
+  show($('refresh-msg'), 'ok', offline ? 'Bezig met wissen…' : 'Bezig met ophalen van de nieuwste versie. Dit kan een minuut duren…');
+  let r;
+  try { r = await post('/api/admin/refresh', { offline }); } catch (e) { r = { ok: false, error: 'Geen antwoord van het paneel' }; }
+  if (!r.ok) {
+    btns.forEach(b => { b.disabled = false; });
+    $('refresh-offline').classList.toggle('hidden', !r.can_offline);
+    show($('refresh-msg'), 'err', r.error);
+    return;
+  }
+  const done = r.offline ? 'Alles is gewist.' : 'Alles is gewist en de nieuwste versie staat klaar.';
+  const next = r.power_off
+    ? 'De laptop gaat nu uit. Dit duurt ongeveer een halve minuut.'
+    : r.service
+      ? 'Uitzetten mag het paneel op deze laptop nog niet: zet de laptop zelf uit. (Eenmalig oplossen: dubbelklik op het icoon Control Panel updaten en vul het wachtwoord van de laptop in.) Het paneel herstart nu.'
+      : 'Het paneel is gestopt. Zet de laptop zelf uit.';
+  const esc = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  document.body.innerHTML = '<div class="adm-main"><section class="card narrow"><h2>' + esc(done) + '</h2>' +
+    (r.version ? `<p class="muted">${esc(r.version)}</p>` : '') + `<p class="muted">${esc(next)}</p></section></div>`;
+  if (!r.power_off && r.service) {
+    setTimeout(() => {          // de oude versie draait nog even: pas daarna wachten op de nieuwe
+      const poll = setInterval(async () => {
+        try { const x = await fetch('/api/version', { cache: 'no-store' }); if (x.ok) { clearInterval(poll); location.href = '/'; } } catch (e) { /* nog niet klaar */ }
+      }, 2000);
+    }, 5000);
+  }
+}
+
+$('refresh').addEventListener('click', () => refresh(false));
+$('refresh-offline').addEventListener('click', () => refresh(true));
+
 $('shutdown').addEventListener('click', async () => {
   if (!(await ask('Het hele paneel afsluiten? Je kunt het daarna opnieuw starten met het icoon.', { danger: true }))) return;
   const r = await post('/api/admin/shutdown');
