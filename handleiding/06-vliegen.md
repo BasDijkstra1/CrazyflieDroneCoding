@@ -102,6 +102,18 @@ dan negeert het paneel wat er onder de drone schuift: hij blijft op dezelfde hoo
 weg, dan blijft hij ook op die hoogte. Uit (standaard): hij volgt de ondergrond, zoals de firmware dat
 zelf doet.
 
+Zo werkt het: de drone meet zijn hoogte met hetzelfde sensortje dat ook je hand ziet. Het paneel let
+daarom op hoe snel die meting verandert. Met Hoogte vasthouden aan stijgt en daalt de drone zelf
+rustig (8 cm per seconde). Verandert de meting sneller, dan komt dat van iets eronder en schuift het
+paneel het doel mee. Stuur je zelf hoger of lager, dan gaat dat in het gewone tempo.
+
+Schuif je je hand er heel langzaam onder (langzamer dan ongeveer 15 cm per seconde), dan is dat niet
+te onderscheiden van de drone die zelf beweegt. Hij stijgt dan toch een stukje mee. Met een gewone
+handbeweging blijft hij op een paar centimeter na op zijn hoogte.
+
+Na elke vlucht met Hoogte vasthouden bewaart het paneel de metingen in de map
+`data/hoogte_vasthouden`. Gaat het niet goed, stuur dat bestand dan mee.
+
 ## Wat het paneel tegenhoudt
 
 - **Obstakels**: met een Multi-ranger stopt de drone voor een muur of voorwerp. In de laatste 25 cm

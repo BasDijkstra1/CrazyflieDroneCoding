@@ -473,6 +473,51 @@ def na_het_landen_gaan_de_motoren_snel_uit():
     a.disconnect()
 
 
+def _hand_onder_de_drone(hold):
+    """Hand in 0,6 s onder de drone (0,4 m/s), 5 s houden en weer weg. Geeft (hoogste, laagste, eind) echte hoogte."""
+    from gui.hub import Hub
+    from drivers import sim as sim_driver
+    hub = Hub(sim=True, echo=False)
+    a = hub.drones["A"]
+    assert a.connect()
+    time.sleep(1.0)
+    threading.Thread(target=a.takeoff, daemon=True).start()
+    end = time.time() + 15
+    while a.mode != "manual" and time.time() < end:
+        time.sleep(0.2)
+    assert a.mode == "manual", a.mode
+    a.target_z = 0.5                                 # hoger hangen: dan past er een hand van 25 cm onder
+    time.sleep(4.0)
+    a.set_hold_height(hold)
+    time.sleep(1.5)
+    body = a.scf.body
+    z0 = body.z
+    sim_driver.apply_fault(body, "under")
+    zs = []
+    end = time.time() + sim_driver.FAULT_TIME + 2.0
+    while time.time() < end:
+        zs.append(body.z)
+        time.sleep(0.05)
+    a.land()
+    end = time.time() + 8
+    while a.mode != "idle" and time.time() < end:
+        time.sleep(0.2)
+    a.disconnect()
+    return max(zs) - z0, min(zs) - z0, zs[-1] - z0
+
+
+@test
+def hoogte_vasthouden_negeert_een_hand_eronder():
+    up, down, last = _hand_onder_de_drone(hold=True)
+    assert up < 0.08 and down > -0.08 and abs(last) < 0.05, (up, down, last)   # zonder vasthouden: 0,25 m
+
+
+@test
+def zonder_hoogte_vasthouden_stijgt_hij_mee_met_de_hand():
+    up, down, last = _hand_onder_de_drone(hold=False)
+    assert up > 0.18 and abs(last) < 0.05, (up, down, last)
+
+
 @test
 def zonder_drone_zoeken_voegt_de_drone_toe():
     from gui.hub import Hub

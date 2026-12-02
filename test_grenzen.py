@@ -163,18 +163,35 @@ d.move(0, 0, 0, 1.0)
 check("omhoog sturen niet sneller dan de stijgsnelheid", abs(d._cmd[3] - 0.25) < 1e-9, d._cmd)
 
 print("Hoogte vasthouden boven een hand")
+import time as _t
+from gui import drone_link as _dl
 d = link((1.0, 1.0))
+d._follow_ground(0.40, 0.40, False)
+_t.sleep(0.05)
 d._follow_ground(0.10, 0.40, False)
 check("uit: een hand eronder verandert het doel niet", d.ground_offset == 0.0)
 d.hold_height = True
+d._z_sent = 0.40                                  # het paneel stuurde 0,40 m, de drone hing stil
+_t.sleep(0.05)
+d._follow_ground(0.40, 0.40, False)
+_t.sleep(0.05)
 d._follow_ground(0.10, 0.40, False)
-check("aan: hand 30 cm onder de drone, doel 30 cm lager", abs(d.ground_offset + 0.30) < 1e-9, d.ground_offset)
-d._follow_ground(0.11, 0.10, False)
-check("kleine schommeling telt niet", abs(d.ground_offset + 0.30) < 1e-9, d.ground_offset)
-d._follow_ground(0.40, 0.11, False)
-check("hand weg: doel weer terug", abs(d.ground_offset + 0.01) < 1e-9, d.ground_offset)
+check("aan: hand 30 cm onder de drone, doel 30 cm lager", abs(d.ground_offset + 0.30) < 0.02, d.ground_offset)
+d._z_sent = 0.40 + d.ground_offset
+_t.sleep(_dl.HOLD_SETTLE + 0.1)                   # hand ligt stil, schuifmoment voorbij
+d._follow_ground(0.102, 0.10, False)
+check("kleine schommeling telt niet", abs(d.ground_offset + 0.30) < 0.02, d.ground_offset)
+before = d.ground_offset
+_t.sleep(0.05)
+d._follow_ground(0.40, 0.102, False)
+check("hand weg: doel weer terug", abs(d.ground_offset) < 0.02, d.ground_offset)
+d._z_sent = 0.40 + d.ground_offset
+_t.sleep(_dl.HOLD_SETTLE + 0.1)
+before = d.ground_offset
 d._follow_ground(0.10, 0.40, True)
-check("zelf stijgen of dalen telt niet als hand", abs(d.ground_offset + 0.01) < 1e-9, d.ground_offset)
+check("zelf stijgen of dalen telt niet als hand", d.ground_offset == before, d.ground_offset)
+d._follow_ground(0.104, 0.10, False)
+check("vlak na zelf sturen: niets meenemen (drone beweegt nog)", d.ground_offset == before, d.ground_offset)
 d.set_hold_height(False)
 check("uitzetten: weer de ondergrond volgen", d.ground_offset == 0.0)
 

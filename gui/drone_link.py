@@ -13,6 +13,7 @@ Dezelfde klasse werkt met een echte Crazyflie en met de simulator (zie drivers/)
 """
 
 import math
+import os
 import threading
 import time
 from types import SimpleNamespace
@@ -42,6 +43,16 @@ SQUAL_LOW = 30        # kwaliteit van het Flow deck (motion.squal): daaronder zi
 TOUCHDOWN_HEIGHT = 0.06  # m: lager dan dit tijdens het landen = op de grond, motoren uit
 GROUND_JUMP = 0.03    # m per meting (50 ms): zo'n sprong in de hoogtemeting is iets dat onder de drone schuift;
                       # zelf stijgen of dalen gaat hooguit 1,5 cm per meting (0,3 m/s)
+HOLD_CLIMB = 0.08     # m/s: met Hoogte vasthouden (en niet zelf hoger/lager sturen) stijgt en daalt de
+                      # firmware hooguit zo snel. Een hand die eronder schuift is dan sneller dan de drone
+                      # zelf en dus te herkennen. Stuur je zelf hoger of lager, dan geldt even CLIMB_SPEED
+HOLD_JUMP = 0.011     # m per meting: met Hoogte vasthouden telt al een kleinere sprong als iets eronder
+HOLD_QUIET = 1.0      # s na hoger/lager sturen: dan beweegt de drone zelf nog, niets meenemen
+HOLD_KP = 2.0         # 1/s: zo snel stuurt de firmware naar het doel (posCtlPid.zKp)
+HOLD_START = 0.15     # m/s: zo snel moet de meting veranderen zonder dat de drone zelf beweegt: iets schuift eronder
+HOLD_NOISE = 0.05     # m/s: langzamer is ruis van de hoogtemeter
+HOLD_SETTLE = 0.5     # s rustige meting: dan is de hand op zijn plek en stopt het meeschuiven
+HOLD_SLIDE_MAX = 3.0  # s: langer schuift het paneel nooit mee (daarna regelt de firmware weer zelf)
 ARM_WAIT = 1.0        # s tussen armen en opstijgen
 PARAM_WAIT = 10.0     # s: zo lang wachten op de parameterwaarden na het verbinden
 FLOW_ON_HEIGHT = 0.15 # m: tot deze hoogte stijgt de drone op zonder het Flow deck (alleen IMU en hoogtemeter)
@@ -721,6 +732,8 @@ class DroneLink:
         self.ground_offset = 0.0
         spun = False
         crashed = False
+        hold_rows = []                # metingen met Hoogte vasthouden aan, voor het nakijken (zie _save_hold_rows)
+        flight_start = time.time()
         try:
             ok, why = self.ensure_armed()
             if not ok:
@@ -750,6 +763,8 @@ class DroneLink:
                              "error")
                 self._land_request.set()
 
+            if self.hold_height and not self._land_request.is_set():
+                self.apply_climb_speed()          # vasthouden stond al aan: nu pas rustig (opstijgen gaat in het gewone tempo)
             last = time.time()
             while not self._land_request.is_set():
                 now = time.time()
@@ -790,18 +805,31 @@ class DroneLink:
                         self.hub.log(f"{self.name}: {reason}, die kant op kan niet", "warn")
                     self.blocked = reason
                 self.target_z = _clamp(self.target_z + dz * (now - last), MIN_HEIGHT, config.MAX_HEIGHT)
+                if self.hold_height:
+                    # Met vasthouden: zelf hoger/lager sturen in het gewone tempo, daarna weer rustig
+                    want = config.CLIMB_SPEED if dz or now - getattr(self, "_steered_at", 0.0) <= HOLD_QUIET \
+                        else min(config.CLIMB_SPEED, HOLD_CLIMB)
+                    if abs(want - self._climb_now()) > 1e-6:
+                        self.apply_climb_speed(want)
                 last = now
                 zr = self.t.get("zrange")
                 if zr != last_zr:                 # nieuwe meting van de hoogtemeter
                     self._follow_ground(zr, last_zr, bool(dz))
                     last_zr = zr
+                    if self.hold_height and zr is not None and len(hold_rows) < 20 * 600:
+                        hold_rows.append((round(now - flight_start, 3), round(zr, 4), round(self.t.get("z") or 0.0, 4),
+                                          round(self.target_z, 4), round(self.ground_offset, 4),
+                                          round(getattr(self, "_z_sent", 0.0), 4), int(bool(dz))))
                 # Hoogte boven wat er nu onder ligt: het doel min wat er bij is gekomen
                 z_send = _clamp(self.target_z + self.ground_offset, 0.05, config.HARD_MAX_HEIGHT)
+                self._z_sent = z_send
                 # Positieve yawrate is met de klok mee in send_hover_setpoint.
                 cmd.send_hover_setpoint(vx, vy, -yaw, z_send)
                 time.sleep(dt)
 
             if not cmd.killed and not crashed and self.scf is not None:
+                if self.hold_height:
+                    self.apply_climb_speed(config.CLIMB_SPEED)   # landen in het gewone tempo
                 z = _clamp(self.t["z"], 0.05, self.target_z)
                 steps = int(config.LAND_TIME * config.LOOP_HZ)
                 down = False
@@ -825,6 +853,7 @@ class DroneLink:
         except Exception as e:
             self.hub.log(f"{self.name}: fout tijdens vliegen. {explain(e)}", "error")
         finally:
+            self._save_hold_rows(hold_rows)
             self.blocked = ""
             if self.mode == "manual":
                 self.mode = "idle"
@@ -853,7 +882,7 @@ class DroneLink:
             raise RuntimeError("niet verbonden")
         return self.scf.cf.param.get_value(name)
 
-    def apply_climb_speed(self):
+    def apply_climb_speed(self, speed=None):
         """
         Hoogste stijg- en daalsnelheid in de firmware (posCtlPid.zVelMax, standaard 1 m/s). De hoogte
         wordt gemeten vanaf wat er onder de drone ligt: schuift er iets onder, dan wil hij meteen omhoog.
@@ -862,7 +891,11 @@ class DroneLink:
         if "posCtlPid.zVelMax" not in (self.params or []):
             return
         try:
-            self.param_set("posCtlPid.zVelMax", round(float(config.CLIMB_SPEED), 2), quiet=True)
+            if speed is None:
+                speed = min(config.CLIMB_SPEED, HOLD_CLIMB) if self.hold_height and self.mode == "manual" \
+                    else config.CLIMB_SPEED
+            self.param_set("posCtlPid.zVelMax", round(float(speed), 2), quiet=True)
+            self._climb = float(speed)
         except Exception as e:
             self.hub.log(f"{self.name}: stijgsnelheid instellen lukt niet. {explain(e)}", "warn")
 
@@ -981,26 +1014,75 @@ class DroneLink:
         self.hold_height = on
         if not on:
             self.ground_offset = 0.0
+        if self.mode == "manual" and self.scf is not None:
+            # Met vasthouden rustiger stijgen en dalen: dan is wat eronder schuift goed te zien (HOLD_CLIMB)
+            threading.Thread(target=self.apply_climb_speed, daemon=True).start()
         self.hub.log(f"{self.name}: hoogte vasthouden {'aan: reageert niet op wat eronder komt' if on else 'uit: volgt de ondergrond'}")
 
     def _follow_ground(self, zr, last_zr, climbing):
         """
-        De drone meet zijn hoogte vanaf wat er onder hem ligt. Schuift er een hand onder, dan springt die
-        meting omlaag en wil hij omhoog. Met "hoogte vasthouden" schuift het paneel het doel even hard mee,
-        zodat hij op dezelfde hoogte blijft. Gaat de hand weg, dan springt de meting terug en het doel ook.
+        De drone meet zijn hoogte vanaf wat er onder hem ligt. Schuift er een hand onder, dan zakt die
+        meting en wil de firmware omhoog. Met "hoogte vasthouden" schuift het paneel het doel even hard mee.
+
+        Per meting rekent het paneel uit hoeveel de drone zelf bewogen kan hebben: de firmware stijgt of
+        daalt met snelheid HOLD_KP x (doel - meting), hooguit HOLD_CLIMB. Wat de meting daarnaast
+        verandert, komt van iets dat eronder schuift. Is dat sneller dan HOLD_START, dan begint een
+        schuifmoment: tot het weer HOLD_SETTLE rustig is, gaat elke verandering boven de ruis mee in het
+        doel. Zo blijft de drone op zijn hoogte, ook als de hand na een snelle start langzaam verder schuift.
         """
-        if zr is None or last_zr is None or climbing:
+        now = time.time()
+        if climbing:
+            self._steered_at = now
+            self._slide_until = 0.0
+        prev_t = getattr(self, "_zr_time", None)
+        self._zr_time = now
+        if zr is None or last_zr is None or climbing or prev_t is None:
             return
+        dt = max(now - prev_t, 0.02)
         jump = zr - last_zr
-        if abs(jump) <= GROUND_JUMP:
+        if not self.hold_height or now - getattr(self, "_steered_at", 0.0) <= HOLD_QUIET:
+            if jump < -0.08 and now - self._blocked_logged.get("onder", 0) > 5.0:
+                self._blocked_logged["onder"] = now
+                self.hub.log(f"{self.name}: iets onder de drone ({-jump * 100:.0f} cm), hij stijgt mee. "
+                             f"Zet 'Hoogte vasthouden' aan om dat te voorkomen")
             return
-        if jump < -0.08 and time.time() - self._blocked_logged.get("onder", 0) > 5.0:
-            self._blocked_logged["onder"] = time.time()
-            self.hub.log(f"{self.name}: iets onder de drone ({-jump * 100:.0f} cm), "
-                         + ("hij blijft op dezelfde hoogte" if self.hold_height else
-                            "hij stijgt mee. Zet 'Hoogte vasthouden' aan om dat te voorkomen"))
-        if self.hold_height:
-            self.ground_offset += jump
+        # Wat de drone zelf deed: de firmware stuurt naar het doel dat het paneel stuurde
+        err = getattr(self, "_z_sent", last_zr) - last_zr
+        own = _clamp(HOLD_KP * err, -self._climb_now(), self._climb_now()) * dt
+        obj = jump - own                      # deel van de verandering dat van wat eronder schuift komt
+        speed = abs(obj) / dt
+        sliding = now < getattr(self, "_slide_until", 0.0)
+        if not sliding:
+            if speed < HOLD_START:
+                return
+            self._slide_start = now
+            if obj < -0.05 and now - self._blocked_logged.get("onder", 0) > 5.0:
+                self._blocked_logged["onder"] = now
+                self.hub.log(f"{self.name}: iets onder de drone, hij blijft op dezelfde hoogte")
+        if speed >= HOLD_NOISE:
+            self.ground_offset += obj
+            self._slide_until = min(now + HOLD_SETTLE, self._slide_start + HOLD_SLIDE_MAX)
+
+    def _save_hold_rows(self, rows):
+        """Metingen van Hoogte vasthouden bewaren als CSV in data/hoogte_vasthouden/, om na te kijken."""
+        if len(rows) < 20:
+            return
+        try:
+            folder = os.path.join(config.DATA_DIR, "hoogte_vasthouden")
+            os.makedirs(folder, exist_ok=True)
+            path = os.path.join(folder, f"{self.name}_{time.strftime('%Y%m%d_%H%M%S')}.csv")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("tijd_s,hoogtemeter_m,geschatte_z_m,doel_m,verschuiving_m,gestuurd_m,zelf_sturen\n")
+                for r in rows:
+                    f.write(",".join(str(v) for v in r) + "\n")
+            self.hub.log(f"{self.name}: metingen van Hoogte vasthouden bewaard in "
+                         f"{os.path.relpath(path, config.ROOT)}")
+        except OSError:
+            pass
+
+    def _climb_now(self):
+        """Stijgsnelheid die nu in de firmware staat (zie apply_climb_speed)."""
+        return getattr(self, "_climb", config.CLIMB_SPEED)
 
     def set_led(self, on):
         # Bit 7 zet de handmatige LED-besturing aan, bits 0-6 zijn de LED's.
