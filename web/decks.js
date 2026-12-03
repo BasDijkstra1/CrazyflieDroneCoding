@@ -17,65 +17,36 @@ export function initDecks(c) {
   const d = () => current;
   $('buzzer-play').addEventListener('click', () => send({ type: 'param_set', drone: d(), name: 'sound.effect', value: $('buzzer-effect').value }));
   $('buzzer-stop').addEventListener('click', () => send({ type: 'param_set', drone: d(), name: 'sound.effect', value: 0 }));
+  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
   $('ring-apply').addEventListener('click', () => {
-    const hex = $('ring-color').value;
-    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
-    const effect = $('ring-effect').value;
-    if (effect === '7') {
-      send({ type: 'param_set', drone: d(), name: 'ring.solidRed', value: r });
-      send({ type: 'param_set', drone: d(), name: 'ring.solidGreen', value: g });
-      send({ type: 'param_set', drone: d(), name: 'ring.solidBlue', value: b });
-    }
-    send({ type: 'param_set', drone: d(), name: 'ring.effect', value: effect });
-    send({ type: 'param_set', drone: d(), name: 'ring.headlightEnable', value: $('ring-head').checked ? 1 : 0 });
+    const [r, g, b] = rgb($('ring-color').value);
+    send({ type: 'ring_set', drone: d(), effect: Number($('ring-effect').value), r, g, b, head: $('ring-head').checked });
   });
   $('ring-color').addEventListener('input', () => { $('ring-effect').value = '7'; });
 
   // Kleur kiezen met een klik: meteen op de lampjes
   const setColor = hex => {
-    stopRainbow();
-    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+    const [r, g, b] = rgb(hex);
     $('ring-color').value = hex;
     $('ring-effect').value = '7';
-    send({ type: 'param_set', drone: d(), name: 'ring.effect', value: 7 });
-    send({ type: 'param_set', drone: d(), name: 'ring.solidRed', value: r });
-    send({ type: 'param_set', drone: d(), name: 'ring.solidGreen', value: g });
-    send({ type: 'param_set', drone: d(), name: 'ring.solidBlue', value: b });
+    $('ring-rainbow-msg').textContent = '';
+    send({ type: 'ring_set', drone: d(), effect: 7, r, g, b });
   };
   $('ring-swatches').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) setColor(b.dataset.c); });
   $('ring-off').addEventListener('click', () => {
-    stopRainbow();
     $('ring-effect').value = '0';
-    send({ type: 'param_set', drone: d(), name: 'ring.effect', value: 0 });
+    $('ring-rainbow-msg').textContent = '';
+    send({ type: 'ring_set', drone: d(), effect: 0 });
   });
 
-  // Regenboog testen: de lampjes lopen twee keer door alle kleuren
-  const hsv = h => {
-    const f = n => { const k = (n + h / 60) % 6; return Math.round(255 * (1 - Math.max(0, Math.min(k, 4 - k, 1)))); };
-    return [f(5), f(3), f(1)];
-  };
-  function stopRainbow(text = '') {
-    if (rainbow) { clearInterval(rainbow.timer); rainbow = null; }
-    $('ring-rainbow').textContent = 'Regenboog testen';
-    $('ring-rainbow-msg').textContent = text;
-  }
+  // Regenboog testen: de drone zelf laat de lampjes twee keer door alle kleuren lopen
   $('ring-rainbow').addEventListener('click', () => {
-    if (rainbow) { stopRainbow('Gestopt'); return; }
-    const drone = d();
-    if (!drone) return;
-    let step = 0;
-    const total = 72;                                     // 2 rondjes van 36 kleuren
-    send({ type: 'param_set', drone, name: 'ring.effect', value: 7 });
+    if (!d()) return;
+    if (rainbow) { send({ type: 'ring_stop', drone: d() }); rainbow = null; $('ring-rainbow').textContent = 'Regenboog testen'; $('ring-rainbow-msg').textContent = 'Gestopt'; return; }
+    send({ type: 'ring_rainbow', drone: d() });
     $('ring-rainbow').textContent = 'Stop regenboog';
-    rainbow = { drone, timer: setInterval(() => {
-      if (step >= total || d() !== drone) { send({ type: 'param_set', drone, name: 'ring.effect', value: 0 }); stopRainbow('Klaar. Zag je alle kleuren van de regenboog?'); return; }
-      const [r, g, b] = hsv((step % 36) * 10);
-      send({ type: 'param_set', drone, name: 'ring.solidRed', value: r });
-      send({ type: 'param_set', drone, name: 'ring.solidGreen', value: g });
-      send({ type: 'param_set', drone, name: 'ring.solidBlue', value: b });
-      $('ring-rainbow-msg').textContent = `Kleur ${(step % 36) * 10}°`;
-      step++;
-    }, 220) };
+    $('ring-rainbow-msg').textContent = 'Bezig... (ziet hij niets, kijk dan in het logboek onderin)';
+    rainbow = { drone: d(), until: Date.now() + 15000 };
   });
   $('cam-start').addEventListener('click', () => send({ type: 'camera_start', drone: d(), host: $('cam-host').value.trim(), port: parseInt($('cam-port').value, 10) || 5000 }));
   $('cam-stop').addEventListener('click', () => send({ type: 'camera_stop', drone: d() }));
@@ -165,7 +136,11 @@ export function renderDecks(name, t) {
   const lights = has('bcLedRing') || has('bcColorLedBot') || (toc && toc.params.includes('ring.effect')) ||
     decks.some(d => /led|light|dome|ring/i.test(d.label || ''));
   $('deck-ring').classList.toggle('hidden', !lights);
-  if (!live && rainbow) { clearInterval(rainbow.timer); rainbow = null; $('ring-rainbow').textContent = 'Regenboog testen'; }
+  if (rainbow && (!live || Date.now() > rainbow.until)) {
+    rainbow = null;
+    $('ring-rainbow').textContent = 'Regenboog testen';
+    $('ring-rainbow-msg').textContent = live ? 'Klaar. Zag je alle kleuren van de regenboog?' : '';
+  }
   $('deck-camera').classList.toggle('hidden', !has('bcAI'));
 
   // Camera: steeds het nieuwste beeld ophalen zolang hij loopt.

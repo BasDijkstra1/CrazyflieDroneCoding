@@ -1168,6 +1168,63 @@ class DroneLink:
         self.hub.log(f"{self.name}: {name}: {text}", "ok" if ok else ("info" if ok is None else "error"), popup=False)
         return ok
 
+    # ---- lampjes (LED-ring / light dome): netjes na elkaar, in één draad
+
+    def _ring_ready(self):
+        if self.status != "connected" or self.mode != "idle":
+            self.hub.log(f"{self.name}: de lampjes bedienen kan alleen als hij verbonden is en stilstaat", "warn")
+            return False
+        if "ring.effect" not in (self.params or []):
+            namen = ", ".join(deck_info.label(d) for d in sorted(self.decks_present or [])) or "geen decks"
+            self.hub.log(f"{self.name}: de drone kent de lampjesinstelling ring.effect niet, dus de firmware ziet "
+                         f"geen LED-ring. Gevonden decks: {namen}. Zit het deck goed vast en is de firmware "
+                         "bijgewerkt?", "warn")
+            return False
+        return True
+
+    def ring_stop(self):
+        ev = getattr(self, "_rainbow_stop", None)
+        if ev is not None:
+            ev.set()
+
+    def ring_set(self, effect=7, r=0, g=0, b=0, head=None):
+        if not self._ring_ready():
+            return
+        self.ring_stop()
+        time.sleep(0.05)
+        if int(effect) == 7:
+            for n, v in (("ring.solidRed", r), ("ring.solidGreen", g), ("ring.solidBlue", b)):
+                self.param_set(n, int(v), quiet=True)
+        self.param_set("ring.effect", int(effect), quiet=True)
+        if head is not None:
+            self.param_set("ring.headlightEnable", 1 if head else 0, quiet=True)
+        self.hub.log(f"{self.name}: lampjes ingesteld (effect {int(effect)}" +
+                     (f", kleur {int(r)}/{int(g)}/{int(b)}" if int(effect) == 7 else "") + ")")
+
+    def ring_rainbow(self, rounds=2):
+        """Alle kleuren van de regenboog langs de lampjes, twee keer. Stopt met ring_stop()."""
+        if not self._ring_ready():
+            return
+        self.ring_stop()
+        stop = self._rainbow_stop = threading.Event()
+        self.param_set("ring.effect", 7, quiet=True)
+        self.hub.log(f"{self.name}: regenboogtest gestart")
+        try:
+            for step in range(int(rounds) * 36):
+                if stop.is_set():
+                    break
+                h = (step % 36) * 10
+                rgb = [round(255 * (1 - max(0, min((n + h / 60) % 6, 4 - (n + h / 60) % 6, 1)))) for n in (5, 3, 1)]
+                for n, v in zip(("ring.solidRed", "ring.solidGreen", "ring.solidBlue"), rgb):
+                    self.param_set(n, v, quiet=True)
+                stop.wait(0.2)
+        finally:
+            try:
+                self.param_set("ring.effect", 0, quiet=True)
+            except Exception:
+                pass
+            self.hub.log(f"{self.name}: regenboogtest " + ("gestopt" if stop.is_set() else "klaar"))
+
     def _test_buzzer(self):
         self.param_set("sound.effect", 6, quiet=True)      # opstartdeuntje
         time.sleep(2.5)
