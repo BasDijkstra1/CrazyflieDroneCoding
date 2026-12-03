@@ -125,9 +125,31 @@ async function newChat() {
 
 // ---- snelle vraag bij Buzz
 
+// Het vraagvenster zweeft mee met Buzz: het volgt zijn echte plek op het scherm (ook tijdens slepen en vliegen)
+let followFrame = 0;
+function placeQuick() {
+  const form = $('buzz-quick');
+  if (form.classList.contains('hidden')) { followFrame = 0; return; }
+  const body = $('buzz').shadowRoot?.querySelector('[data-part="tilt"]');
+  if (body) {
+    const r = body.getBoundingClientRect();
+    const w = form.offsetWidth, h = form.offsetHeight, gap = 8;
+    const left = Math.min(Math.max(8, (r.left + r.right - w) / 2), Math.max(8, innerWidth - w - 8));
+    let top = r.top - h - gap;                                  // liefst boven Buzz, anders eronder
+    if (top < 8) top = Math.min(r.bottom + gap, Math.max(8, innerHeight - h - 8));
+    form.style.left = Math.round(left) + 'px';
+    form.style.top = Math.round(top) + 'px';
+  }
+  followFrame = requestAnimationFrame(placeQuick);
+}
+
 function openQuick(open) {
   $('buzz-quick').classList.toggle('hidden', !open);
-  if (open) $('buzz-quick-input').focus();
+  if (open) {
+    cancelAnimationFrame(followFrame);
+    placeQuick();
+    $('buzz-quick-input').focus({ preventScroll: true });
+  }
 }
 
 // ---- chatvenster
