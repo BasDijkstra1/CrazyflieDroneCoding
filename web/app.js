@@ -349,7 +349,7 @@ function restFilter(name, t) {
 }
 
 const DRONE_BUTTONS = ['btn-check', 'btn-arm', 'btn-disarm', 'btn-takeoff', 'btn-land', 'btn-kill', 'btn-motor',
-  'btn-proptest', 'btn-reset', 'param-get', 'param-set', 'watch-add', 'led-toggle', 'hold-toggle'];
+  'btn-proptest', 'btn-reset', 'btn-calibrate', 'param-get', 'param-set', 'watch-add', 'led-toggle', 'hold-toggle'];
 
 function renderSelected() {
   if (state && !selected) DRONE_BUTTONS.forEach(id => { if ($(id)) $(id).disabled = true; });
@@ -400,6 +400,7 @@ function renderSelected() {
   $('btn-proptest').disabled = !(t.status === 'connected' && t.mode === 'idle');
   $('btn-motor').disabled = !(t.status === 'connected' && t.mode === 'idle');
   $('btn-reset').disabled = !(t.status === 'connected' && t.mode === 'idle');
+  $('btn-calibrate').disabled = !(t.status === 'connected' && t.mode === 'idle');
   $('led-toggle').setAttribute('aria-checked', String(!!t.led));
   $('led-toggle').disabled = !live;
   $('hold-toggle').disabled = !live;
@@ -695,6 +696,7 @@ document.addEventListener('click', e => {
 $('btn-check').addEventListener('click', () => send({ type: 'preflight', drone: selected }));
 $('btn-proptest').addEventListener('click', () => send({ type: 'prop_test', drone: selected }));
 $('btn-reset').addEventListener('click', () => send({ type: 'reset_estimator', drone: selected }));
+$('btn-calibrate').addEventListener('click', () => send({ type: 'calibrate', drone: selected }));
 $('hold-toggle').addEventListener('click', () =>
   send({ type: 'hold_height', drone: selected, on: !state?.drones[selected]?.hold_height }));
 $('led-toggle').addEventListener('click', () =>

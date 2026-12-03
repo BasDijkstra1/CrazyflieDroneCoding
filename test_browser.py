@@ -122,6 +122,12 @@ def main():
             check("regenboog stopt met de knop", page.locator("#ring-rainbow").inner_text() == "Regenboog testen"
                   and "regenboogtest gestopt" in page.locator("#log").inner_text())
             check("geen fouten bij het bedienen van de lampjes", not errors, errors)
+
+            print("Sensoren calibreren")
+            page.click("#btn-calibrate")
+            page.wait_for_function("document.querySelector('#log').innerText.includes('sensoren in orde') || document.querySelector('#log').innerText.includes('calibratie klaar')", timeout=15000)
+            check("knop Sensoren calibreren geeft een uitslag in het logboek", True)
+            check("geen fouten bij het calibreren", not errors, errors)
             page.locator("#deck-ring").scroll_into_view_if_needed()
             page.screenshot(path=os.path.join(SHOTS, "lampjes.png")) if SHOTS else None
 

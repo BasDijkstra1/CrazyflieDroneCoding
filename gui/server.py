@@ -31,7 +31,7 @@ UPDATE_HZ = 15
 # Commando's die een drone nodig hebben. Zonder (bestaande) drone krijg je een duidelijke melding.
 NEEDS_DRONE = {"connect", "disconnect", "preflight", "takeoff", "land", "arm", "disarm", "kill", "sim_fail", "sim_fault",
                "led", "motor_test", "deck_test", "ring_set", "ring_rainbow", "led_set", "led_rainbow", "ring_stop",
-               "watch", "camera_start", "camera_stop", "toc", "prop_test", "reset_estimator", "param_set", "param_get"}
+               "watch", "camera_start", "camera_stop", "toc", "prop_test", "reset_estimator", "calibrate", "param_set", "param_get"}
 
 
 async def handle_command(hub, ws, msg):
@@ -142,6 +142,8 @@ async def handle_command(hub, ws, msg):
                                       "params": drone.params, "logs": drone.logs}))
     elif kind == "prop_test":
         background(drone.prop_test)
+    elif kind == "calibrate":
+        background(drone.calibrate_sensors)
     elif kind == "reset_estimator":
         background(drone.reset_estimator)
     elif kind == "param_set":

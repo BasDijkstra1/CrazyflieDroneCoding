@@ -230,7 +230,7 @@ class LedHub(FakeHub):
 led = DroneLink("A", {"uri": "radio://0/80/2M/E7E7E7E701", "height": 0.4, "start": (1.0, 1.0), "start_yaw": 0.0,
                       "zone": (0.0, 3.5), "priority": 0}, LedHub())
 led.param_set = lambda name, value, quiet=False: sets.append((name, value))
-led.status, led.mode = "connected", "idle"
+led.status, led.mode, led.scf = "connected", "idle", object()
 led.params = ["colorLedBot.wrgb8888", "ring.effect"]
 led.decks_present = {"bcColorLedBot"}
 led.led_set("Bot", 255, 128, 0)
@@ -246,10 +246,57 @@ led.decks_present = {"bcLedRing"}
 led.ring_set(7, 10, 20, 30, head=True)
 check("LED-ring: eerst de kleur, dan het effect, dan de koplampen",
       [n for n, _ in sets] == ["ring.solidRed", "ring.solidGreen", "ring.solidBlue", "ring.effect", "ring.headlightEnable"], sets)
-led.mode = "manual"
+led.status, led.mode, led.scf = "flying", "manual", object()
 sets.clear()
 led.ring_set(7, 1, 2, 3)
-check("tijdens het vliegen worden de lampjes niet bediend", not sets)
+check("tijdens het vliegen kunnen de lampjes wel van kleur veranderen",
+      [n for n, _ in sets] == ["ring.solidRed", "ring.solidGreen", "ring.solidBlue", "ring.effect"], sets)
+led.status, led.scf = "offline", None
+sets.clear(); logs.clear()
+led.ring_set(7, 1, 2, 3)
+check("zonder verbinding: melding en niets geschreven", not sets and logs, logs)
+
+import threading as _th, time as _t  # noqa: E402
+led.status, led.mode, led.scf = "connected", "idle", object()
+sets.clear()
+led._rainbow(lambda rgb, ch: [led.param_set(f"c{i}", rgb[i]) for i in ch], lambda: led.param_set("uit", 0), rounds=1)
+check("regenboog schrijft alleen de kanalen die veranderen (minder radioverkeer)",
+      len(sets) < 36 * 3 and sets[-1] == ("uit", 0), len(sets))
+sets.clear(); logs.clear()
+def boem(rgb, ch): raise RuntimeError("radio weg")
+led._rainbow(boem, lambda: None, rounds=1)
+check("regenboog stopt met melding na 5 mislukte stappen", any("lukt niet" in t for t in logs), logs)
+sets.clear()
+t0 = _th.Thread(target=led._rainbow, args=(lambda rgb, ch: led.param_set("regen", 1), lambda: led.param_set("uit", 0), 5))
+t0.start(); _t.sleep(0.5)
+led.ring_set(7, 9, 9, 9)
+t0.join(3)
+check("kleur kiezen tijdens een regenboog: de gekozen kleur blijft staan",
+      [v for n, v in sets if n == "ring.solidBlue"][-1:] == [9] and sets[-1][0] != "regen", sets[-4:])
+
+print("Sensoren calibreren")
+cal_logs = []
+led.hub.log = lambda text, *a, **k: cal_logs.append(text)
+led.status, led.mode, led.scf = "connected", "idle", object()
+led.snapshot = lambda: {"gyro": [0.2, -0.1, 0.1], "acc": [0.0, 0.0, 1.0], "roll": 0.4, "pitch": -0.3}
+resets = []
+led.reset_estimator = lambda quiet=False: resets.append(1)
+check("calibreren: drone in orde", led.calibrate_sensors(0.6) is True and resets and any("in orde" in t for t in cal_logs), cal_logs)
+cal_logs.clear()
+led.snapshot = lambda: {"gyro": [3.0, 0.0, 0.0], "acc": [0.0, 0.0, 1.0], "roll": 0.0, "pitch": 0.0}
+check("calibreren: grote gyro-afwijking geeft het advies om uit en aan te zetten",
+      led.calibrate_sensors(0.6) is False and any("uit" in t and "gyroscoop" in t for t in cal_logs), cal_logs)
+cal_logs.clear()
+led.snapshot = lambda: {"gyro": [0, 0, 0], "acc": [0.0, 0.0, 1.0], "roll": 6.0, "pitch": 0.0}
+check("calibreren: scheef staan wordt gemeld", led.calibrate_sensors(0.6) is False and any("scheef" in t for t in cal_logs), cal_logs)
+cal_logs.clear(); resets.clear()
+import itertools as _it  # noqa: E402
+c = _it.count()
+led.snapshot = lambda: {"gyro": [(next(c) % 2) * 20.0, 0, 0], "acc": [0.0, 0.0, 1.0], "roll": 0.0, "pitch": 0.0}
+check("calibreren: een drone die beweegt wordt geweigerd, positie niet gereset", led.calibrate_sensors(0.6) is None and not resets, cal_logs)
+led.mode = "manual"
+cal_logs.clear()
+check("calibreren in de lucht geweigerd", led.calibrate_sensors(0.6) is None and cal_logs)
 
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"\n{sum(RESULTS)} van {len(RESULTS)} tests gelukt")

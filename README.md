@@ -336,7 +336,7 @@ decks erop zitten (chips op de dronekaart). Rechts onder **Decks** staat per dec
 | Deck | Test |
 |---|---|
 | Buzzer | speelt een deuntje; ook zelf geluiden kiezen en afspelen |
-| LED-ring | rood, groen, blauw, wit en koplampen; zelf effect en kleur kiezen, kleurknoppen en een regenboogtest |
+| LED-ring | rood, groen, blauw, wit en koplampen; zelf effect en kleur kiezen, kleurknoppen en een regenboogtest (ook tijdens het vliegen) |
 | Color LED deck | kleur kiezen voor de onder- en bovenkant, kleurknoppen en een regenboogtest |
 | AI-deck | camerabeeld via wifi (zie hieronder) |
 | Micro SD | controleert of de kaart klaar is om te loggen |

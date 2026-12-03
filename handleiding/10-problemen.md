@@ -12,6 +12,7 @@ doen.
 | "Geen Flow-deck" | Het Flow deck zit niet goed of ontbreekt | Controleer of het deck goed vastzit, zet de drone uit en aan |
 | "De drone staat niet stil" | De drone beweegt of ligt scheef tijdens het voorbereiden | Zet hem plat neer en raak hem niet aan |
 | "De positieschatting wordt niet rustig" | Te egale vloer of te weinig licht | Leg een mat met een patroon neer, zorg voor licht |
+| Hij wijkt na het opstijgen meteen sterk af | Gyroscoop-afwijking of scheef neergezet | Leg hem plat en stil neer en druk op **Sensoren calibreren** (rechts, bij Onderdelen). Meldt het logboek een gyro-afwijking: zet de drone uit en aan terwijl hij plat en stil ligt, de firmware meet de gyroscoop alleen bij het opstarten |
 | Motoren draaien, maar hij stijgt niet op | Propellers op de verkeerde motoren of iets vast | Controleer CW en CCW (hoofdstuk 1), haal haren en pluisjes weg |
 | Drone drijft weg | Normaal een beetje; meer bij een egale vloer | Stuur rustig bij, vlieg boven een vloer met patroon |
 | Firmware "vergrendeld" | Na een noodstop of crash | Zet de drone uit en weer aan |

@@ -27,6 +27,8 @@ from drivers import log_names, open_link, param_names, watch_log
 from gui import admin
 from gui.aideck import CameraStream
 
+GYRO_BIAS_MAX = 1.5   # graden per seconde: een gemiddelde gyro-afwijking hierboven geeft wegdrijven na het opstijgen
+TILT_MAX = 2.5        # graden: scheef staan op de grond
 GYRO_STILL = 4.0      # graden per seconde: daaronder staat de drone stil
 SETTLE_XY = 0.01      # m: schommelen x of y meer, dan staat dat in het logboek (geen weigering)
 SETTLE_Z = 0.03       # m: idem voor de hoogte (de hoogtemeter ruist op de grond meer)
@@ -102,6 +104,7 @@ class DroneLink:
         self.status = "offline"
         self.mode = "idle"        # idle, manual, mission, test
         self._preparing = False   # bezig met controle voor het opstijgen
+        self._lamp_lock = threading.Lock()   # lampjes-opdrachten komen netjes na elkaar, ook met een regenboog erbij
         self._stop_at = 0.0       # laatste noodstop, motoren uit of landen
         self._armed_at = 0.0      # wanneer de drone voor het laatst gearmd is
         self._flow_off = False    # Flow deck tijdelijk uit voor het opstijgen (zie flow_ground_mode)
@@ -1016,6 +1019,58 @@ class DroneLink:
         if not quiet:
             self.hub.log(f"{self.name}: positie op nul gezet")
 
+    def calibrate_sensors(self, seconds=3.0):
+        """
+        Meet 3 seconden hoe de sensoren er op de grond uitzien en zet de positieschatting op nul.
+        De firmware kalibreert de gyroscoop alleen bij het opstarten (stilstaand en plat). Is de afwijking
+        nu groot, dan zegt het logboek dat de drone uit en aan moet. Een scheef staande drone telt ook mee.
+        """
+        if self.scf is None or self.status != "connected" or self.mode != "idle" or self._preparing:
+            self.hub.log(f"{self.name}: calibreren kan alleen als hij verbonden is en op de grond staat", "warn")
+            return None
+        self.hub.log(f"{self.name}: sensoren calibreren, hou hem {seconds:.0f} seconden stil op een vlakke ondergrond")
+        rows = []
+        end = time.time() + seconds
+        while time.time() < end:
+            if self.status != "connected" or self.mode != "idle":
+                self.hub.log(f"{self.name}: calibreren afgebroken", "warn")
+                return None
+            t = self.snapshot()
+            rows.append((list(t["gyro"]), list(t["acc"]), t["roll"], t["pitch"]))
+            time.sleep(0.1)
+        if len(rows) < 5:
+            self.hub.log(f"{self.name}: te weinig metingen binnengekomen om te calibreren", "warn", popup=True)
+            return None
+        n = len(rows)
+        gyro_mean = [sum(r[0][i] for r in rows) / n for i in range(3)]
+        gyro_move = max(max(r[0][i] for r in rows) - min(r[0][i] for r in rows) for i in range(3))
+        if gyro_move > GYRO_STILL:
+            self.hub.log(f"{self.name}: calibreren mislukt: de drone beweegt. Zet hem plat neer, raak hem niet aan "
+                         "en probeer opnieuw", "warn", popup=True)
+            return None
+        roll = sum(r[2] for r in rows) / n
+        pitch = sum(r[3] for r in rows) / n
+        acc_n = [math.sqrt(sum(a * a for a in r[1])) for r in rows if any(r[1])]
+        acc = sum(acc_n) / len(acc_n) if acc_n else None
+        problems = []
+        bias = max(abs(g) for g in gyro_mean)
+        if bias > GYRO_BIAS_MAX:
+            problems.append(f"de gyroscoop heeft een afwijking van {bias:.1f} graden per seconde. De firmware meet die "
+                            "alleen bij het opstarten: zet de drone uit, leg hem plat en stil neer en zet hem weer aan")
+        if abs(roll) > TILT_MAX or abs(pitch) > TILT_MAX:
+            problems.append(f"hij staat scheef (roll {roll:.1f}°, pitch {pitch:.1f}°). Leg hem op een vlakke ondergrond")
+        if acc is not None and abs(acc - 1.0) > 0.05:
+            problems.append(f"de versnellingsmeter meet {acc:.2f} g in plaats van 1.00 g")
+        self.reset_estimator(quiet=True)
+        meting = (f"gyro-afwijking {bias:.2f} °/s, roll {roll:.1f}°, pitch {pitch:.1f}°"
+                  + (f", {acc:.2f} g" if acc is not None else ""))
+        if problems:
+            self.hub.log(f"{self.name}: calibratie klaar, positie op nul ({meting}). Let op: " + "; ".join(problems),
+                         "warn", popup=True)
+        else:
+            self.hub.log(f"{self.name}: sensoren in orde en positie op nul gezet ({meting})", "ok")
+        return not problems
+
     def set_hold_height(self, on):
         self.hold_height = on
         if not on:
@@ -1176,9 +1231,15 @@ class DroneLink:
 
     # ---- lampjes (LED-ring / light dome): netjes na elkaar, in één draad
 
+    def _lamps_reachable(self):
+        """Lampjes mogen aan en uit, ook tijdens het vliegen: een parameter schrijven stoort de besturing niet."""
+        if self.scf is None or self.status not in ("connected", "flying", "mission"):
+            self.hub.log(f"{self.name}: de lampjes bedienen kan alleen als hij verbonden is", "warn")
+            return False
+        return True
+
     def _ring_ready(self):
-        if self.status != "connected" or self.mode != "idle":
-            self.hub.log(f"{self.name}: de lampjes bedienen kan alleen als hij verbonden is en stilstaat", "warn")
+        if not self._lamps_reachable():
             return False
         if not self.has("bcLedRing") or "ring.effect" not in (self.params or []):
             namen = ", ".join(deck_info.label(d) for d in sorted(self.decks_present or [])) or "geen decks"
@@ -1206,38 +1267,58 @@ class DroneLink:
     def ring_set(self, effect=7, r=0, g=0, b=0, head=None):
         if not self._ring_ready():
             return
-        self.ring_stop(off=False)
-        time.sleep(0.05)
         try:
             effect = max(0, min(255, int(float(effect))))
         except (TypeError, ValueError):
             effect = 0
         r, g, b = self._byte(r), self._byte(g), self._byte(b)
-        if effect == 7:
-            for n, v in (("ring.solidRed", r), ("ring.solidGreen", g), ("ring.solidBlue", b)):
-                self.param_set(n, v, quiet=True)
-        self.param_set("ring.effect", effect, quiet=True)
-        if head is not None:
-            self.param_set("ring.headlightEnable", 1 if head else 0, quiet=True)
+        self.ring_stop(off=False)
+        with self._lamp_lock:      # wacht tot een lopende regenboog zijn huidige stap af heeft
+            if effect == 7:
+                for n, v in (("ring.solidRed", r), ("ring.solidGreen", g), ("ring.solidBlue", b)):
+                    self.param_set(n, v, quiet=True)
+            self.param_set("ring.effect", effect, quiet=True)
+            if head is not None:
+                self.param_set("ring.headlightEnable", 1 if head else 0, quiet=True)
         self.hub.log(f"{self.name}: lampjes ingesteld (effect {effect}" + (f", kleur {r}/{g}/{b}" if effect == 7 else "") + ")")
 
     def _rainbow(self, show, off, rounds=2):
-        """Twee keer door alle kleuren; show(r, g, b) zet een kleur, off() zet de lampjes uit. Stopt met ring_stop()."""
+        """
+        Twee keer door alle kleuren; show(r, g, b) zet een kleur, off() zet de lampjes uit. Stopt met ring_stop().
+        Een mislukte schrijfactie (even slechte radio) slaat die stap over; na 5 mislukte stappen achter
+        elkaar stopt de test met een melding. Alleen kanalen die veranderen worden geschreven.
+        """
         self.ring_stop(off=False)
         run = self._rainbow_run = {"stop": threading.Event(), "off": True}
         stop = run["stop"]
         self.hub.log(f"{self.name}: regenboogtest gestart")
+        failed = 0
+        last = [None, None, None]
         try:
             for step in range(int(rounds) * 36):
-                # Opstijgen of loskoppelen tijdens de test: meteen stoppen, parameters schrijven mag dan niet meer
-                if stop.is_set() or self.status != "connected" or self.mode != "idle":
+                if stop.is_set() or self.scf is None or self.status not in ("connected", "flying", "mission"):
                     break
-                show(*rainbow_rgb(step))
+                rgb = rainbow_rgb(step)
+                with self._lamp_lock:
+                    if stop.is_set():
+                        break
+                    try:
+                        show(rgb, [i for i in range(3) if rgb[i] != last[i]])
+                        last = list(rgb)
+                        failed = 0
+                    except Exception as e:
+                        failed += 1
+                        last = [None, None, None]
+                        if failed >= 5:
+                            self.hub.log(f"{self.name}: regenboogtest gestopt, schrijven naar de lampjes lukt niet. "
+                                         f"{explain(e)}", "warn")
+                            break
                 stop.wait(0.2)
         finally:
-            if run["off"] and self.status == "connected" and self.mode == "idle":
+            if run["off"] and self.scf is not None and self.status in ("connected", "flying", "mission"):
                 try:
-                    off()
+                    with self._lamp_lock:
+                        off()
                 except Exception:
                     pass
             self.hub.log(f"{self.name}: regenboogtest " + ("gestopt" if stop.is_set() else "klaar"))
@@ -1246,11 +1327,13 @@ class DroneLink:
         if not self._ring_ready():
             return
         self.ring_stop(off=False)
-        self.param_set("ring.effect", 7, quiet=True)
+        with self._lamp_lock:
+            self.param_set("ring.effect", 7, quiet=True)
+        names = ("ring.solidRed", "ring.solidGreen", "ring.solidBlue")
 
-        def show(r, g, b):
-            for n, v in zip(("ring.solidRed", "ring.solidGreen", "ring.solidBlue"), (r, g, b)):
-                self.param_set(n, v, quiet=True)
+        def show(rgb, changed):
+            for i in changed:
+                self.param_set(names[i], rgb[i], quiet=True)
         self._rainbow(show, lambda: self.param_set("ring.effect", 0, quiet=True), rounds)
 
     # ---- Color LED deck (onder of boven): één kleur als getal W-R-G-B in colorLedBot.wrgb8888 / colorLedTop.wrgb8888
@@ -1258,8 +1341,7 @@ class DroneLink:
     def _led_param(self, which):
         deck = "bcColorLedBot" if which == "Bot" else "bcColorLedTop"
         name = f"colorLed{which}.wrgb8888"
-        if self.status != "connected" or self.mode != "idle":
-            self.hub.log(f"{self.name}: de lampjes bedienen kan alleen als hij verbonden is en stilstaat", "warn")
+        if not self._lamps_reachable():
             return None
         if not self.has(deck):
             self.hub.log(f"{self.name}: {deck_info.label(deck)} zit niet op deze drone", "warn")
@@ -1275,16 +1357,16 @@ class DroneLink:
         name = self._led_param(which)
         if not name:
             return
-        self.ring_stop(off=False)
-        time.sleep(0.05)
         w, r, g, b = self._byte(w), self._byte(r), self._byte(g), self._byte(b)
-        self.param_set(name, (w << 24) | (r << 16) | (g << 8) | b, quiet=True)
+        self.ring_stop(off=False)
+        with self._lamp_lock:
+            self.param_set(name, (w << 24) | (r << 16) | (g << 8) | b, quiet=True)
         self.hub.log(f"{self.name}: Color LED ({'onder' if which == 'Bot' else 'boven'}) kleur {r}/{g}/{b}")
 
     def led_rainbow(self, which, rounds=2):
         name = self._led_param(which)
         if name:
-            self._rainbow(lambda r, g, b: self.param_set(name, (r << 16) | (g << 8) | b, quiet=True),
+            self._rainbow(lambda rgb, changed: self.param_set(name, (rgb[0] << 16) | (rgb[1] << 8) | rgb[2], quiet=True),
                           lambda: self.param_set(name, 0, quiet=True), rounds)
 
     def _test_buzzer(self):
