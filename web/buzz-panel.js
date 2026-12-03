@@ -98,7 +98,7 @@ async function ask(question) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: question, context: context(), share_code: shareCode(), mode: $('buzz-mode')?.value || null }),
     })).json();
-    if (r.ok) answer = r; else error = r.error;
+    if (r.ok && r.reply?.message) answer = r; else error = r.error || 'Buzz gaf geen antwoord. Probeer het nog eens.';
   } catch (e) {
     error = 'Ik kan de server nu niet bereiken.';
   }
@@ -146,6 +146,7 @@ function placeQuick() {
 function openQuick(open) {
   $('buzz-quick').classList.toggle('hidden', !open);
   if (open) {
+    try { $('buzz').dismissSpeech(); } catch (_) { /* tekstballon dicht, zodat hij niet over het vraagvenster staat */ }
     cancelAnimationFrame(followFrame);
     placeQuick();
     $('buzz-quick-input').focus({ preventScroll: true });
@@ -159,12 +160,30 @@ function placeChat() {
   const manual = $('manual-panel');
   const open = manual && !manual.classList.contains('hidden');
   $('buzz-chat').style.right = open ? manual.offsetWidth + 'px' : '0px';
+  fitStage();
+}
+
+// Buzz zweeft alleen over het deel van het scherm dat vrij is: niet onder de handleiding of de chat.
+// Zit hij er net onder, dan vliegt hij naar de vrije kant.
+function fitStage() {
+  const stage = $('buzz-stage');
+  if (!stage) return;
+  const covered = el => (el && !el.classList.contains('hidden')) ? innerWidth - el.getBoundingClientRect().left : 0;
+  const width = Math.max(covered($('manual-panel')), covered($('buzz-chat')));
+  stage.style.right = Math.max(0, width) + 'px';
+  const buzz = $('buzz');
+  if (!bridge || bridge.quiet || !buzz?.position) return;
+  const limit = innerWidth - width;
+  if (buzz.position.x > limit - 60) {
+    safeCall(() => { void buzz.flyTo({ x: Math.max(80, limit - 110), y: Math.min(innerHeight - 90, buzz.position.y) }).catch(() => {}); });
+  }
 }
 
 function openChat(open) {
   $('buzz-chat').classList.toggle('hidden', !open);
   $('buzz-chat-open').classList.toggle('active', open);
-  if (open) { placeChat(); render(); $('buzz-input').focus(); }
+  if (open) { openQuick(false); render(); $('buzz-input').focus(); }
+  placeChat();
 }
 
 function setEnabled(on) {

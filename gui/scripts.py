@@ -23,7 +23,7 @@ import time
 import config
 from gui import admin
 
-NAME_RE = re.compile(r"^[A-Za-z0-9_\-]{1,60}\.py$")
+NAME_RE = re.compile(r"[A-Za-z0-9_\-]{1,60}\.py")
 MAX_CODE = 500_000
 MAX_LINE = 2000
 FLUSH_EVERY = 0.1        # s: uitvoer van een script gaat in pakketjes naar de browser, niet per regel
@@ -69,7 +69,7 @@ def standard_dir():
 
 
 def _check(name):
-    if not NAME_RE.match(name or ""):
+    if not NAME_RE.fullmatch(name or ""):
         raise ScriptError("Ongeldige naam. Gebruik letters, cijfers, - en _, en eindig op .py")
 
 
@@ -118,11 +118,11 @@ class ScriptRunner:
         items = {}
         if os.path.isdir(standard_dir()):
             for f in os.listdir(standard_dir()):
-                if NAME_RE.match(f):
+                if NAME_RE.fullmatch(f):
                     st = os.stat(os.path.join(standard_dir(), f))
                     items[f] = {"name": f, "size": st.st_size, "mtime": st.st_mtime, "standard": True, "modified": False}
         for f in os.listdir(scripts_dir()):
-            if NAME_RE.match(f):
+            if NAME_RE.fullmatch(f):
                 st = os.stat(os.path.join(scripts_dir(), f))
                 std = items.get(f)
                 items[f] = {"name": f, "size": st.st_size, "mtime": st.st_mtime,

@@ -323,7 +323,7 @@ def validate(new):
             errors.append("Scenes: vul beide wachttijden in en de kortste mag niet langer zijn dan de langste (of laat beide op 0)")
     if s["buzz_sound_voice"] not in ("blips", "speech"):
         errors.append("Geluid: kies blipjes of voorleesstem")
-    if s["buzz_scene_weights"] and not re.match(r"^[a-z0-9\-]+=\d{1,3}(\.\d+)?(,[a-z0-9\-]+=\d{1,3}(\.\d+)?)*$", s["buzz_scene_weights"]):
+    if s["buzz_scene_weights"] and not re.fullmatch(r"[a-z0-9\-]+=\d{1,3}(\.\d+)?(,[a-z0-9\-]+=\d{1,3}(\.\d+)?)*$", s["buzz_scene_weights"]):
         errors.append("Scenes: kans per scene is niet leesbaar (voorbeeld: dance=3,coffee=0)")
     elif s["buzz_scene_weights"] and any(float(p.split("=")[1]) > 100 for p in s["buzz_scene_weights"].split(",")):
         errors.append("Scenes: een kans is een getal van 0 tot 100")
@@ -339,7 +339,7 @@ def validate(new):
         errors.append("Buzz: vul de naam van het model in")
     if s["limit_battery_takeoff_min"] <= s["limit_battery_min"]:
         errors.append("Opstijgen-vanaf moet hoger zijn dan landen-onder")
-    if not re.match(r"^[\w.\-/]+$", s["scripts_dir"]) or ".." in s["scripts_dir"]:
+    if not re.fullmatch(r"[\w.\-/]+", s["scripts_dir"]) or ".." in s["scripts_dir"] or s["scripts_dir"].startswith("/"):
         errors.append("Map met scripts: gebruik een gewone mapnaam zonder '..'")
     return (s, errors) if errors else (s, [])
 

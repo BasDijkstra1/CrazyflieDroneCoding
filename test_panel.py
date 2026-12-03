@@ -149,12 +149,19 @@ async def main():
 
             print("Buzz (losse component)")
             s_, d = await j("GET", "/api/buzz/status")
-            check("status zonder Buzz-installatie: netjes, niet geïnstalleerd", s_ == 200 and d["installed"] is False
-                  and d["usable"] is False and "buzz_installeren" in d["error"], d)
-            r = await http.get(BASE + "/buzz/buzz.js")
-            check("geen figuurtje zolang Buzz niet geïnstalleerd is", r.status == 404)
-            s_, d = await j("POST", "/api/buzz/ask", {"message": "hoi"})
-            check("vraag zonder Buzz: nette melding, geen crash", s_ == 200 and not d["ok"] and d["error"], d)
+            if d.get("installed"):
+                check("status met Buzz-installatie: bruikbaar, instellingen aanwezig", s_ == 200 and d["usable"] and "behavior" in d, d)
+                r = await http.get(BASE + "/buzz/buzz.js")
+                check("figuurtje wordt geleverd als Buzz geïnstalleerd is", r.status == 200)
+                s_, d = await j("POST", "/api/buzz/ask", {"message": "hoi"})
+                check("vraag zonder bereikbaar brein: nette melding, geen crash", s_ == 200 and (d.get("ok") or d.get("error")), d)
+            else:
+                check("status zonder Buzz-installatie: netjes, niet geïnstalleerd", s_ == 200 and d["installed"] is False
+                      and d["usable"] is False and "buzz_installeren" in d["error"], d)
+                r = await http.get(BASE + "/buzz/buzz.js")
+                check("geen figuurtje zolang Buzz niet geïnstalleerd is", r.status == 404)
+                s_, d = await j("POST", "/api/buzz/ask", {"message": "hoi"})
+                check("vraag zonder Buzz: nette melding, geen crash", s_ == 200 and not d["ok"] and d["error"], d)
             s_, d = await j("POST", "/api/admin/settings", {"buzz_port": 80})
             check("poort van het brein onder 1024 geweigerd", not d["ok"], d)
             s_, d = await j("POST", "/api/admin/settings", {"buzz_port": 8080})
@@ -179,6 +186,17 @@ async def main():
             check("pagina laadt Buzz pas via buzz-panel.js", "buzz-panel.js" in (await r.text()))
             r = await http.get(BASE + "/api/public")
             check("paneel blijft werken zonder Buzz", r.status == 200)
+
+            for junk in ([], "tekst", {"drones": "A"}, {"drones": [1, 2]}):
+                r = await http.post(BASE + "/api/settings", json=junk)
+                d = await r.json()
+                check(f"onzinnige instellingen {str(junk)[:20]} geven een nette fout", r.status == 200 and d["ok"] is False, (r.status, d))
+
+            for bad_dir in ("/etc", "../buiten", "a b"):
+                s_, d = await j("POST", "/api/admin/settings", {"scripts_dir": bad_dir})
+                check(f"map met scripts {bad_dir!r} geweigerd", not d["ok"], d)
+            s_, d = await j("PUT", "/api/scripts/test.py%0A", {"code": "x"})
+            check("scriptnaam met regeleinde geweigerd", not d.get("ok"), d)
 
             print("Handleiding")
             r = await http.get(BASE + "/handleiding/")

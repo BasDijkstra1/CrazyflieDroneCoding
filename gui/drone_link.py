@@ -1188,47 +1188,64 @@ class DroneLink:
             return False
         return True
 
-    def ring_stop(self):
-        ev = getattr(self, "_rainbow_stop", None)
-        if ev is not None:
-            ev.set()
+    def ring_stop(self, off=True):
+        """Stopt een lopende regenboog. off=False: er komt meteen een nieuwe opdracht, dus niet eerst uitzetten."""
+        run = getattr(self, "_rainbow_run", None)
+        if run is not None:
+            run["off"] = off
+            run["stop"].set()
+
+    @staticmethod
+    def _byte(v):
+        """Een kleurwaarde van 0 tot 255, wat de pagina ook stuurt."""
+        try:
+            return max(0, min(255, int(float(v))))
+        except (TypeError, ValueError):
+            return 0
 
     def ring_set(self, effect=7, r=0, g=0, b=0, head=None):
         if not self._ring_ready():
             return
-        self.ring_stop()
+        self.ring_stop(off=False)
         time.sleep(0.05)
-        if int(effect) == 7:
+        try:
+            effect = max(0, min(255, int(float(effect))))
+        except (TypeError, ValueError):
+            effect = 0
+        r, g, b = self._byte(r), self._byte(g), self._byte(b)
+        if effect == 7:
             for n, v in (("ring.solidRed", r), ("ring.solidGreen", g), ("ring.solidBlue", b)):
-                self.param_set(n, int(v), quiet=True)
-        self.param_set("ring.effect", int(effect), quiet=True)
+                self.param_set(n, v, quiet=True)
+        self.param_set("ring.effect", effect, quiet=True)
         if head is not None:
             self.param_set("ring.headlightEnable", 1 if head else 0, quiet=True)
-        self.hub.log(f"{self.name}: lampjes ingesteld (effect {int(effect)}" +
-                     (f", kleur {int(r)}/{int(g)}/{int(b)}" if int(effect) == 7 else "") + ")")
+        self.hub.log(f"{self.name}: lampjes ingesteld (effect {effect}" + (f", kleur {r}/{g}/{b}" if effect == 7 else "") + ")")
 
     def _rainbow(self, show, off, rounds=2):
         """Twee keer door alle kleuren; show(r, g, b) zet een kleur, off() zet de lampjes uit. Stopt met ring_stop()."""
-        self.ring_stop()
-        stop = self._rainbow_stop = threading.Event()
+        self.ring_stop(off=False)
+        run = self._rainbow_run = {"stop": threading.Event(), "off": True}
+        stop = run["stop"]
         self.hub.log(f"{self.name}: regenboogtest gestart")
         try:
             for step in range(int(rounds) * 36):
-                if stop.is_set():
+                # Opstijgen of loskoppelen tijdens de test: meteen stoppen, parameters schrijven mag dan niet meer
+                if stop.is_set() or self.status != "connected" or self.mode != "idle":
                     break
                 show(*rainbow_rgb(step))
                 stop.wait(0.2)
         finally:
-            try:
-                off()
-            except Exception:
-                pass
+            if run["off"] and self.status == "connected" and self.mode == "idle":
+                try:
+                    off()
+                except Exception:
+                    pass
             self.hub.log(f"{self.name}: regenboogtest " + ("gestopt" if stop.is_set() else "klaar"))
 
     def ring_rainbow(self, rounds=2):
         if not self._ring_ready():
             return
-        self.ring_stop()
+        self.ring_stop(off=False)
         self.param_set("ring.effect", 7, quiet=True)
 
         def show(r, g, b):
@@ -1258,10 +1275,11 @@ class DroneLink:
         name = self._led_param(which)
         if not name:
             return
-        self.ring_stop()
+        self.ring_stop(off=False)
         time.sleep(0.05)
-        self.param_set(name, (int(w) << 24) | (int(r) << 16) | (int(g) << 8) | int(b), quiet=True)
-        self.hub.log(f"{self.name}: Color LED ({'onder' if which == 'Bot' else 'boven'}) kleur {int(r)}/{int(g)}/{int(b)}")
+        w, r, g, b = self._byte(w), self._byte(r), self._byte(g), self._byte(b)
+        self.param_set(name, (w << 24) | (r << 16) | (g << 8) | b, quiet=True)
+        self.hub.log(f"{self.name}: Color LED ({'onder' if which == 'Bot' else 'boven'}) kleur {r}/{g}/{b}")
 
     def led_rainbow(self, which, rounds=2):
         name = self._led_param(which)

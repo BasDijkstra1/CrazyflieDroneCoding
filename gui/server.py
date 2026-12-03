@@ -28,10 +28,19 @@ WEB_DIR = os.path.join(config.ROOT, "web")
 UPDATE_HZ = 15
 
 
+# Commando's die een drone nodig hebben. Zonder (bestaande) drone krijg je een duidelijke melding.
+NEEDS_DRONE = {"connect", "disconnect", "preflight", "takeoff", "land", "arm", "disarm", "kill", "sim_fail", "sim_fault",
+               "led", "motor_test", "deck_test", "ring_set", "ring_rainbow", "led_set", "led_rainbow", "ring_stop",
+               "watch", "camera_start", "camera_stop", "toc", "prop_test", "reset_estimator", "param_set", "param_get"}
+
+
 async def handle_command(hub, ws, msg):
     kind = msg.get("type")
     drone = hub.drones.get(msg.get("drone"))
     loop = asyncio.get_running_loop()
+    if kind in NEEDS_DRONE and drone is None:
+        hub.log("Kies eerst een drone.", "warn")
+        return
 
     def background(func, *args):
         """
@@ -222,6 +231,9 @@ async def post_settings(request):
     try:
         new = await request.json()
     except ValueError:
+        return web.json_response({"ok": False, "errors": ["Ongeldige gegevens"]})
+    if not isinstance(new, dict) or not isinstance(new.get("drones", []), list) \
+            or not all(isinstance(d, dict) for d in new.get("drones", [])):
         return web.json_response({"ok": False, "errors": ["Ongeldige gegevens"]})
     errors = hub.save_settings(new)
     if not errors:
