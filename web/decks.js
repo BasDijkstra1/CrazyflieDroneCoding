@@ -8,7 +8,7 @@ const watching = {};          // drone -> [lognamen]
 let camBusy = false;
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-let rainbow = null;
+let rainbow = null, ledRainbow = null;
 const optionList = obj => Object.entries(obj).map(([k, v]) => `<option value="${k}">${k} · ${esc(v)}</option>`).join('');
 
 export function initDecks(c) {
@@ -47,6 +47,19 @@ export function initDecks(c) {
     $('ring-rainbow').textContent = 'Stop regenboog';
     $('ring-rainbow-msg').textContent = 'Bezig... (ziet hij niets, kijk dan in het logboek onderin)';
     rainbow = { drone: d(), until: Date.now() + 15000 };
+  });
+  // Color LED deck (onder en/of boven)
+  const ledSend = hex => { const [r, g, b] = rgb(hex); send({ type: 'led_set', drone: d(), which: $('led-which').value, r, g, b }); };
+  $('led-apply').addEventListener('click', () => ledSend($('led-color').value));
+  $('led-off').addEventListener('click', () => ledSend('#000000'));
+  $('led-swatches').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) { $('led-color').value = b.dataset.c; ledSend(b.dataset.c); } });
+  $('led-rainbow').addEventListener('click', () => {
+    if (!d()) return;
+    if (ledRainbow) { send({ type: 'ring_stop', drone: d() }); ledRainbow = null; $('led-rainbow').textContent = 'Regenboog testen'; $('led-msg').textContent = 'Gestopt'; return; }
+    send({ type: 'led_rainbow', drone: d(), which: $('led-which').value });
+    $('led-rainbow').textContent = 'Stop regenboog';
+    $('led-msg').textContent = 'Bezig... (ziet hij niets, kijk dan in het logboek onderin)';
+    ledRainbow = Date.now() + 15000;
   });
   $('cam-start').addEventListener('click', () => send({ type: 'camera_start', drone: d(), host: $('cam-host').value.trim(), port: parseInt($('cam-port').value, 10) || 5000 }));
   $('cam-stop').addEventListener('click', () => send({ type: 'camera_stop', drone: d() }));
@@ -137,6 +150,15 @@ export function renderDecks(name, t) {
     rainbow = null;
     $('ring-rainbow').textContent = 'Regenboog testen';
     $('ring-rainbow-msg').textContent = live ? 'Klaar. Zag je alle kleuren van de regenboog?' : '';
+  }
+  const bot = has('bcColorLedBot'), top = has('bcColorLedTop');
+  $('deck-led').classList.toggle('hidden', !(bot || top));
+  const opts = (bot ? '<option value="Bot">Onderkant</option>' : '') + (top ? '<option value="Top">Bovenkant</option>' : '');
+  if ($('led-which').dataset.opts !== opts) { $('led-which').dataset.opts = opts; $('led-which').innerHTML = opts; }
+  if (ledRainbow && (!live || Date.now() > ledRainbow)) {
+    ledRainbow = null;
+    $('led-rainbow').textContent = 'Regenboog testen';
+    $('led-msg').textContent = live ? 'Klaar. Zag je alle kleuren van de regenboog?' : '';
   }
   $('deck-camera').classList.toggle('hidden', !has('bcAI'));
 

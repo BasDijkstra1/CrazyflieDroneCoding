@@ -115,6 +115,11 @@ async def handle_command(hub, ws, msg):
         background(drone.ring_set, msg.get("effect", 7), msg.get("r", 0), msg.get("g", 0), msg.get("b", 0), msg.get("head"))
     elif kind == "ring_rainbow":
         background(drone.ring_rainbow)
+    elif kind == "led_set":
+        which = "Top" if msg.get("which") == "Top" else "Bot"
+        background(drone.led_set, which, msg.get("r", 0), msg.get("g", 0), msg.get("b", 0))
+    elif kind == "led_rainbow":
+        background(drone.led_rainbow, "Top" if msg.get("which") == "Top" else "Bot")
     elif kind == "ring_stop":
         drone.ring_stop()
     elif kind == "watch":
