@@ -239,13 +239,30 @@
         </div>
 
         <div id="deck-ring" class="deck-ctl hidden">
-          <div class="sub">LED-ring</div>
+          <div class="sub">Lampjes <span class="hint">LED-ring / light dome</span></div>
           <select id="ring-effect" class="select"></select>
           <div class="ring-row">
             <label>Kleur <input id="ring-color" type="color" value="#ff4000"></label>
             <label><input id="ring-head" type="checkbox"> Koplampen</label>
           </div>
-          <button id="ring-apply" class="btn btn-sm">Toepassen</button>
+          <div class="ring-swatches" id="ring-swatches">
+            <button type="button" class="swatch" data-c="#ff0000" style="background:#ff0000" title="Rood"></button>
+            <button type="button" class="swatch" data-c="#ff8000" style="background:#ff8000" title="Oranje"></button>
+            <button type="button" class="swatch" data-c="#ffe000" style="background:#ffe000" title="Geel"></button>
+            <button type="button" class="swatch" data-c="#00d000" style="background:#00d000" title="Groen"></button>
+            <button type="button" class="swatch" data-c="#00c0ff" style="background:#00c0ff" title="Lichtblauw"></button>
+            <button type="button" class="swatch" data-c="#0040ff" style="background:#0040ff" title="Blauw"></button>
+            <button type="button" class="swatch" data-c="#c000ff" style="background:#c000ff" title="Paars"></button>
+            <button type="button" class="swatch" data-c="#ffffff" style="background:#ffffff" title="Wit"></button>
+          </div>
+          <div class="btn-row">
+            <button id="ring-apply" class="btn btn-sm">Toepassen</button>
+            <button id="ring-off" class="btn btn-sm">Uit</button>
+          </div>
+          <div class="btn-row">
+            <button id="ring-rainbow" class="btn btn-sm">Regenboog testen</button>
+          </div>
+          <div id="ring-rainbow-msg" class="muted small"></div>
         </div>
 
         <div id="deck-camera" class="deck-ctl hidden">

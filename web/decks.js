@@ -8,6 +8,7 @@ const watching = {};          // drone -> [lognamen]
 let camBusy = false;
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let rainbow = null;
 const optionList = obj => Object.entries(obj).map(([k, v]) => `<option value="${k}">${k} · ${esc(v)}</option>`).join('');
 
 export function initDecks(c) {
@@ -29,6 +30,53 @@ export function initDecks(c) {
     send({ type: 'param_set', drone: d(), name: 'ring.headlightEnable', value: $('ring-head').checked ? 1 : 0 });
   });
   $('ring-color').addEventListener('input', () => { $('ring-effect').value = '7'; });
+
+  // Kleur kiezen met een klik: meteen op de lampjes
+  const setColor = hex => {
+    stopRainbow();
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+    $('ring-color').value = hex;
+    $('ring-effect').value = '7';
+    send({ type: 'param_set', drone: d(), name: 'ring.effect', value: 7 });
+    send({ type: 'param_set', drone: d(), name: 'ring.solidRed', value: r });
+    send({ type: 'param_set', drone: d(), name: 'ring.solidGreen', value: g });
+    send({ type: 'param_set', drone: d(), name: 'ring.solidBlue', value: b });
+  };
+  $('ring-swatches').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) setColor(b.dataset.c); });
+  $('ring-off').addEventListener('click', () => {
+    stopRainbow();
+    $('ring-effect').value = '0';
+    send({ type: 'param_set', drone: d(), name: 'ring.effect', value: 0 });
+  });
+
+  // Regenboog testen: de lampjes lopen twee keer door alle kleuren
+  const hsv = h => {
+    const f = n => { const k = (n + h / 60) % 6; return Math.round(255 * (1 - Math.max(0, Math.min(k, 4 - k, 1)))); };
+    return [f(5), f(3), f(1)];
+  };
+  function stopRainbow(text = '') {
+    if (rainbow) { clearInterval(rainbow.timer); rainbow = null; }
+    $('ring-rainbow').textContent = 'Regenboog testen';
+    $('ring-rainbow-msg').textContent = text;
+  }
+  $('ring-rainbow').addEventListener('click', () => {
+    if (rainbow) { stopRainbow('Gestopt'); return; }
+    const drone = d();
+    if (!drone) return;
+    let step = 0;
+    const total = 72;                                     // 2 rondjes van 36 kleuren
+    send({ type: 'param_set', drone, name: 'ring.effect', value: 7 });
+    $('ring-rainbow').textContent = 'Stop regenboog';
+    rainbow = { drone, timer: setInterval(() => {
+      if (step >= total || d() !== drone) { send({ type: 'param_set', drone, name: 'ring.effect', value: 0 }); stopRainbow('Klaar. Zag je alle kleuren van de regenboog?'); return; }
+      const [r, g, b] = hsv((step % 36) * 10);
+      send({ type: 'param_set', drone, name: 'ring.solidRed', value: r });
+      send({ type: 'param_set', drone, name: 'ring.solidGreen', value: g });
+      send({ type: 'param_set', drone, name: 'ring.solidBlue', value: b });
+      $('ring-rainbow-msg').textContent = `Kleur ${(step % 36) * 10}°`;
+      step++;
+    }, 220) };
+  });
   $('cam-start').addEventListener('click', () => send({ type: 'camera_start', drone: d(), host: $('cam-host').value.trim(), port: parseInt($('cam-port').value, 10) || 5000 }));
   $('cam-stop').addEventListener('click', () => send({ type: 'camera_stop', drone: d() }));
   $('watch-add').addEventListener('click', addWatch);
@@ -112,7 +160,12 @@ export function renderDecks(name, t) {
 
   const has = id => decks.some(d => d.id === id);
   $('deck-buzzer').classList.toggle('hidden', !has('bcBuzzer'));
-  $('deck-ring').classList.toggle('hidden', !has('bcLedRing'));
+  // Lampjes ook tonen als de drone ze wel kent (ring.effect) maar het deck een andere naam heeft
+  const toc = tocs[name];
+  const lights = has('bcLedRing') || has('bcColorLedBot') || (toc && toc.params.includes('ring.effect')) ||
+    decks.some(d => /led|light|dome|ring/i.test(d.label || ''));
+  $('deck-ring').classList.toggle('hidden', !lights);
+  if (!live && rainbow) { clearInterval(rainbow.timer); rainbow = null; $('ring-rainbow').textContent = 'Regenboog testen'; }
   $('deck-camera').classList.toggle('hidden', !has('bcAI'));
 
   // Camera: steeds het nieuwste beeld ophalen zolang hij loopt.
