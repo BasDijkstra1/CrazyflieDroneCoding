@@ -54,6 +54,12 @@ keuze naast de knop kies je een **lege kamer** of een **kamer met doos** (een do
 | 07_vooruit_tot_de_muur.py | Vliegt rechtdoor tot een muur, draait om en vliegt terug |
 | 08_van_a_naar_b.py | Level 5: jij schrijft hoe de drone om een obstakel heen gaat |
 | 09_rondkijken_radar.py | Level 6: draait een rondje en slaat de afstanden op in een CSV-bestand |
+| 10_op_en_neer.py | Stijgt en zakt een paar keer, zoals een lift |
+| 11_heen_en_terug.py | Vliegt vooruit en weer terug naar de startplek |
+| 12_draaien.py | Draait op de plek naar links en naar rechts |
+| 13_zigzag.py | Vliegt in een zigzag vooruit |
+| 14_trap_omhoog.py | Klimt in stapjes omhoog en wacht na elke trede |
+| 15_python_oefenen.py | Python oefenen zonder drone: lijst, lus en functie (werkt ook in simulatie) |
 
 Begin met 00, dan 01, dan 02. Bovenin elk vliegscript staat een blok "Pas dit aan" met de getallen
 die je het eerst wilt veranderen, zoals hoogte en snelheid.
