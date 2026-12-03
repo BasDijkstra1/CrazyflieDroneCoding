@@ -1174,7 +1174,7 @@ class DroneLink:
         if self.status != "connected" or self.mode != "idle":
             self.hub.log(f"{self.name}: de lampjes bedienen kan alleen als hij verbonden is en stilstaat", "warn")
             return False
-        if "ring.effect" not in (self.params or []):
+        if not self.has("bcLedRing") or "ring.effect" not in (self.params or []):
             namen = ", ".join(deck_info.label(d) for d in sorted(self.decks_present or [])) or "geen decks"
             self.hub.log(f"{self.name}: de drone kent de lampjesinstelling ring.effect niet, dus de firmware ziet "
                          f"geen LED-ring. Gevonden decks: {namen}. Zit het deck goed vast en is de firmware "

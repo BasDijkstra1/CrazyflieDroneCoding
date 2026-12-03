@@ -131,11 +131,8 @@ export function renderDecks(name, t) {
 
   const has = id => decks.some(d => d.id === id);
   $('deck-buzzer').classList.toggle('hidden', !has('bcBuzzer'));
-  // Lampjes ook tonen als de drone ze wel kent (ring.effect) maar het deck een andere naam heeft
-  const toc = tocs[name];
-  const lights = has('bcLedRing') || has('bcColorLedBot') || (toc && toc.params.includes('ring.effect')) ||
-    decks.some(d => /led|light|dome|ring/i.test(d.label || ''));
-  $('deck-ring').classList.toggle('hidden', !lights);
+  // Bediening van een deck staat er alleen als dat deck echt op de drone zit
+  $('deck-ring').classList.toggle('hidden', !has('bcLedRing'));
   if (rainbow && (!live || Date.now() > rainbow.until)) {
     rainbow = null;
     $('ring-rainbow').textContent = 'Regenboog testen';
