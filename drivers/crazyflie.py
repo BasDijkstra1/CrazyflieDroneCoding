@@ -52,15 +52,6 @@ def address_of(uri):
     return int(m.group(4), 16) if m and m.group(4) else DEFAULT_ADDRESS
 
 
-def normalize(uri, address):
-    """Altijd in de vorm radio://0/80/2M/E7E7E7E702, zodat hij te vergelijken is."""
-    m = _URI.match(uri)
-    if not m:
-        return uri
-    addr = m.group(4) or f"{address:010X}"
-    return f"radio://{m.group(1)}/{m.group(2)}/{m.group(3)}/{addr.upper()}"
-
-
 def same_drone(a, b):
     """Zelfde kanaal, snelheid en adres. Welke Crazyradio (radio://0 of /1) maakt niet uit."""
     ma, mb = _URI.match(a or ""), _URI.match(b or "")

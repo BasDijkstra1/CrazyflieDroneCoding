@@ -87,6 +87,12 @@ class GuardedCommander:
         self._c.send_notify_setpoint_stop(*args)
 
 
+def rainbow_rgb(step, per_round=36):
+    """Kleur (r, g, b) van stap `step` in de regenboog: elke stap is 360/per_round graden verder."""
+    h = (step % per_round) * 360 / per_round
+    return tuple(round(255 * (1 - max(0, min((n + h / 60) % 6, 4 - (n + h / 60) % 6, 1)))) for n in (5, 3, 1))
+
+
 class DroneLink:
     def __init__(self, name, cfg, hub):
         self.name = name
@@ -1201,29 +1207,34 @@ class DroneLink:
         self.hub.log(f"{self.name}: lampjes ingesteld (effect {int(effect)}" +
                      (f", kleur {int(r)}/{int(g)}/{int(b)}" if int(effect) == 7 else "") + ")")
 
-    def ring_rainbow(self, rounds=2):
-        """Alle kleuren van de regenboog langs de lampjes, twee keer. Stopt met ring_stop()."""
-        if not self._ring_ready():
-            return
+    def _rainbow(self, show, off, rounds=2):
+        """Twee keer door alle kleuren; show(r, g, b) zet een kleur, off() zet de lampjes uit. Stopt met ring_stop()."""
         self.ring_stop()
         stop = self._rainbow_stop = threading.Event()
-        self.param_set("ring.effect", 7, quiet=True)
         self.hub.log(f"{self.name}: regenboogtest gestart")
         try:
             for step in range(int(rounds) * 36):
                 if stop.is_set():
                     break
-                h = (step % 36) * 10
-                rgb = [round(255 * (1 - max(0, min((n + h / 60) % 6, 4 - (n + h / 60) % 6, 1)))) for n in (5, 3, 1)]
-                for n, v in zip(("ring.solidRed", "ring.solidGreen", "ring.solidBlue"), rgb):
-                    self.param_set(n, v, quiet=True)
+                show(*rainbow_rgb(step))
                 stop.wait(0.2)
         finally:
             try:
-                self.param_set("ring.effect", 0, quiet=True)
+                off()
             except Exception:
                 pass
             self.hub.log(f"{self.name}: regenboogtest " + ("gestopt" if stop.is_set() else "klaar"))
+
+    def ring_rainbow(self, rounds=2):
+        if not self._ring_ready():
+            return
+        self.ring_stop()
+        self.param_set("ring.effect", 7, quiet=True)
+
+        def show(r, g, b):
+            for n, v in zip(("ring.solidRed", "ring.solidGreen", "ring.solidBlue"), (r, g, b)):
+                self.param_set(n, v, quiet=True)
+        self._rainbow(show, lambda: self.param_set("ring.effect", 0, quiet=True), rounds)
 
     # ---- Color LED deck (onder of boven): één kleur als getal W-R-G-B in colorLedBot.wrgb8888 / colorLedTop.wrgb8888
 
@@ -1254,25 +1265,9 @@ class DroneLink:
 
     def led_rainbow(self, which, rounds=2):
         name = self._led_param(which)
-        if not name:
-            return
-        self.ring_stop()
-        stop = self._rainbow_stop = threading.Event()
-        self.hub.log(f"{self.name}: regenboogtest gestart")
-        try:
-            for step in range(int(rounds) * 36):
-                if stop.is_set():
-                    break
-                h = (step % 36) * 10
-                r, g, b = [round(255 * (1 - max(0, min((n + h / 60) % 6, 4 - (n + h / 60) % 6, 1)))) for n in (5, 3, 1)]
-                self.param_set(name, (r << 16) | (g << 8) | b, quiet=True)
-                stop.wait(0.2)
-        finally:
-            try:
-                self.param_set(name, 0, quiet=True)
-            except Exception:
-                pass
-            self.hub.log(f"{self.name}: regenboogtest " + ("gestopt" if stop.is_set() else "klaar"))
+        if name:
+            self._rainbow(lambda r, g, b: self.param_set(name, (r << 16) | (g << 8) | b, quiet=True),
+                          lambda: self.param_set(name, 0, quiet=True), rounds)
 
     def _test_buzzer(self):
         self.param_set("sound.effect", 6, quiet=True)      # opstartdeuntje

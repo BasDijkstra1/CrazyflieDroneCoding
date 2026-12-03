@@ -92,7 +92,7 @@ op GitHub op **privé** als je het bestand toch via git wilt verspreiden, en haa
 
 ### Kennisbank
 
-De map `knowledge/` bevat korte .md-bestanden over de drone en het paneel (per kopje `##`). Het paneel gebruikt ze nu niet zelf; ze zijn bedoeld voor de AI-assistent die later wordt toegevoegd.
+De map `knowledge/` bevat korte .md-bestanden over de drone en het paneel (per kopje `##`). Het paneel gebruikt ze zelf niet. Buzz (de AI-assistent, zie `handleiding/09-buzz.md`) is een los onderdeel in `external/` dat je installeert met `bash tools/buzz_installeren.sh`; het paneel werkt ook zonder hem.
 
 Test of de Crazyradio gezien wordt: `lsusb | grep -i 1915` (moet een regel geven).
 
@@ -336,7 +336,8 @@ decks erop zitten (chips op de dronekaart). Rechts onder **Decks** staat per dec
 | Deck | Test |
 |---|---|
 | Buzzer | speelt een deuntje; ook zelf geluiden kiezen en afspelen |
-| LED-ring | rood, groen, blauw, wit en koplampen; ook zelf effect en kleur kiezen |
+| LED-ring | rood, groen, blauw, wit en koplampen; zelf effect en kleur kiezen, kleurknoppen en een regenboogtest |
+| Color LED deck | kleur kiezen voor de onder- en bovenkant, kleurknoppen en een regenboogtest |
 | AI-deck | camerabeeld via wifi (zie hieronder) |
 | Micro SD | controleert of de kaart klaar is om te loggen |
 | Flow deck / Z-ranger | drone optillen: de hoogte moet meeveranderen |

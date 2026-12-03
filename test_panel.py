@@ -15,7 +15,6 @@ import tempfile
 import time
 
 import aiohttp
-from aiohttp import web
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PORT = 8097

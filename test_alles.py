@@ -362,7 +362,6 @@ def opstijgen_op_imu_flow_deck_komt_erbij():
 
 @test
 def xbox_controller_via_usb_bestuurt_de_drone():
-    import struct
     from gui.hub import Hub
     from gui.gamepad import Gamepad, EVENT, JS_AXIS, JS_BUTTON, JS_INIT
     hub = Hub(sim=True, echo=False)

@@ -4,7 +4,6 @@ Test van de veiligheidsgrenzen, en de border (zonder drones):
     python test_grenzen.py
 """
 
-import math
 import os
 import shutil
 import sys
@@ -214,6 +213,43 @@ check("onzin in de indeling wordt weggelaten", clean == {"axes": {"3": {"action"
                                                           "buttons": {"0": "takeoff"}}, clean)
 check("kapotte indeling wordt de standaard", config.clean_controller("x") == config.DEFAULTS["CONTROLLER"])
 config.CONTROLLER = saved
+
+print("Lampjes")
+from gui.drone_link import rainbow_rgb  # noqa: E402
+check("regenboog begint rood en loopt via geel, groen, cyaan, blauw en paars terug naar rood",
+      [rainbow_rgb(i) for i in (0, 6, 12, 18, 24, 30, 36)] ==
+      [(255, 0, 0), (255, 255, 0), (0, 255, 0), (0, 255, 255), (0, 0, 255), (255, 0, 255), (255, 0, 0)])
+logs, sets = [], []
+
+
+class LedHub(FakeHub):
+    def log(self, text, *args, **kw):
+        logs.append(text)
+
+
+led = DroneLink("A", {"uri": "radio://0/80/2M/E7E7E7E701", "height": 0.4, "start": (1.0, 1.0), "start_yaw": 0.0,
+                      "zone": (0.0, 3.5), "priority": 0}, LedHub())
+led.param_set = lambda name, value, quiet=False: sets.append((name, value))
+led.status, led.mode = "connected", "idle"
+led.params = ["colorLedBot.wrgb8888", "ring.effect"]
+led.decks_present = {"bcColorLedBot"}
+led.led_set("Bot", 255, 128, 0)
+check("kleur van het Color LED deck gaat als één getal (W R G B)", sets == [("colorLedBot.wrgb8888", 0x00FF8000)], sets)
+sets.clear(); logs.clear()
+led.led_set("Top", 1, 2, 3)
+check("bovenste Color LED deck zonder deck: melding en niets geschreven", not sets and any("zit niet" in t for t in logs), logs)
+sets.clear(); logs.clear()
+led.ring_set(7, 1, 2, 3)
+check("LED-ring zonder ring deck: melding en niets geschreven", not sets and any("ring.effect" in t for t in logs), logs)
+sets.clear()
+led.decks_present = {"bcLedRing"}
+led.ring_set(7, 10, 20, 30, head=True)
+check("LED-ring: eerst de kleur, dan het effect, dan de koplampen",
+      [n for n, _ in sets] == ["ring.solidRed", "ring.solidGreen", "ring.solidBlue", "ring.effect", "ring.headlightEnable"], sets)
+led.mode = "manual"
+sets.clear()
+led.ring_set(7, 1, 2, 3)
+check("tijdens het vliegen worden de lampjes niet bediend", not sets)
 
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"\n{sum(RESULTS)} van {len(RESULTS)} tests gelukt")

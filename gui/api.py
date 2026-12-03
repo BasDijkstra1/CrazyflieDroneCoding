@@ -19,7 +19,6 @@ import aiohttp
 from aiohttp import web
 
 import config
-from core.errors import explain
 from gui import admin, buzz, cleanstart, manual
 from gui import scripts as scripts_mod
 

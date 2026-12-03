@@ -80,12 +80,6 @@ class OccupancyGrid:
         seen = (np.abs(self.logodds) >= KNOWN) & self.room_mask
         return float(seen.sum()) / total
 
-    def occupied_cells(self, threshold=0.7):
-        """(x, y) van het midden van elke cel die waarschijnlijk bezet is."""
-        iy, ix = np.nonzero(self.probability() >= threshold)
-        return [(self.xmin + (i + 0.5) * self.cell, self.ymin + (j + 0.5) * self.cell)
-                for i, j in zip(ix, iy)]
-
 
 def rays_from(x, y, yaw, ranges):
     """Geeft per horizontale sensor (hoek, afstand, raak) terug."""
