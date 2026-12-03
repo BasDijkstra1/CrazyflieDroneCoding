@@ -1,5 +1,6 @@
 """Drone A vliegt vooruit en weer terug naar de startplek.
-Zorg voor minstens 1,5 meter vrije ruimte voor de drone. Noodstop staat onder de console."""
+Zorg voor minstens 1,5 meter vrije ruimte voor de drone. Noodstop staat onder de console.
+Niveau: makkelijk."""
 import time
 
 import cflib.crtp

@@ -1,5 +1,6 @@
 """Drone A klimt in stapjes omhoog, wacht na elke trede en komt in een keer weer naar beneden.
-Blijf onder 1,2 m: dat is de grens van het paneel. Noodstop staat onder de console."""
+Blijf onder 1,2 m: dat is de grens van het paneel. Noodstop staat onder de console.
+Niveau: normaal."""
 import time
 
 import cflib.crtp

@@ -1,5 +1,6 @@
 """Python oefenen zonder drone: een lijst, een lus en een eigen functie.
-Pas de getallen aan en druk op Start. Dit script werkt ook in simulatie."""
+Pas de getallen aan en druk op Start. Dit script werkt ook in simulatie.
+Niveau: makkelijk."""
 import time
 
 # ---- Pas dit aan ----

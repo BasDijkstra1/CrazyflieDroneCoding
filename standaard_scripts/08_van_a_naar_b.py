@@ -1,6 +1,7 @@
 """Level 5: van A naar B. Drone A moet een stuk vooruit, ook als er iets in de weg staat.
 Het vliegen, de veiligheid en het meten staan klaar. Jij schrijft de keuze in kies_actie().
-Zonder jouw code vliegt hij rechtdoor en stopt hij voor het eerste obstakel. Multi-ranger nodig."""
+Zonder jouw code vliegt hij rechtdoor en stopt hij voor het eerste obstakel. Multi-ranger nodig.
+Niveau: expert."""
 import time
 
 import cflib.crtp

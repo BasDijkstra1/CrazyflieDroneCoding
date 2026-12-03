@@ -50,7 +50,7 @@ startplek en stijg opnieuw op: de positie gaat dan weer op nul.
 De Multi-ranger zit boven op de drone en meet de afstand tot het dichtstbijzijnde voorwerp in vijf
 richtingen: **voor, achter, links, rechts en boven**, tot ongeveer 4 m.
 
-![De vijf meetrichtingen van de Multi-ranger](multiranger-richtingen.svg)
+![De vijf meetrichtingen van de Multi-ranger](afbeeldingen/multiranger-richtingen.svg)
 
 In het paneel zie je per richting een balk:
 

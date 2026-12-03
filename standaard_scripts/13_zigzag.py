@@ -1,5 +1,6 @@
 """Drone A vliegt in een zigzag vooruit: steeds een stukje vooruit en dan schuin opzij.
-Zorg voor een vrije strook van 2 meter lang en 1 meter breed. Noodstop staat onder de console."""
+Zorg voor een vrije strook van 2 meter lang en 1 meter breed. Noodstop staat onder de console.
+Niveau: normaal."""
 import time
 
 import cflib.crtp

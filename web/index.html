@@ -49,7 +49,7 @@
     <!-- Links: drones, missie, logboek -->
     <aside class="sidebar">
       <section class="section">
-        <div class="section-title">Drones <span id="drone-hint" class="hint"></span></div>
+        <div class="section-title" data-help="verbinden">Drones <span id="drone-hint" class="hint"></span></div>
         <div id="drone-list" class="drone-list"></div>
         <button id="check-all" class="btn btn-primary block-sm">Zoeken, verbinden en motortest</button>
         <div class="btn-row three mt-sm">
@@ -61,7 +61,7 @@
       </section>
 
       <section class="section hidden" id="mission-section">
-        <div class="section-title">Missie: kamer in kaart brengen</div>
+        <div class="section-title" data-help="missie">Missie: kamer in kaart brengen</div>
         <div class="mission">
           <label class="field">
             <span>Zoekpatroon</span>
@@ -84,7 +84,7 @@
       </section>
 
       <section class="section grow">
-        <div class="section-title">Logboek</div>
+        <div class="section-title" data-help="logboek">Logboek</div>
         <div id="log" class="log"></div>
       </section>
     </aside>
@@ -137,7 +137,7 @@
     <!-- Rechts: besturing en sensoren van de gekozen drone -->
     <aside class="inspector">
       <section class="section">
-        <div class="section-title">Besturing <span class="hint">controle, armen, opstijgen</span></div>
+        <div class="section-title" data-help="vliegen">Besturing <span class="hint">controle, armen, opstijgen</span></div>
         <div id="checks" class="checks"></div>
         <button id="btn-check" class="btn btn-sm block-sm">Controle voor de start</button>
         <div class="btn-row">
@@ -184,7 +184,7 @@
       </section>
 
       <section class="section">
-        <div class="section-title">Afstanden <span class="hint">Multi-ranger + Flow deck</span></div>
+        <div class="section-title" data-help="sensoren">Afstanden <span class="hint">Multi-ranger + Flow deck</span></div>
         <div id="ranges" class="bars"></div>
       </section>
 
@@ -203,7 +203,7 @@
       </section>
 
       <section class="section">
-        <div class="section-title">Onderdelen</div>
+        <div class="section-title" data-help="onderdelen">Onderdelen</div>
         <div class="toggle-row">
           <span>LED's aan</span>
           <button id="led-toggle" class="switch" role="switch" aria-checked="false"><i></i></button>
@@ -227,7 +227,7 @@
       </section>
 
       <section class="section">
-        <div class="section-title">Decks <span class="hint" id="deck-hint"></span></div>
+        <div class="section-title" data-help="decks">Decks <span class="hint" id="deck-hint"></span></div>
         <div id="deck-list" class="deck-list"></div>
 
         <div id="deck-buzzer" class="deck-ctl hidden">
@@ -315,24 +315,31 @@
 
   <main class="scripts hidden" id="view-scripts">
     <aside class="sc-side">
-      <div class="section-title">Scripts <button id="sc-new" class="btn btn-sm">Nieuw</button></div>
+      <div class="section-title" data-help="scripts">Scripts <button id="sc-new" class="btn btn-sm">Nieuw</button></div>
       <div id="sc-list"></div>
       <p class="note pad-text"><b>Simuleren</b>: het script vliegt met een nagebootste drone op het scherm. <b>Uitvoeren</b>: met de echte drone. Een script heeft geen bescherming zoals het paneel: botsen kan.</p>
-      <p class="note pad-text">Standaard scripts komen uit <span class="mono">standaard_scripts/</span>, eigen scripts staan in <span class="mono">scripts/</span>.</p>
+      <p class="note pad-text">Standaard scripts komen uit <span class="mono">standaard_scripts/</span>, eigen scripts staan in <span class="mono">scripts/</span>. De lessen staan in <span class="mono">lessen/</span>.</p>
+      <p id="sc-hidden" class="note pad-text hidden"></p>
     </aside>
     <section class="sc-main">
+      <div class="sc-top">
       <div class="sc-bar">
         <span id="sc-name" class="mono grow-1">Geen script gekozen</span>
+        <span id="sc-pos" class="muted small mono expert-only"></span>
         <span class="help-key">Ctrl+S opslaan · Ctrl+Enter uitvoeren · Ctrl+Shift+Enter simuleren</span>
         <button disabled id="sc-save" class="btn btn-sm">Opslaan</button>
         <button disabled id="sc-delete" class="btn btn-sm btn-danger-soft">Verwijderen</button>
-        <select id="sc-world" class="select select-sm" title="Kamer voor de simulatie">
+        <select id="sc-world" class="select select-sm easy-hide" title="Kamer voor de simulatie">
           <option value="doos">Kamer met doos</option>
           <option value="leeg">Lege kamer</option>
         </select>
         <button disabled id="sc-sim-run" class="btn btn-sm" title="Het script uitvoeren met een nagebootste drone op het scherm. Botsen kan.">Simuleren</button>
         <button disabled id="sc-run" class="btn btn-sm btn-primary" title="Het script uitvoeren met de echte drone">Uitvoeren</button>
         <button disabled id="sc-stop" class="btn btn-sm">Stop</button>
+      </div>
+      <div id="sc-blocks" class="sc-blocks easy-only" aria-label="Bouwstenen">
+        <span class="muted small">Bouwstenen, komen op de plek van je cursor:</span>
+      </div>
       </div>
       <div class="editor">
         <pre id="code-gutter" aria-hidden="true">1</pre>
@@ -342,7 +349,7 @@
         </div>
       </div>
       <div class="sc-console-bar">
-        <span class="section-title" style="margin:0">Console</span>
+        <span class="section-title" style="margin:0" data-help="fouten">Console</span>
         <span id="sc-state" class="pill">gestopt</span>
         <span id="sc-time" class="muted small mono"></span>
         <span class="grow-1"></span>
@@ -359,11 +366,32 @@
         </div>
       </div>
     </section>
+    <aside class="sc-lessons" id="sc-lessons" aria-label="Lessen">
+      <div class="les-tabs">
+        <button data-ltab="lessons" class="active">Lessen</button>
+        <button data-ltab="cmds" class="expert-only">Commando's</button>
+        <button id="les-collapse" class="btn btn-ghost btn-sm" title="Paneel kleiner of groter" aria-label="Paneel kleiner of groter">⇥</button>
+      </div>
+      <div id="les-list" class="les-pane"></div>
+      <div id="les-view" class="les-pane hidden">
+        <div class="les-head">
+          <button id="les-back" class="btn btn-sm btn-ghost">← Alle lessen</button>
+          <span id="les-count" class="muted small"></span>
+        </div>
+        <div id="les-body" class="les-body"></div>
+        <div class="les-nav">
+          <button id="les-prev" class="btn" aria-label="Vorige stap">◀ Terug</button>
+          <div id="les-dots" class="les-dots"></div>
+          <button id="les-next" class="btn btn-primary" aria-label="Volgende stap">Verder ▶</button>
+        </div>
+      </div>
+      <iframe id="les-cmds" class="hidden" title="Commando's" sandbox="allow-scripts allow-popups"></iframe>
+    </aside>
   </main>
 
   <div id="settings" class="modal hidden">
     <div class="modal-card wide">
-      <div class="panel-head"><div class="panel-title">Instellingen <span id="version-text" class="muted small mono"></span></div>
+      <div class="panel-head"><div class="panel-title" data-help="instellingen">Instellingen <span id="version-text" class="muted small mono"></span></div>
         <button class="btn btn-ghost btn-sm" data-close>Sluiten <kbd>Esc</kbd></button></div>
       <div class="modal-body">
         <div id="settings-tabs" class="seg hidden" style="margin-bottom:12px;width:max-content">
@@ -427,6 +455,8 @@
       <button id="manual-home" class="btn btn-ghost btn-sm" title="Terug naar het begin">Begin</button>
       <button id="manual-close" class="btn btn-ghost btn-sm" title="Sluiten (Esc)">Sluiten ✕</button>
     </div>
+    <div class="manual-now"><span id="manual-now-text" class="muted small"></span>
+      <button id="manual-now-go" class="btn btn-sm">Naar dit onderdeel</button></div>
     <iframe id="manual-frame" title="Handleiding" sandbox="allow-scripts allow-popups"></iframe>
   </aside>
   <!-- Buzz, de AI-assistent: rechtsonder, klik erop om een vraag te stellen -->

@@ -1,5 +1,6 @@
 """Drone A stijgt, zakt weer en stijgt nog een keer, zoals een lift.
-Zorg voor minstens 1 x 1 meter vrije ruimte. Noodstop staat onder de console."""
+Zorg voor minstens 1 x 1 meter vrije ruimte. Noodstop staat onder de console.
+Niveau: makkelijk."""
 import time
 
 import cflib.crtp

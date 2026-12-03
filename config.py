@@ -41,6 +41,7 @@ DEFAULTS = {
     "OBSTACLE_MIN": 0.30,        # m, handbesturing stuurt niet verder naar een obstakel toe
     "OBSTACLE_PUSH": 0.30,       # m/s, zo snel schuift de drone weg van een obstakel dat te dichtbij komt
     "CLIMB_SPEED": 0.30,         # m/s, hoogste stijg- en daalsnelheid (ook als er iets onder de drone komt)
+    "CODE_MODE": "normal",       # easy, normal of expert: wat het tabblad Scripts laat zien (zie CODE_MODES)
     # Controller: welke knop en welke stick wat doet (Instellingen, tabblad Controller).
     # Nummers zoals Linux ze geeft; bij een Xbox-controller: as 0/1 linker stick, 3/4 rechter stick.
     "CONTROLLER": {
@@ -92,6 +93,9 @@ SCHEMA = [
         ["FORWARD_SPEED", "Snelheid", "m/s", 0.05, 0.5, 0.05],
         ["COVERAGE_TARGET", "Stoppen bij dekking", "%", 0, 100, 5],
     ]},
+    {"group": "Coderen", "fields": [
+        ["CODE_MODE", "Modus voor het coderen", "", None, None, None],
+    ]},
     {"group": "Veiligheid", "fields": [
         ["MAX_HEIGHT", "Maximale hoogte", "m", 0.3, 1.2, 0.05],
         ["MAX_SPEED", "Maximale snelheid", "m/s", 0.05, 1.0, 0.05],
@@ -103,6 +107,16 @@ SCHEMA = [
         ["BATTERY_TAKEOFF_MIN", "Opstijgen vanaf", "V", 3.3, 4.2, 0.05],
     ]},
 ]
+CODE_MODES = {
+    "easy": "Makkelijk",
+    "normal": "Normaal",
+    "expert": "Expert",
+}
+CODE_MODE_INFO = {
+    "easy": "Alleen de eenvoudige scripts en lessen, bouwstenen om code in te voegen en uitleg bij foutmeldingen.",
+    "normal": "Alle scripts en lessen voor beginners en gevorderden. De editor zoals je hem kent.",
+    "expert": "Alles, plus een overzicht van de commando's, regel- en kolomnummer en geen extra vragen.",
+}
 PATTERNS = {
     "wall": "Muur volgen",
     "grid": "Raster (heen en weer)",
@@ -226,6 +240,8 @@ def validate(s):
         return errors
     if s["PATTERN"] not in PATTERNS:
         errors.append(f"Zoekpatroon moet een van deze zijn: {', '.join(PATTERNS)}")
+    if s["CODE_MODE"] not in CODE_MODES:
+        errors.append(f"Modus voor het coderen moet een van deze zijn: {', '.join(CODE_MODES)}")
     out_of_range = set()                   # per veld één melding: een veld buiten bereik krijgt geen tweede
     for group in SCHEMA:
         for key, label, unit, lo, hi, _ in group["fields"]:
@@ -322,6 +338,8 @@ def _normalize(raw):
             s[key] = raw[key]
     if s["PATTERN"] not in PATTERNS:
         s["PATTERN"] = DEFAULTS["PATTERN"]     # bijv. het oude patroon 'route' (Waypoints bestaat niet meer)
+    if s["CODE_MODE"] not in CODE_MODES:
+        s["CODE_MODE"] = DEFAULTS["CODE_MODE"]
     s["CONTROLLER"] = clean_controller(s.get("CONTROLLER"))
     for d in s["drones"]:
         d.setdefault("start_yaw", 0.0)

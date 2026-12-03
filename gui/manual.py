@@ -10,13 +10,14 @@ links en afbeeldingen. Meer gebruikt de handleiding niet. Tekst wordt altijd ge-
 """
 
 import html
+import json
 import os
 import re
 
 import config
 
 DIR = os.path.join(config.ROOT, "handleiding")
-NAME_RE = re.compile(r"^[\w\-]+\.(md|png|jpg|jpeg|gif|svg)$")
+NAME_RE = re.compile(r"^([\w\-]+\.md|(afbeeldingen/)?[\w\-]+\.(png|jpg|jpeg|gif|svg))$")
 IMAGE_TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif",
                "svg": "image/svg+xml"}
 
@@ -120,12 +121,36 @@ def _table(rows):
     return f"<table><thead><tr>{h}</tr></thead><tbody>{b}</tbody></table>"
 
 
+def _slug(text, used):
+    """Anker voor een kop: 'Opstijgen en landen' wordt 'opstijgen-en-landen' (voor links en de hulp per onderdeel)."""
+    base = re.sub(r"[^a-z0-9]+", "-", re.sub(r"[*`_]", "", text).lower()).strip("-") or "kop"
+    slug, n = base, 2
+    while slug in used:
+        slug, n = f"{base}-{n}", n + 1
+    used.add(slug)
+    return slug
+
+
+def help_map():
+    """
+    Welk hoofdstuk bij welk onderdeel van het paneel hoort (handleiding/hulp.json). Een gewoon tekstbestand:
+    pas het aan om de handleiding bij een ander onderdeel te laten openen.
+    """
+    try:
+        with open(os.path.join(DIR, "hulp.json"), encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
 def to_html(md):
     """Markdown naar HTML (alleen wat de handleiding gebruikt)."""
     lines = md.replace("\r\n", "\n").split("\n")
     out = []
     i = 0
     para = []
+    used_ids = set()
 
     def flush():
         if para:
@@ -148,7 +173,7 @@ def to_html(md):
         if m:
             flush()
             n = len(m[1])
-            out.append(f"<h{n}>{_inline(m[2])}</h{n}>")
+            out.append(f'<h{n} id="{_slug(m[2], used_ids)}">{_inline(m[2])}</h{n}>')
             i += 1
             continue
         if line.lstrip().startswith("|") and i + 1 < len(lines) and re.match(r"^\s*\|?[\s:\-|]+\|?\s*$", lines[i + 1]):
@@ -231,6 +256,8 @@ def page(name="index.md", theme="dark"):
         return 404, "text/html", _wrap("Niet gevonden", body, "index.md", theme).encode("utf-8")
     path = os.path.join(DIR, name)
     ext = name.rsplit(".", 1)[1].lower()
+    if ext != "md" and name.startswith("afbeeldingen/") and ".." in name:
+        return 404, "text/plain", b"nee"
     if ext != "md":
         with open(path, "rb") as f:
             return 200, IMAGE_TYPES[ext], f.read()
@@ -271,5 +298,5 @@ def _wrap(title, body, current, theme):
            f"<script>try{{parent.postMessage({{manualPage:location.pathname}},'*')}}catch(e){{}}</script>"
            f"</body></html>")
     # Links binnen de handleiding houden het thema vast
-    return re.sub(r'href="(/handleiding/[^"?#]*)"', lambda m: f'href="{m[1]}?thema={theme}"',
+    return re.sub(r'href="(/handleiding/[^"?#]*)(#[^"]*)?"', lambda m: f'href="{m[1]}?thema={theme}{m[2] or ""}"',
                   doc.replace("href='/handleiding/'", 'href="/handleiding/"'))

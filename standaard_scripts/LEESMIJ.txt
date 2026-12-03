@@ -23,3 +23,15 @@ Kleine oefenscripts
 -------------------
 10 t/m 14 zijn korte vliegscripts met elk één beweging (op en neer, heen en terug, draaien, zigzag,
 trap omhoog). 15 is een Python-oefening zonder drone. Begin met 02 en 10, daarna de rest.
+
+Niveau
+------
+Elk script heeft in de beschrijving bovenin een regel "Niveau: makkelijk.", "Niveau: normaal." of
+"Niveau: expert.". Studenten kiezen bij Instellingen > Coderen een modus (Makkelijk, Normaal, Expert) en
+zien alleen de scripts tot dat niveau. Zonder die regel telt een script als normaal. Eigen scripts en
+aangepaste kopieën zijn altijd zichtbaar.
+
+Lessen
+------
+De lessen staan in de map lessen/ (zie lessen/README.md) en verwijzen met "@open naam.py" naar scripts
+uit deze map.

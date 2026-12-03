@@ -1,6 +1,7 @@
 """Level 6: rondkijken. Drone A draait langzaam één rondje op de plek en meet aan alle vier de kanten
 hoe ver de muren zijn. De metingen komen in een CSV-bestand in de map met eigen scripts, zodat je er een kaart
-van kunt maken (bijvoorbeeld in een spreadsheet of met matplotlib). Multi-ranger nodig."""
+van kunt maken (bijvoorbeeld in een spreadsheet of met matplotlib). Multi-ranger nodig.
+Niveau: expert."""
 import csv
 import math
 import os

@@ -1,5 +1,6 @@
 """Drone A draait op de plek: eerst een kwartslag naar links, dan twee naar rechts en weer terug.
-Hij blijft op dezelfde plek hangen. Noodstop staat onder de console."""
+Hij blijft op dezelfde plek hangen. Noodstop staat onder de console.
+Niveau: makkelijk."""
 import time
 
 import cflib.crtp

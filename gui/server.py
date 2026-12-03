@@ -220,6 +220,7 @@ async def get_settings(request):
         "settings": config.current_settings(),
         "schema": config.SCHEMA,
         "patterns": config.PATTERNS,
+        "code_modes": {k: {"label": v, "info": config.CODE_MODE_INFO[k]} for k, v in config.CODE_MODES.items()},
         "defaults": config.DEFAULTS,
         "limits": config.limits_info(),
         "mapping": bool(admin.get("mapping_enabled")),

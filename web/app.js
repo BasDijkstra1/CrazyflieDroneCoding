@@ -6,6 +6,7 @@ import { LiveMap } from './livemap.js';
 import { Spark, AXIS_COLORS } from './charts.js';
 import { initPanels, startReplay, stopReplay, onGamepad } from './panels.js';
 import { initScripts, onScriptMessage } from './scripts.js';
+import { loadMode } from './mode.js';
 import { initDecks, onConfigDecks, onToc, renderDecks, deckChips } from './decks.js';
 
 const $ = id => document.getElementById(id);
@@ -598,6 +599,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click
   document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('active', x === b));
   document.querySelectorAll('main[id^="view-"]').forEach(m => m.classList.toggle('hidden', m.id !== 'view-' + b.dataset.view));
 }));
+loadMode();
 initScripts({ send });
 // Lukt volledig scherm niet vanzelf, dan gaat het paneel erin bij de eerste klik of toets.
 fetch('/api/public').then(r => r.json()).then(p => {
@@ -653,14 +655,63 @@ function manualSrc(p) {
   return p.manual_proxied ? '/manual-proxy?url=' + encodeURIComponent(p.manual_url) : p.manual_url;
 }
 function closeManual() { $('manual-panel').classList.add('hidden'); }
-$('manual-open').addEventListener('click', async () => {
-  const panel = $('manual-panel');
-  if (!panel.classList.contains('hidden')) return closeManual();
-  panel.classList.remove('hidden');
+
+// ---- hulp bij het onderdeel waar je mee bezig bent (koppeling staat in handleiding/hulp.json)
+let helpMap = {};
+fetch('/api/help-map').then(r => r.json()).then(m => { helpMap = m || {}; updateNow(); }).catch(() => {});
+
+function contextKey() {
+  if (!$('admin-overlay').classList.contains('hidden')) return 'admin';
+  if (!$('settings').classList.contains('hidden')) return 'instellingen';
+  if (!$('buzz-chat').classList.contains('hidden')) return 'buzz';
+  if (!$('view-scripts').classList.contains('hidden')) return 'tab-scripts';
+  const t = state && selected ? state.drones[selected] : null;
+  if (!t || ['offline', 'connecting', 'reconnecting', 'error'].includes(t.status)) return 'geen-drone';
+  if (t.mode === 'mission') return 'missie';
+  if (t.mode === 'manual' || t.status === 'flying') return 'vliegt';
+  return 'verbonden';
+}
+
+function manualPageFor(key) {
+  const item = helpMap[key];
+  return item ? item.page : '';
+}
+
+function updateNow() {
+  const item = helpMap[contextKey()];
+  $('manual-now-text').textContent = item ? 'Nu: ' + item.label : '';
+  $('manual-now-go').classList.toggle('hidden', !item);
+}
+
+// Opent de eigen handleiding op een pagina (met eventueel #anker), of op het begin
+async function openManualAt(page) {
+  $('manual-panel').classList.remove('hidden');
   if (!manualStart) {
     try { manualStart = manualSrc(await (await fetch('/api/public')).json()); } catch (e) { manualStart = ''; }
+  }
+  if (page && localManual(manualStart)) {
+    const [path, hash] = page.split('#');
+    manualPage = '/handleiding/' + path;
+    $('manual-frame').src = manualPage + '?thema=' + manualTheme() + (hash ? '#' + hash : '');
+  } else {
     $('manual-frame').src = manualStart || 'about:blank';
   }
+  updateNow();
+}
+setInterval(() => { if (!$('manual-panel').classList.contains('hidden')) updateNow(); }, 800);
+$('manual-now-go').addEventListener('click', () => openManualAt(manualPageFor(contextKey())));
+
+// Vraagtekenknopje naast elke titel met data-help
+document.querySelectorAll('[data-help]').forEach(el => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'help-i'; b.textContent = '?';
+  b.title = 'Uitleg bij dit onderdeel'; b.setAttribute('aria-label', 'Uitleg bij dit onderdeel');
+  b.addEventListener('click', e => { e.stopPropagation(); openManualAt(manualPageFor(el.dataset.help)); });
+  el.appendChild(b);
+});
+$('manual-open').addEventListener('click', async () => {
+  if (!$('manual-panel').classList.contains('hidden')) return closeManual();
+  await openManualAt(manualPageFor(contextKey()));
 });
 $('manual-home').addEventListener('click', () => { if (manualStart) $('manual-frame').src = manualStart; });
 $('manual-close').addEventListener('click', closeManual);

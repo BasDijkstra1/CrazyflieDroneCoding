@@ -146,6 +146,28 @@ alleen mee als de student dat bij de vraag aanvinkt. Buzz geeft tekst terug en v
 
 ## Deze handleiding aanpassen
 
-De handleiding staat als Markdown in de map `handleiding/` van de repository. Pas een bestand aan,
-push, en na een update staat de nieuwe tekst op alle laptops. Links tussen hoofdstukken schrijf je als
-`[tekst](06-vliegen.md)`.
+Alles van de handleiding staat in één map, `handleiding/`: de tekst als Markdown (`.md`) en de plaatjes in
+`handleiding/afbeeldingen/`. Pas een bestand aan, push, en na een update staat de nieuwe tekst op alle laptops.
+
+- Links tussen hoofdstukken schrijf je als `[tekst](06-vliegen.md)`, naar een kop in een hoofdstuk als
+  `[tekst](06-vliegen.md#opstijgen)`. Het anker is de kop in kleine letters met streepjes: "Voor de start" wordt `#voor-de-start`.
+- Een plaatje zet je in `handleiding/afbeeldingen/` en neem je op met `![uitleg](afbeeldingen/naam.png)`.
+- Een nieuw hoofdstuk is een bestand met een cijfer vooraan (`13-mijn-hoofdstuk.md`) en een titel met `# `.
+  Het cijfer bepaalt de volgorde. Zet het ook in `index.md`.
+- Welk hoofdstuk bij welk onderdeel van het paneel hoort (het **?**-knopje en de regel "Nu: ..." bovenin de handleiding)
+  staat in `handleiding/hulp.json`. Pas daar de pagina of het anker aan.
+
+De schermafbeeldingen maak je opnieuw met `python tools/maak_handleiding_plaatjes.py`, bijvoorbeeld na een
+wijziging in het uiterlijk van het paneel. Daarvoor is Playwright nodig (staat in het script beschreven).
+
+## Lessen toevoegen
+
+Lesmateriaal staat los van de code in de map `lessen/`. Elke les is één Markdown-bestand met stappen; het
+tabblad Scripts laat ze rechts zien met pijltjes om vooruit en terug te gaan. Een les toevoegen of aanpassen
+is een bestand opslaan. Hoe het bestand eruitziet staat in `lessen/README.md`.
+
+## Modus voor het coderen
+
+Studenten kiezen bij Instellingen, onder **Coderen**, tussen Makkelijk, Normaal en Expert. De modus
+bepaalt welke standaard scripts en lessen zichtbaar zijn en wat de editor erbij laat zien. Het niveau van
+een script staat bovenin het script (`Niveau: makkelijk.`), dat van een les in het kopblok van het lesbestand.

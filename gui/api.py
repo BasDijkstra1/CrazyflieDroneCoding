@@ -19,7 +19,7 @@ import aiohttp
 from aiohttp import web
 
 import config
-from gui import admin, buzz, cleanstart, manual
+from gui import admin, buzz, cleanstart, lessons, manual
 from gui import scripts as scripts_mod
 
 COOKIE = "cf_admin"
@@ -144,6 +144,26 @@ async def handleiding(request):
         body = body.encode("utf-8")
     return web.Response(status=status, body=body, content_type=ctype, charset="utf-8" if ctype.startswith("text") else None,
                         headers={"Cache-Control": "no-cache"})
+
+
+async def handleiding_image(request):
+    status, ctype, body = manual.page("afbeeldingen/" + request.match_info["name"])
+    return web.Response(status=status, body=body, content_type=ctype, headers={"Cache-Control": "no-cache"})
+
+
+async def help_map(request):
+    return web.json_response(manual.help_map(), headers={"Cache-Control": "no-cache"})
+
+
+async def lessons_list(request):
+    return web.json_response({"lessons": lessons.list_lessons()}, headers={"Cache-Control": "no-cache"})
+
+
+async def lessons_image(request):
+    found = lessons.image(request.match_info["name"])
+    if found is None:
+        return web.Response(status=404, text="geen plaatje")
+    return web.Response(body=found[1], content_type=found[0], headers={"Cache-Control": "no-cache"})
 
 
 async def manual_proxy(request):
@@ -448,7 +468,11 @@ def setup_routes(app):
     r.add_get("/manual-proxy", manual_proxy)
     r.add_get("/handleiding", lambda request: web.HTTPFound("/handleiding/"))
     r.add_get("/handleiding/", handleiding)
+    r.add_get("/handleiding/afbeeldingen/{name}", handleiding_image)
     r.add_get("/handleiding/{name}", handleiding)
+    r.add_get("/api/help-map", help_map)
+    r.add_get("/api/lessons", lessons_list)
+    r.add_get("/lessen/afbeeldingen/{name}", lessons_image)
     r.add_get("/api/scripts", scripts_list)
     r.add_get("/api/scripts/{name}", script_get)
     r.add_put("/api/scripts/{name}", script_put)

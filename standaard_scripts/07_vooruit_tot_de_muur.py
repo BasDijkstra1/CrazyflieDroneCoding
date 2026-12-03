@@ -1,5 +1,6 @@
 """Drone A vliegt rechtdoor tot hij een muur ziet, stopt, draait om en vliegt terug.
-Bedoeld als begin van zelf obstakels ontwijken. Multi-ranger deck nodig."""
+Bedoeld als begin van zelf obstakels ontwijken. Multi-ranger deck nodig.
+Niveau: normaal."""
 import time
 
 import cflib.crtp

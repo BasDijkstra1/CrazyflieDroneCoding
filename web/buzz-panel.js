@@ -169,8 +169,13 @@ function fitStage() {
   const stage = $('buzz-stage');
   if (!stage) return;
   const covered = el => (el && !el.classList.contains('hidden')) ? innerWidth - el.getBoundingClientRect().left : 0;
-  const width = Math.max(covered($('manual-panel')), covered($('buzz-chat')));
+  // In het tabblad Scripts staan de lessen rechts, met de knoppen Terug en Verder onderaan: daar blijft Buzz vandaan
+  const lessons = $('view-scripts') && !$('view-scripts').classList.contains('hidden') ? covered($('sc-lessons')) : 0;
+  const width = Math.max(covered($('manual-panel')), covered($('buzz-chat')), lessons);
   stage.style.right = Math.max(0, width) + 'px';
+  // De dock (figuurtje en spraakbel) schuift mee, zodat hij de knoppen van het lessenpaneel niet afdekt
+  const dock = $('buzz-dock');
+  if (dock) dock.style.right = (14 + Math.max(0, width)) + 'px';
   const buzz = $('buzz');
   if (!bridge || bridge.quiet || !buzz?.position) return;
   const limit = innerWidth - width;
@@ -178,6 +183,10 @@ function fitStage() {
     safeCall(() => { void buzz.flyTo({ x: Math.max(80, limit - 110), y: Math.min(innerHeight - 90, buzz.position.y) }).catch(() => {}); });
   }
 }
+
+// Tabblad of lessenpaneel verandert: Buzz past zijn ruimte aan
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => setTimeout(fitStage, 80)));
+$('les-collapse')?.addEventListener('click', () => setTimeout(fitStage, 80));
 
 function openChat(open) {
   $('buzz-chat').classList.toggle('hidden', !open);

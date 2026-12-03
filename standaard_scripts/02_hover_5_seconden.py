@@ -1,5 +1,6 @@
 """Drone A stijgt op naar 0,4 m, hangt 5 seconden stil en landt weer.
-Gebruik de noodstop onder de console als er iets misgaat."""
+Gebruik de noodstop onder de console als er iets misgaat.
+Niveau: makkelijk."""
 import time
 
 import cflib.crtp

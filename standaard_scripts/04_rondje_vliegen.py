@@ -1,6 +1,7 @@
 """Drone A vliegt een cirkel naar links en daarna een halve slag draaien op de plek.
 Gebaseerd op het cflib-voorbeeld motion_commander_demo.py van Bitcraze.
-Zorg voor genoeg vrije ruimte rond de drone. Noodstop staat onder de console."""
+Zorg voor genoeg vrije ruimte rond de drone. Noodstop staat onder de console.
+Niveau: normaal."""
 import time
 
 import cflib.crtp

@@ -68,6 +68,19 @@ def standard_dir():
     return os.environ.get("CF_STANDARD_DIR") or os.path.join(config.ROOT, "standaard_scripts")
 
 
+LEVEL_RE = re.compile(r"niveau:\s*(makkelijk|normaal|expert)", re.I)
+
+
+def level_of(path):
+    """Het niveau uit de beginregels van een script ('Niveau: makkelijk.'), standaard normaal."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            m = LEVEL_RE.search(f.read(1500))
+    except OSError:
+        return "normaal"
+    return m[1].lower() if m else "normaal"
+
+
 def _check(name):
     if not NAME_RE.fullmatch(name or ""):
         raise ScriptError("Ongeldige naam. Gebruik letters, cijfers, - en _, en eindig op .py")
@@ -120,13 +133,15 @@ class ScriptRunner:
             for f in os.listdir(standard_dir()):
                 if NAME_RE.fullmatch(f):
                     st = os.stat(os.path.join(standard_dir(), f))
-                    items[f] = {"name": f, "size": st.st_size, "mtime": st.st_mtime, "standard": True, "modified": False}
+                    items[f] = {"name": f, "size": st.st_size, "mtime": st.st_mtime, "standard": True, "modified": False,
+                                 "level": level_of(os.path.join(standard_dir(), f))}
         for f in os.listdir(scripts_dir()):
             if NAME_RE.fullmatch(f):
                 st = os.stat(os.path.join(scripts_dir(), f))
                 std = items.get(f)
                 items[f] = {"name": f, "size": st.st_size, "mtime": st.st_mtime,
-                            "standard": bool(std), "modified": bool(std)}
+                            "standard": bool(std), "modified": bool(std),
+                            "level": std["level"] if std else level_of(os.path.join(scripts_dir(), f))}
         return [items[k] for k in sorted(items)]
 
     def read(self, name):
