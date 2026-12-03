@@ -18,3 +18,8 @@ tussen 0,1 en 0,3 m/s. Let op: een script stuurt de drone zelf aan, de grenzen v
 
 Brushless: elk vliegscript armt eerst met send_arming_request(True) en wacht 1 seconde.
 Laat die regels staan als je een nieuw script maakt.
+
+Kleine oefenscripts
+-------------------
+10 t/m 14 zijn korte vliegscripts met elk één beweging (op en neer, heen en terug, draaien, zigzag,
+trap omhoog). 15 is een Python-oefening zonder drone. Begin met 02 en 10, daarna de rest.
