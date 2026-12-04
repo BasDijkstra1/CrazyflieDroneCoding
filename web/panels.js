@@ -2,6 +2,7 @@
 
 import { showVersion } from './version.js';
 import { tell } from './dialog.js';
+import { loadMode } from './mode.js';
 
 let ctx = null;
 let schema = null;
@@ -144,6 +145,10 @@ function fillSettings(s) {
       if (typeof s[key] === 'boolean') {
         input = `<select data-key="${key}" data-bool="1"><option value="0" ${s[key] ? '' : 'selected'}>Nee</option>` +
           `<option value="1" ${s[key] ? 'selected' : ''}>Ja</option></select>`;
+      } else if (key === 'CODE_MODE') {
+        input = `<select data-key="${key}">${Object.entries(schema.code_modes).map(([k, m]) =>
+            `<option value="${k}" ${k === s[key] ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select>` +
+          `<small class="lim" id="code-mode-info">${esc((schema.code_modes[s[key]] || {}).info || '')}</small>`;
       } else if (key === 'PATTERN') {
         input = `<select data-key="${key}">${Object.entries(schema.patterns).map(([k, l]) =>
             `<option value="${k}" ${k === s[key] ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
@@ -158,6 +163,10 @@ function fillSettings(s) {
       }
       return `<label>${esc(label)}${unit ? ` (${esc(unit)})` : ''}${input}${hint ? `<small class="lim">${esc(hint)}</small>` : ''}</label>`;
     }).join('')}</div></div>`).join('');
+  const modeSel = $('settings-form').querySelector('[data-key="CODE_MODE"]');
+  if (modeSel) modeSel.addEventListener('change', () => {
+    $('code-mode-info').textContent = (schema.code_modes[modeSel.value] || {}).info || '';
+  });
   $('settings-drones').innerHTML = '';
   s.drones.forEach(d => addDroneRow(d));
 }
@@ -206,6 +215,7 @@ async function saveSettings() {
   })).json();
   const box = $('settings-errors');
   if (res.ok) {
+    loadMode();
     box.classList.add('hidden');
     $('settings').classList.add('hidden');
   } else {

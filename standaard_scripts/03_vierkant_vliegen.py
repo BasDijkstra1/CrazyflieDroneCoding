@@ -1,6 +1,7 @@
 """Drone A vliegt een vierkant en landt weer op de startplek.
 Gebaseerd op het cflib-voorbeeld motion_commander_demo.py van Bitcraze.
-Zorg voor minstens 2 x 2 meter vrije ruimte. Noodstop staat onder de console."""
+Zorg voor minstens 2 x 2 meter vrije ruimte. Noodstop staat onder de console.
+Niveau: normaal."""
 import time
 
 import cflib.crtp

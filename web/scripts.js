@@ -1,5 +1,7 @@
 // Python-editor: scripts schrijven, opslaan en uitvoeren, met console en noodstop.
 import { ask, tell } from './dialog.js';
+import { getMode, onMode } from './mode.js';
+import { initLessons } from './lessons.js';
 
 const $ = id => document.getElementById(id);
 const KEYWORDS = new Set(('False None True and as assert async await break class continue def del elif else ' +
@@ -31,6 +33,48 @@ import cf_script
 
 print("Drones:", cf_script.drones())
 `;
+
+const FLIGHT_TEMPLATE = `"""Mijn eerste vlucht: opstijgen, iets doen en landen.
+Niveau: makkelijk."""
+import time
+
+import cflib.crtp
+from cflib.crazyflie import Crazyflie
+from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
+from cflib.positioning.motion_commander import MotionCommander
+
+import cf_script
+
+cf_script.stop_if_sim()
+cflib.crtp.init_drivers()
+URI = cf_script.uri("A")
+
+with SyncCrazyflie(URI, cf=Crazyflie(rw_cache=cf_script.cache())) as scf:
+    scf.cf.platform.send_arming_request(True)
+    time.sleep(1.0)
+    with MotionCommander(scf, default_height=0.4) as mc:
+        # Zet hier je bouwstenen neer, bijvoorbeeld mc.forward(0.3)
+        time.sleep(2)
+print("Klaar")
+`;
+
+// Bouwstenen voor de modus Makkelijk: één klik zet de regel(s) op de plek van de cursor.
+const BLOCKS = [
+  ['Vooruit', 'mc.forward(0.3)'], ['Achteruit', 'mc.back(0.3)'], ['Links', 'mc.left(0.3)'], ['Rechts', 'mc.right(0.3)'],
+  ['Omhoog', 'mc.up(0.2)'], ['Omlaag', 'mc.down(0.2)'], ['Draai links', 'mc.turn_left(90)'], ['Draai rechts', 'mc.turn_right(90)'],
+  ['Wacht 1 s', 'time.sleep(1)'], ['Print', 'print("Hallo")'],
+  ['Herhaal 3x', 'for i in range(3):\n    mc.forward(0.2)\n    mc.back(0.2)'],
+];
+
+// Uitleg bij de meest voorkomende foutmeldingen (alleen in de modus Makkelijk)
+const HINTS = [
+  [/IndentationError|unexpected indent|expected an indented block/, 'Regels die bij elkaar horen staan even ver naar rechts. Gebruik de Tab-toets: 4 spaties per niveau.'],
+  [/SyntaxError/, 'Er staat iets verkeerd getypt. Kijk bij het regelnummer in de melding: mist er een dubbele punt, haakje of aanhalingsteken?'],
+  [/NameError: name '([^']+)'/, m => `Python kent '${m[1]}' niet. Typfout? Of staat er een regel die het eerst moet maken, zoals een import?`],
+  [/ModuleNotFoundError|ImportError/, 'Dit onderdeel is niet gevonden. Controleer de naam achter import.'],
+  [/TypeError/, 'Je geeft een verkeerd soort waarde mee, bijvoorbeeld tekst waar een getal hoort.'],
+  [/ZeroDivisionError/, 'Je deelt door nul. Controleer het getal waardoor je deelt.'],
+];
 
 let send = () => {};
 let current = null;
@@ -80,14 +124,30 @@ async function api(path, opts) {
 }
 
 let meta = {};
+let allScripts = [];
+const RANK = { makkelijk: 0, normaal: 1, expert: 2 };
+const MODE_RANK = { easy: 0, normal: 1, expert: 2 };
+
+// Wat de modus laat zien: standaard scripts boven het niveau van de modus zijn verborgen.
+// Eigen en aangepaste scripts, en het script dat open staat, zie je altijd.
+function renderList() {
+  const rank = MODE_RANK[getMode()];
+  const shown = allScripts.filter(s => !s.standard || s.modified || s.name === current || RANK[s.level] <= rank);
+  const hidden = allScripts.length - shown.length;
+  $('sc-list').innerHTML = shown.map(s =>
+    `<button class="sc-item ${s.name === current ? 'active' : ''}" data-name="${esc(s.name)}" title="Niveau: ${esc(s.level || 'normaal')}">${esc(s.name)}` +
+    (s.standard ? `<span class="sc-tag">${s.modified ? 'aangepast' : 'standaard'}</span>` : '') + '</button>').join('')
+    || '<div class="muted small pad-text">Nog geen scripts. Maak er een met “Nieuw”.</div>';
+  const note = $('sc-hidden');
+  note.classList.toggle('hidden', !hidden);
+  note.textContent = hidden ? `${hidden} ${hidden === 1 ? 'script is' : 'scripts zijn'} verborgen in deze modus (Instellingen > Coderen).` : '';
+}
 
 async function refreshList(select) {
   const data = await api('/api/scripts');
+  allScripts = data.scripts;
   meta = Object.fromEntries(data.scripts.map(s => [s.name, s]));
-  $('sc-list').innerHTML = data.scripts.map(s =>
-    `<button class="sc-item ${s.name === current ? 'active' : ''}" data-name="${esc(s.name)}">${esc(s.name)}` +
-    (s.standard ? `<span class="sc-tag">${s.modified ? 'aangepast' : 'standaard'}</span>` : '') + '</button>').join('')
-    || '<div class="muted small pad-text">Nog geen scripts. Maak er een met “Nieuw”.</div>';
+  renderList();
   if (select) await openScript(select, true);
   return data;
 }
@@ -97,7 +157,7 @@ async function openScript(name, force) {
   const d = await api('/api/scripts/' + encodeURIComponent(name));
   if (d.error) { await tell(d.error); return; }
   current = name; saved = d.code; area().value = d.code; area().disabled = false;
-  document.querySelectorAll('.sc-item').forEach(b => b.classList.toggle('active', b.dataset.name === name));
+  renderList();
   render();
 }
 
@@ -114,6 +174,8 @@ async function save() {
 
 async function run(freeRadio, simulate) {
   if (current === null || running) return;
+  if (!simulate && !freeRadio && getMode() === 'easy' &&
+      !(await ask('Je laat de echte drone vliegen.\n\nStaat hij vrij, met genoeg ruimte om zich heen? Probeer het eerst met Simuleren.', { ok: 'Vliegen' }))) return;
   if (simulate) { simTrailReset(); $('sc-sim').classList.remove('hidden'); drawSim(); }
   const r = await api('/api/script-run', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -135,6 +197,18 @@ function line(kind, text, t) {
   const box = $('console');
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
   box.appendChild(el);
+  if (kind === 'err' && getMode() === 'easy') {
+    for (const [re, tip] of HINTS) {
+      const m = (text || '').match(re);
+      if (m) {
+        const tipEl = document.createElement('div');
+        tipEl.className = 'cl cl-tip';
+        tipEl.textContent = 'Tip: ' + (typeof tip === 'function' ? tip(m) : tip);
+        box.appendChild(tipEl);
+        break;
+      }
+    }
+  }
   while (box.childElementCount > 1000) box.firstChild.remove();
   if (atBottom) box.scrollTop = box.scrollHeight;
 }
@@ -243,8 +317,42 @@ export function onScriptMessage(msg) {
     return;
   }
   line(msg.kind, msg.text, msg.kind === 'start' ? undefined : msg.t);
-  if (msg.kind === 'start') setRunning(true);
-  else if (msg.kind === 'exit') setRunning(false);
+  if (msg.kind === 'start') {
+    setRunning(true);
+    window.dispatchEvent(new CustomEvent('cf-script', { detail: { event: 'start' } }));
+  } else if (msg.kind === 'exit') {
+    setRunning(false);
+    window.dispatchEvent(new CustomEvent('cf-script', { detail: { event: 'exit', ok: (msg.text || '').startsWith('✓'), stopped: (msg.text || '').startsWith('■') } }));
+  } else if (msg.kind === 'err') {
+    const emergency = (msg.text || '').startsWith('NOODSTOP');
+    window.dispatchEvent(new CustomEvent('cf-script', { detail: { event: emergency ? 'emergency' : 'error' } }));
+  }
+}
+
+// Een bouwsteen op een nieuwe regel onder de huidige, met dezelfde inspringing
+function insertBlock(code) {
+  const a = area();
+  if (a.disabled) { tell('Kies eerst een script, of maak een nieuw script met “Nieuw”.'); return; }
+  const pos = a.selectionStart;
+  const lineStart = a.value.lastIndexOf('\n', pos - 1) + 1;
+  let lineEnd = a.value.indexOf('\n', pos);
+  if (lineEnd < 0) lineEnd = a.value.length;
+  const ln = a.value.slice(lineStart, lineEnd);
+  let indent = ln.match(/^ */)[0];
+  if (/:\s*$/.test(ln)) indent += '    ';
+  const text = code.split('\n').map(l => indent + l).join('\n');
+  const blank = ln.trim() === '';
+  if (blank) a.setRangeText(text, lineStart, lineEnd, 'end');
+  else a.setRangeText('\n' + text, lineEnd, lineEnd, 'end');
+  a.focus();
+  render();
+}
+
+function showPos() {
+  const a = area();
+  const before = a.value.slice(0, a.selectionStart);
+  const row = before.split('\n').length, col = before.length - before.lastIndexOf('\n');
+  $('sc-pos').textContent = `Regel ${row}, kolom ${col}`;
 }
 
 function insertAtCursor(text) {
@@ -286,7 +394,8 @@ async function createNew() {
     return;
   }
   const r = await api('/api/scripts/' + encodeURIComponent(name), {
-    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: NEW_TEMPLATE }),
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: getMode() === 'easy' ? FLIGHT_TEMPLATE : NEW_TEMPLATE }),
   });
   if (!r.ok) { await tell(r.error); return; }
   await refreshList(name);
@@ -298,6 +407,11 @@ export function initScripts(ctx) {
   area().addEventListener('input', render);
   area().addEventListener('scroll', syncScroll);
   area().addEventListener('keydown', onKey);
+  ['keyup', 'click', 'input'].forEach(ev => area().addEventListener(ev, showPos));
+  $('sc-blocks').insertAdjacentHTML('beforeend', BLOCKS.map(([label, code], i) => `<button type="button" class="blk" data-i="${i}" title="${esc(code)}">${esc(label)}</button>`).join(''));
+  $('sc-blocks').addEventListener('click', e => { const b = e.target.closest('.blk'); if (b) insertBlock(BLOCKS[Number(b.dataset.i)][1]); });
+  onMode(() => renderList());
+  initLessons({ openScript: name => openScript(name) });
   $('sc-list').addEventListener('click', e => { const b = e.target.closest('.sc-item'); if (b) openScript(b.dataset.name); });
   $('sc-new').addEventListener('click', createNew);
   $('sc-save').addEventListener('click', save);

@@ -202,7 +202,9 @@ class SimBody:
                 self.vx += ax * dt
                 self.vy += ay * dt
                 # De firmware houdt de hoogte boven wat eronder ligt: komt er iets onder, dan stijgt hij mee
-                self.z += (tz + self._under() - self.z) * min(1.0, dt * 3)
+                # Net als de firmware niet sneller dan posCtlPid.zVelMax omhoog of omlaag
+                vmax = float(self.param.values.get("posCtlPid.zVelMax", "1.0")) * dt
+                self.z += max(-vmax, min(vmax, (tz + self._under() - self.z) * min(1.0, dt * 3)))
                 self.yaw += yawrate * dt
             else:
                 ax, ay = -self.vx * 5, -self.vy * 5
@@ -242,9 +244,20 @@ class SimBody:
                 self.vbat -= 0.0025 * dt
 
     def _under(self):
-        """Hoe hoog het ding is dat nu onder de drone ligt (storing "hand eronder"), in meter."""
+        """
+        Hoe hoog het ding is dat nu onder de drone ligt (storing "hand eronder"), in meter. Net als een
+        echte hand komt het er in HAND_RAMP seconden onder en gaat het er net zo weer onder vandaan.
+        """
         v = self.timed.get("under")
-        return v[0] if v and time.time() < v[1] else 0.0
+        if not v:
+            return 0.0
+        height, until = v
+        now = time.time()
+        start = until - FAULT_TIME
+        if now >= until:
+            return 0.0
+        part = min(1.0, (now - start) / HAND_RAMP, (until - now) / HAND_RAMP)
+        return height * max(0.0, part)
 
     def can_fly(self):
         return self.armed and not self.locked and not self.crashed
@@ -316,7 +329,7 @@ class SimBody:
             if now > until:
                 self.timed.pop(key, None)
             elif key == "under":       # iets onder de drone: de hoogtemeter ziet het dichterbij
-                data["range.zrange"] = max(5, data["range.zrange"] - int(value * 1000))
+                data["range.zrange"] = max(5, data["range.zrange"] - int(self._under() * 1000))
             else:
                 data[key] = value
         return data
@@ -371,6 +384,7 @@ def open_link(name, cfg, on_data, on_lost, on_quality, warn):
 # ---------------------------------------------------------------- storingen nadoen (alleen simulatie)
 
 FAULT_TIME = 5.0   # s: zo lang duurt een tijdelijke storing (obstakel, hand eronder)
+HAND_RAMP = 0.6    # s: zo lang doet de hand erover om onder de drone te komen (0,25 m in 0,6 s = 0,4 m/s)
 
 FAULTS = {
     # naam: tekst in het logboek
@@ -396,7 +410,8 @@ def apply_fault(body, kind):
         elif kind == "front":
             body.timed["range.front"] = (180, now + FAULT_TIME)
         elif kind == "under":
-            body.timed["under"] = (0.25, now + FAULT_TIME)
+            # een hand tot ongeveer 15 cm onder de drone (hooguit 25 cm hoog)
+            body.timed["under"] = (max(0.05, min(0.25, body.z - 0.15)), now + FAULT_TIME)
         elif kind == "crash":
             body.crashed = True
             body.armed = False

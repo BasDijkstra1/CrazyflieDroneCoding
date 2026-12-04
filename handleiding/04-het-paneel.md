@@ -39,6 +39,34 @@ er echt op zitten. Zet je de LED aan, dan licht ook de Color LED op.
 sturen, de schuifjes voor snelheid en hoogte, en de sensoren (afstanden, gyroscoop, versnelling en
 motoren).
 
+## Onderdelen
+
+Rechts onder **Onderdelen** staan een paar knoppen voor als de drone op de grond staat en verbonden is.
+
+| Knop | Wat het doet |
+| --- | --- |
+| LED's aan | Zet de lampjes op de drone aan of uit |
+| Motortest | Elke motor draait kort op laag vermogen, één voor één |
+| Propellertest | Controleert of de propellers goed draaien en zitten |
+| Reset positie | Zet de positieschatting op nul. Handig als de drone na het opstijgen wegdrijft |
+| Sensoren calibreren | Meet 3 seconden de gyroscoop, of de drone scheef staat en de versnellingsmeter, en zet daarna de positie op nul. Hou de drone stil en plat |
+
+Wijkt de drone vlak na het opstijgen sterk af, leg hem dan plat en stil neer en druk op **Sensoren
+calibreren**. Meldt het logboek een gyro-afwijking, zet de drone dan uit en weer aan terwijl hij plat en
+stil ligt. De gyroscoop wordt alleen bij het opstarten gemeten.
+
+## Decks en lampjes
+
+Onder **Decks** staan de decks die het paneel op je drone vindt. Een bediening verschijnt alleen als
+het bijbehorende deck er echt op zit:
+
+- **LED-ring / light dome**: kies een effect en een kleur, of klik op een kleurknopje. **Uit** zet de lampjes uit.
+  Met **Regenboog testen** lopen de lampjes twee keer door alle kleuren. Dit werkt ook tijdens het vliegen.
+- **Color LED deck**: kies de onderkant of de bovenkant, kies een kleur of laat de regenboog lopen.
+- **Buzzer**: speel een geluid af om te horen dat het deck werkt.
+
+Staat een bediening er niet, dan ziet het paneel dat deck niet. Kijk dan of het goed vastzit.
+
 ## Instellingen
 
 Bij **Instellingen** pas je onder andere aan:
@@ -47,6 +75,7 @@ Bij **Instellingen** pas je onder andere aan:
 - hoe dicht de drone bij een obstakel mag komen
 - bij welke accuspanning hij landt en vanaf welke spanning hij mag opstijgen
 - de naam, het radio-adres, de hoogte en de startplek van je drone
+- de **modus voor het coderen** (Makkelijk, Normaal of Expert), zie [hoofdstuk 8](08-scripts.md#lessen-en-modus)
 
 Klik op **Opslaan**. Lukt het niet, dan staat er waarom. Instellingen aanpassen kan alleen als alle
 drones op de grond staan.

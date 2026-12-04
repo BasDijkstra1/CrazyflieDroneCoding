@@ -126,8 +126,48 @@ paneel doet als er iets misgaat:
 | Motor 2 kapot | De motortest meldt dat motor 2 geen vermogen krijgt |
 | Alles herstellen | Alles werkt weer normaal |
 
+## Buzz installeren (optioneel)
+
+Buzz, de leerassistent, is een los onderdeel en zit niet in deze repository. Het paneel werkt ook zonder.
+Per laptop haal je hem op met:
+
+```bash
+bash tools/buzz_installeren.sh      # of bij een nieuwe installatie: ./install_ubuntu.sh --service --buzz
+```
+
+Het script zet het figuurtje en het brein in de map `external/`, op de versies uit `external/BUZZ_VERSIES`.
+Daarna herstart je het paneel. Het brein start dan vanzelf als aparte service op `127.0.0.1` (poort in
+Admin, standaard 8765). Buzz heeft Python 3.12 of nieuwer nodig (Ubuntu 24.04) en voor echte antwoorden
+Ollama met een model (`ollama pull qwen3.5:2b`, een paar GB). In Admin onder Buzz zet je hem aan of uit,
+en met **Controleren** zie je of het brein antwoordt en het model er staat. Alle Buzz-instellingen staan op het tabblad **Buzz** in Admin (karakter, hoever hij mag helpen, taalmodel).
+
+Buzz krijgt alleen de vraag, de console, de foutmeldingen en de status van de drone. Het script gaat
+alleen mee als de student dat bij de vraag aanvinkt. Buzz geeft tekst terug en voert zelf niets uit.
+
 ## Deze handleiding aanpassen
 
-De handleiding staat als Markdown in de map `handleiding/` van de repository. Pas een bestand aan,
-push, en na een update staat de nieuwe tekst op alle laptops. Links tussen hoofdstukken schrijf je als
-`[tekst](06-vliegen.md)`.
+Alles van de handleiding staat in één map, `handleiding/`: de tekst als Markdown (`.md`) en de plaatjes in
+`handleiding/afbeeldingen/`. Pas een bestand aan, push, en na een update staat de nieuwe tekst op alle laptops.
+
+- Links tussen hoofdstukken schrijf je als `[tekst](06-vliegen.md)`, naar een kop in een hoofdstuk als
+  `[tekst](06-vliegen.md#opstijgen)`. Het anker is de kop in kleine letters met streepjes: "Voor de start" wordt `#voor-de-start`.
+- Een plaatje zet je in `handleiding/afbeeldingen/` en neem je op met `![uitleg](afbeeldingen/naam.png)`.
+- Een nieuw hoofdstuk is een bestand met een cijfer vooraan (`13-mijn-hoofdstuk.md`) en een titel met `# `.
+  Het cijfer bepaalt de volgorde. Zet het ook in `index.md`.
+- Welk hoofdstuk bij welk onderdeel van het paneel hoort (het **?**-knopje en de regel "Nu: ..." bovenin de handleiding)
+  staat in `handleiding/hulp.json`. Pas daar de pagina of het anker aan.
+
+De schermafbeeldingen maak je opnieuw met `python tools/maak_handleiding_plaatjes.py`, bijvoorbeeld na een
+wijziging in het uiterlijk van het paneel. Daarvoor is Playwright nodig (staat in het script beschreven).
+
+## Lessen toevoegen
+
+Lesmateriaal staat los van de code in de map `lessen/`. Elke les is één Markdown-bestand met stappen; het
+tabblad Scripts laat ze rechts zien met pijltjes om vooruit en terug te gaan. Een les toevoegen of aanpassen
+is een bestand opslaan. Hoe het bestand eruitziet staat in `lessen/README.md`.
+
+## Modus voor het coderen
+
+Studenten kiezen bij Instellingen, onder **Coderen**, tussen Makkelijk, Normaal en Expert. De modus
+bepaalt welke standaard scripts en lessen zichtbaar zijn en wat de editor erbij laat zien. Het niveau van
+een script staat bovenin het script (`Niveau: makkelijk.`), dat van een les in het kopblok van het lesbestand.

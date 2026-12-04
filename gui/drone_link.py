@@ -13,6 +13,7 @@ Dezelfde klasse werkt met een echte Crazyflie en met de simulator (zie drivers/)
 """
 
 import math
+import os
 import threading
 import time
 from types import SimpleNamespace
@@ -26,6 +27,8 @@ from drivers import log_names, open_link, param_names, watch_log
 from gui import admin
 from gui.aideck import CameraStream
 
+GYRO_BIAS_MAX = 1.5   # graden per seconde: een gemiddelde gyro-afwijking hierboven geeft wegdrijven na het opstijgen
+TILT_MAX = 2.5        # graden: scheef staan op de grond
 GYRO_STILL = 4.0      # graden per seconde: daaronder staat de drone stil
 SETTLE_XY = 0.01      # m: schommelen x of y meer, dan staat dat in het logboek (geen weigering)
 SETTLE_Z = 0.03       # m: idem voor de hoogte (de hoogtemeter ruist op de grond meer)
@@ -42,6 +45,16 @@ SQUAL_LOW = 30        # kwaliteit van het Flow deck (motion.squal): daaronder zi
 TOUCHDOWN_HEIGHT = 0.06  # m: lager dan dit tijdens het landen = op de grond, motoren uit
 GROUND_JUMP = 0.03    # m per meting (50 ms): zo'n sprong in de hoogtemeting is iets dat onder de drone schuift;
                       # zelf stijgen of dalen gaat hooguit 1,5 cm per meting (0,3 m/s)
+HOLD_CLIMB = 0.08     # m/s: met Hoogte vasthouden (en niet zelf hoger/lager sturen) stijgt en daalt de
+                      # firmware hooguit zo snel. Een hand die eronder schuift is dan sneller dan de drone
+                      # zelf en dus te herkennen. Stuur je zelf hoger of lager, dan geldt even CLIMB_SPEED
+HOLD_JUMP = 0.011     # m per meting: met Hoogte vasthouden telt al een kleinere sprong als iets eronder
+HOLD_QUIET = 1.0      # s na hoger/lager sturen: dan beweegt de drone zelf nog, niets meenemen
+HOLD_KP = 2.0         # 1/s: zo snel stuurt de firmware naar het doel (posCtlPid.zKp)
+HOLD_START = 0.15     # m/s: zo snel moet de meting veranderen zonder dat de drone zelf beweegt: iets schuift eronder
+HOLD_NOISE = 0.05     # m/s: langzamer is ruis van de hoogtemeter
+HOLD_SETTLE = 0.5     # s rustige meting: dan is de hand op zijn plek en stopt het meeschuiven
+HOLD_SLIDE_MAX = 3.0  # s: langer schuift het paneel nooit mee (daarna regelt de firmware weer zelf)
 ARM_WAIT = 1.0        # s tussen armen en opstijgen
 PARAM_WAIT = 10.0     # s: zo lang wachten op de parameterwaarden na het verbinden
 FLOW_ON_HEIGHT = 0.15 # m: tot deze hoogte stijgt de drone op zonder het Flow deck (alleen IMU en hoogtemeter)
@@ -76,6 +89,12 @@ class GuardedCommander:
         self._c.send_notify_setpoint_stop(*args)
 
 
+def rainbow_rgb(step, per_round=36):
+    """Kleur (r, g, b) van stap `step` in de regenboog: elke stap is 360/per_round graden verder."""
+    h = (step % per_round) * 360 / per_round
+    return tuple(round(255 * (1 - max(0, min((n + h / 60) % 6, 4 - (n + h / 60) % 6, 1)))) for n in (5, 3, 1))
+
+
 class DroneLink:
     def __init__(self, name, cfg, hub):
         self.name = name
@@ -85,6 +104,7 @@ class DroneLink:
         self.status = "offline"
         self.mode = "idle"        # idle, manual, mission, test
         self._preparing = False   # bezig met controle voor het opstijgen
+        self._lamp_lock = threading.Lock()   # lampjes-opdrachten komen netjes na elkaar, ook met een regenboog erbij
         self._stop_at = 0.0       # laatste noodstop, motoren uit of landen
         self._armed_at = 0.0      # wanneer de drone voor het laatst gearmd is
         self._flow_off = False    # Flow deck tijdelijk uit voor het opstijgen (zie flow_ground_mode)
@@ -721,6 +741,8 @@ class DroneLink:
         self.ground_offset = 0.0
         spun = False
         crashed = False
+        hold_rows = []                # metingen met Hoogte vasthouden aan, voor het nakijken (zie _save_hold_rows)
+        flight_start = time.time()
         try:
             ok, why = self.ensure_armed()
             if not ok:
@@ -750,6 +772,8 @@ class DroneLink:
                              "error")
                 self._land_request.set()
 
+            if self.hold_height and not self._land_request.is_set():
+                self.apply_climb_speed()          # vasthouden stond al aan: nu pas rustig (opstijgen gaat in het gewone tempo)
             last = time.time()
             while not self._land_request.is_set():
                 now = time.time()
@@ -790,18 +814,31 @@ class DroneLink:
                         self.hub.log(f"{self.name}: {reason}, die kant op kan niet", "warn")
                     self.blocked = reason
                 self.target_z = _clamp(self.target_z + dz * (now - last), MIN_HEIGHT, config.MAX_HEIGHT)
+                if self.hold_height:
+                    # Met vasthouden: zelf hoger/lager sturen in het gewone tempo, daarna weer rustig
+                    want = config.CLIMB_SPEED if dz or now - getattr(self, "_steered_at", 0.0) <= HOLD_QUIET \
+                        else min(config.CLIMB_SPEED, HOLD_CLIMB)
+                    if abs(want - self._climb_now()) > 1e-6:
+                        self.apply_climb_speed(want)
                 last = now
                 zr = self.t.get("zrange")
                 if zr != last_zr:                 # nieuwe meting van de hoogtemeter
                     self._follow_ground(zr, last_zr, bool(dz))
                     last_zr = zr
+                    if self.hold_height and zr is not None and len(hold_rows) < 20 * 600:
+                        hold_rows.append((round(now - flight_start, 3), round(zr, 4), round(self.t.get("z") or 0.0, 4),
+                                          round(self.target_z, 4), round(self.ground_offset, 4),
+                                          round(getattr(self, "_z_sent", 0.0), 4), int(bool(dz))))
                 # Hoogte boven wat er nu onder ligt: het doel min wat er bij is gekomen
                 z_send = _clamp(self.target_z + self.ground_offset, 0.05, config.HARD_MAX_HEIGHT)
+                self._z_sent = z_send
                 # Positieve yawrate is met de klok mee in send_hover_setpoint.
                 cmd.send_hover_setpoint(vx, vy, -yaw, z_send)
                 time.sleep(dt)
 
             if not cmd.killed and not crashed and self.scf is not None:
+                if self.hold_height:
+                    self.apply_climb_speed(config.CLIMB_SPEED)   # landen in het gewone tempo
                 z = _clamp(self.t["z"], 0.05, self.target_z)
                 steps = int(config.LAND_TIME * config.LOOP_HZ)
                 down = False
@@ -825,6 +862,7 @@ class DroneLink:
         except Exception as e:
             self.hub.log(f"{self.name}: fout tijdens vliegen. {explain(e)}", "error")
         finally:
+            self._save_hold_rows(hold_rows)
             self.blocked = ""
             if self.mode == "manual":
                 self.mode = "idle"
@@ -853,7 +891,7 @@ class DroneLink:
             raise RuntimeError("niet verbonden")
         return self.scf.cf.param.get_value(name)
 
-    def apply_climb_speed(self):
+    def apply_climb_speed(self, speed=None):
         """
         Hoogste stijg- en daalsnelheid in de firmware (posCtlPid.zVelMax, standaard 1 m/s). De hoogte
         wordt gemeten vanaf wat er onder de drone ligt: schuift er iets onder, dan wil hij meteen omhoog.
@@ -862,7 +900,11 @@ class DroneLink:
         if "posCtlPid.zVelMax" not in (self.params or []):
             return
         try:
-            self.param_set("posCtlPid.zVelMax", round(float(config.CLIMB_SPEED), 2), quiet=True)
+            if speed is None:
+                speed = min(config.CLIMB_SPEED, HOLD_CLIMB) if self.hold_height and self.mode == "manual" \
+                    else config.CLIMB_SPEED
+            self.param_set("posCtlPid.zVelMax", round(float(speed), 2), quiet=True)
+            self._climb = float(speed)
         except Exception as e:
             self.hub.log(f"{self.name}: stijgsnelheid instellen lukt niet. {explain(e)}", "warn")
 
@@ -977,30 +1019,131 @@ class DroneLink:
         if not quiet:
             self.hub.log(f"{self.name}: positie op nul gezet")
 
+    def calibrate_sensors(self, seconds=3.0):
+        """
+        Meet 3 seconden hoe de sensoren er op de grond uitzien en zet de positieschatting op nul.
+        De firmware kalibreert de gyroscoop alleen bij het opstarten (stilstaand en plat). Is de afwijking
+        nu groot, dan zegt het logboek dat de drone uit en aan moet. Een scheef staande drone telt ook mee.
+        """
+        if self.scf is None or self.status != "connected" or self.mode != "idle" or self._preparing:
+            self.hub.log(f"{self.name}: calibreren kan alleen als hij verbonden is en op de grond staat", "warn")
+            return None
+        self.hub.log(f"{self.name}: sensoren calibreren, hou hem {seconds:.0f} seconden stil op een vlakke ondergrond")
+        rows = []
+        end = time.time() + seconds
+        while time.time() < end:
+            if self.status != "connected" or self.mode != "idle":
+                self.hub.log(f"{self.name}: calibreren afgebroken", "warn")
+                return None
+            t = self.snapshot()
+            rows.append((list(t["gyro"]), list(t["acc"]), t["roll"], t["pitch"]))
+            time.sleep(0.1)
+        if len(rows) < 5:
+            self.hub.log(f"{self.name}: te weinig metingen binnengekomen om te calibreren", "warn", popup=True)
+            return None
+        n = len(rows)
+        gyro_mean = [sum(r[0][i] for r in rows) / n for i in range(3)]
+        gyro_move = max(max(r[0][i] for r in rows) - min(r[0][i] for r in rows) for i in range(3))
+        if gyro_move > GYRO_STILL:
+            self.hub.log(f"{self.name}: calibreren mislukt: de drone beweegt. Zet hem plat neer, raak hem niet aan "
+                         "en probeer opnieuw", "warn", popup=True)
+            return None
+        roll = sum(r[2] for r in rows) / n
+        pitch = sum(r[3] for r in rows) / n
+        acc_n = [math.sqrt(sum(a * a for a in r[1])) for r in rows if any(r[1])]
+        acc = sum(acc_n) / len(acc_n) if acc_n else None
+        problems = []
+        bias = max(abs(g) for g in gyro_mean)
+        if bias > GYRO_BIAS_MAX:
+            problems.append(f"de gyroscoop heeft een afwijking van {bias:.1f} graden per seconde. De firmware meet die "
+                            "alleen bij het opstarten: zet de drone uit, leg hem plat en stil neer en zet hem weer aan")
+        if abs(roll) > TILT_MAX or abs(pitch) > TILT_MAX:
+            problems.append(f"hij staat scheef (roll {roll:.1f}°, pitch {pitch:.1f}°). Leg hem op een vlakke ondergrond")
+        if acc is not None and abs(acc - 1.0) > 0.05:
+            problems.append(f"de versnellingsmeter meet {acc:.2f} g in plaats van 1.00 g")
+        self.reset_estimator(quiet=True)
+        meting = (f"gyro-afwijking {bias:.2f} °/s, roll {roll:.1f}°, pitch {pitch:.1f}°"
+                  + (f", {acc:.2f} g" if acc is not None else ""))
+        if problems:
+            self.hub.log(f"{self.name}: calibratie klaar, positie op nul ({meting}). Let op: " + "; ".join(problems),
+                         "warn", popup=True)
+        else:
+            self.hub.log(f"{self.name}: sensoren in orde en positie op nul gezet ({meting})", "ok")
+        return not problems
+
     def set_hold_height(self, on):
         self.hold_height = on
         if not on:
             self.ground_offset = 0.0
+        if self.mode == "manual" and self.scf is not None:
+            # Met vasthouden rustiger stijgen en dalen: dan is wat eronder schuift goed te zien (HOLD_CLIMB)
+            threading.Thread(target=self.apply_climb_speed, daemon=True).start()
         self.hub.log(f"{self.name}: hoogte vasthouden {'aan: reageert niet op wat eronder komt' if on else 'uit: volgt de ondergrond'}")
 
     def _follow_ground(self, zr, last_zr, climbing):
         """
-        De drone meet zijn hoogte vanaf wat er onder hem ligt. Schuift er een hand onder, dan springt die
-        meting omlaag en wil hij omhoog. Met "hoogte vasthouden" schuift het paneel het doel even hard mee,
-        zodat hij op dezelfde hoogte blijft. Gaat de hand weg, dan springt de meting terug en het doel ook.
+        De drone meet zijn hoogte vanaf wat er onder hem ligt. Schuift er een hand onder, dan zakt die
+        meting en wil de firmware omhoog. Met "hoogte vasthouden" schuift het paneel het doel even hard mee.
+
+        Per meting rekent het paneel uit hoeveel de drone zelf bewogen kan hebben: de firmware stijgt of
+        daalt met snelheid HOLD_KP x (doel - meting), hooguit HOLD_CLIMB. Wat de meting daarnaast
+        verandert, komt van iets dat eronder schuift. Is dat sneller dan HOLD_START, dan begint een
+        schuifmoment: tot het weer HOLD_SETTLE rustig is, gaat elke verandering boven de ruis mee in het
+        doel. Zo blijft de drone op zijn hoogte, ook als de hand na een snelle start langzaam verder schuift.
         """
-        if zr is None or last_zr is None or climbing:
+        now = time.time()
+        if climbing:
+            self._steered_at = now
+            self._slide_until = 0.0
+        prev_t = getattr(self, "_zr_time", None)
+        self._zr_time = now
+        if zr is None or last_zr is None or climbing or prev_t is None:
             return
+        dt = max(now - prev_t, 0.02)
         jump = zr - last_zr
-        if abs(jump) <= GROUND_JUMP:
+        if not self.hold_height or now - getattr(self, "_steered_at", 0.0) <= HOLD_QUIET:
+            if jump < -0.08 and now - self._blocked_logged.get("onder", 0) > 5.0:
+                self._blocked_logged["onder"] = now
+                self.hub.log(f"{self.name}: iets onder de drone ({-jump * 100:.0f} cm), hij stijgt mee. "
+                             f"Zet 'Hoogte vasthouden' aan om dat te voorkomen")
             return
-        if jump < -0.08 and time.time() - self._blocked_logged.get("onder", 0) > 5.0:
-            self._blocked_logged["onder"] = time.time()
-            self.hub.log(f"{self.name}: iets onder de drone ({-jump * 100:.0f} cm), "
-                         + ("hij blijft op dezelfde hoogte" if self.hold_height else
-                            "hij stijgt mee. Zet 'Hoogte vasthouden' aan om dat te voorkomen"))
-        if self.hold_height:
-            self.ground_offset += jump
+        # Wat de drone zelf deed: de firmware stuurt naar het doel dat het paneel stuurde
+        err = getattr(self, "_z_sent", last_zr) - last_zr
+        own = _clamp(HOLD_KP * err, -self._climb_now(), self._climb_now()) * dt
+        obj = jump - own                      # deel van de verandering dat van wat eronder schuift komt
+        speed = abs(obj) / dt
+        sliding = now < getattr(self, "_slide_until", 0.0)
+        if not sliding:
+            if speed < HOLD_START:
+                return
+            self._slide_start = now
+            if obj < -0.05 and now - self._blocked_logged.get("onder", 0) > 5.0:
+                self._blocked_logged["onder"] = now
+                self.hub.log(f"{self.name}: iets onder de drone, hij blijft op dezelfde hoogte")
+        if speed >= HOLD_NOISE:
+            self.ground_offset += obj
+            self._slide_until = min(now + HOLD_SETTLE, self._slide_start + HOLD_SLIDE_MAX)
+
+    def _save_hold_rows(self, rows):
+        """Metingen van Hoogte vasthouden bewaren als CSV in data/hoogte_vasthouden/, om na te kijken."""
+        if len(rows) < 20:
+            return
+        try:
+            folder = os.path.join(config.DATA_DIR, "hoogte_vasthouden")
+            os.makedirs(folder, exist_ok=True)
+            path = os.path.join(folder, f"{self.name}_{time.strftime('%Y%m%d_%H%M%S')}.csv")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("tijd_s,hoogtemeter_m,geschatte_z_m,doel_m,verschuiving_m,gestuurd_m,zelf_sturen\n")
+                for r in rows:
+                    f.write(",".join(str(v) for v in r) + "\n")
+            self.hub.log(f"{self.name}: metingen van Hoogte vasthouden bewaard in "
+                         f"{os.path.relpath(path, config.ROOT)}")
+        except OSError:
+            pass
+
+    def _climb_now(self):
+        """Stijgsnelheid die nu in de firmware staat (zie apply_climb_speed)."""
+        return getattr(self, "_climb", config.CLIMB_SPEED)
 
     def set_led(self, on):
         # Bit 7 zet de handmatige LED-besturing aan, bits 0-6 zijn de LED's.
@@ -1085,6 +1228,146 @@ class DroneLink:
         self.deck_results[deck] = {"busy": False, "ok": ok, "text": text}
         self.hub.log(f"{self.name}: {name}: {text}", "ok" if ok else ("info" if ok is None else "error"), popup=False)
         return ok
+
+    # ---- lampjes (LED-ring / light dome): netjes na elkaar, in één draad
+
+    def _lamps_reachable(self):
+        """Lampjes mogen aan en uit, ook tijdens het vliegen: een parameter schrijven stoort de besturing niet."""
+        if self.scf is None or self.status not in ("connected", "flying", "mission"):
+            self.hub.log(f"{self.name}: de lampjes bedienen kan alleen als hij verbonden is", "warn")
+            return False
+        return True
+
+    def _ring_ready(self):
+        if not self._lamps_reachable():
+            return False
+        if not self.has("bcLedRing") or "ring.effect" not in (self.params or []):
+            namen = ", ".join(deck_info.label(d) for d in sorted(self.decks_present or [])) or "geen decks"
+            self.hub.log(f"{self.name}: de drone kent de lampjesinstelling ring.effect niet, dus de firmware ziet "
+                         f"geen LED-ring. Gevonden decks: {namen}. Zit het deck goed vast en is de firmware "
+                         "bijgewerkt?", "warn")
+            return False
+        return True
+
+    def ring_stop(self, off=True):
+        """Stopt een lopende regenboog. off=False: er komt meteen een nieuwe opdracht, dus niet eerst uitzetten."""
+        run = getattr(self, "_rainbow_run", None)
+        if run is not None:
+            run["off"] = off
+            run["stop"].set()
+
+    @staticmethod
+    def _byte(v):
+        """Een kleurwaarde van 0 tot 255, wat de pagina ook stuurt."""
+        try:
+            return max(0, min(255, int(float(v))))
+        except (TypeError, ValueError):
+            return 0
+
+    def ring_set(self, effect=7, r=0, g=0, b=0, head=None):
+        if not self._ring_ready():
+            return
+        try:
+            effect = max(0, min(255, int(float(effect))))
+        except (TypeError, ValueError):
+            effect = 0
+        r, g, b = self._byte(r), self._byte(g), self._byte(b)
+        self.ring_stop(off=False)
+        with self._lamp_lock:      # wacht tot een lopende regenboog zijn huidige stap af heeft
+            if effect == 7:
+                for n, v in (("ring.solidRed", r), ("ring.solidGreen", g), ("ring.solidBlue", b)):
+                    self.param_set(n, v, quiet=True)
+            self.param_set("ring.effect", effect, quiet=True)
+            if head is not None:
+                self.param_set("ring.headlightEnable", 1 if head else 0, quiet=True)
+        self.hub.log(f"{self.name}: lampjes ingesteld (effect {effect}" + (f", kleur {r}/{g}/{b}" if effect == 7 else "") + ")")
+
+    def _rainbow(self, show, off, rounds=2):
+        """
+        Twee keer door alle kleuren; show(r, g, b) zet een kleur, off() zet de lampjes uit. Stopt met ring_stop().
+        Een mislukte schrijfactie (even slechte radio) slaat die stap over; na 5 mislukte stappen achter
+        elkaar stopt de test met een melding. Alleen kanalen die veranderen worden geschreven.
+        """
+        self.ring_stop(off=False)
+        run = self._rainbow_run = {"stop": threading.Event(), "off": True}
+        stop = run["stop"]
+        self.hub.log(f"{self.name}: regenboogtest gestart")
+        failed = 0
+        last = [None, None, None]
+        try:
+            for step in range(int(rounds) * 36):
+                if stop.is_set() or self.scf is None or self.status not in ("connected", "flying", "mission"):
+                    break
+                rgb = rainbow_rgb(step)
+                with self._lamp_lock:
+                    if stop.is_set():
+                        break
+                    try:
+                        show(rgb, [i for i in range(3) if rgb[i] != last[i]])
+                        last = list(rgb)
+                        failed = 0
+                    except Exception as e:
+                        failed += 1
+                        last = [None, None, None]
+                        if failed >= 5:
+                            self.hub.log(f"{self.name}: regenboogtest gestopt, schrijven naar de lampjes lukt niet. "
+                                         f"{explain(e)}", "warn")
+                            break
+                stop.wait(0.2)
+        finally:
+            if run["off"] and self.scf is not None and self.status in ("connected", "flying", "mission"):
+                try:
+                    with self._lamp_lock:
+                        off()
+                except Exception:
+                    pass
+            self.hub.log(f"{self.name}: regenboogtest " + ("gestopt" if stop.is_set() else "klaar"))
+
+    def ring_rainbow(self, rounds=2):
+        if not self._ring_ready():
+            return
+        self.ring_stop(off=False)
+        with self._lamp_lock:
+            self.param_set("ring.effect", 7, quiet=True)
+        names = ("ring.solidRed", "ring.solidGreen", "ring.solidBlue")
+
+        def show(rgb, changed):
+            for i in changed:
+                self.param_set(names[i], rgb[i], quiet=True)
+        self._rainbow(show, lambda: self.param_set("ring.effect", 0, quiet=True), rounds)
+
+    # ---- Color LED deck (onder of boven): één kleur als getal W-R-G-B in colorLedBot.wrgb8888 / colorLedTop.wrgb8888
+
+    def _led_param(self, which):
+        deck = "bcColorLedBot" if which == "Bot" else "bcColorLedTop"
+        name = f"colorLed{which}.wrgb8888"
+        if not self._lamps_reachable():
+            return None
+        if not self.has(deck):
+            self.hub.log(f"{self.name}: {deck_info.label(deck)} zit niet op deze drone", "warn")
+            return None
+        if name not in (self.params or []):
+            groep = [p for p in (self.params or []) if p.startswith(f"colorLed{which}.")]
+            self.hub.log(f"{self.name}: parameter {name} bestaat niet in deze firmware. Wel gevonden: "
+                         f"{', '.join(groep) or 'niets'}", "warn")
+            return None
+        return name
+
+    def led_set(self, which, r=0, g=0, b=0, w=0):
+        name = self._led_param(which)
+        if not name:
+            return
+        w, r, g, b = self._byte(w), self._byte(r), self._byte(g), self._byte(b)
+        self.ring_stop(off=False)
+        with self._lamp_lock:
+            self.param_set(name, (w << 24) | (r << 16) | (g << 8) | b, quiet=True)
+        self.hub.log(f"{self.name}: Color LED ({'onder' if which == 'Bot' else 'boven'}) kleur {r}/{g}/{b}")
+
+    def led_rainbow(self, which, rounds=2):
+        name = self._led_param(which)
+        if name:
+            self._rainbow(lambda rgb, changed: self.param_set(name, (rgb[0] << 16) | (rgb[1] << 8) | rgb[2], quiet=True),
+                          lambda: self.param_set(name, 0, quiet=True), rounds)
 
     def _test_buzzer(self):
         self.param_set("sound.effect", 6, quiet=True)      # opstartdeuntje

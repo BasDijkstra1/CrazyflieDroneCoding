@@ -4,7 +4,6 @@ Test van de veiligheidsgrenzen, en de border (zonder drones):
     python test_grenzen.py
 """
 
-import math
 import os
 import shutil
 import sys
@@ -163,18 +162,35 @@ d.move(0, 0, 0, 1.0)
 check("omhoog sturen niet sneller dan de stijgsnelheid", abs(d._cmd[3] - 0.25) < 1e-9, d._cmd)
 
 print("Hoogte vasthouden boven een hand")
+import time as _t
+from gui import drone_link as _dl
 d = link((1.0, 1.0))
+d._follow_ground(0.40, 0.40, False)
+_t.sleep(0.05)
 d._follow_ground(0.10, 0.40, False)
 check("uit: een hand eronder verandert het doel niet", d.ground_offset == 0.0)
 d.hold_height = True
+d._z_sent = 0.40                                  # het paneel stuurde 0,40 m, de drone hing stil
+_t.sleep(0.05)
+d._follow_ground(0.40, 0.40, False)
+_t.sleep(0.05)
 d._follow_ground(0.10, 0.40, False)
-check("aan: hand 30 cm onder de drone, doel 30 cm lager", abs(d.ground_offset + 0.30) < 1e-9, d.ground_offset)
-d._follow_ground(0.11, 0.10, False)
-check("kleine schommeling telt niet", abs(d.ground_offset + 0.30) < 1e-9, d.ground_offset)
-d._follow_ground(0.40, 0.11, False)
-check("hand weg: doel weer terug", abs(d.ground_offset + 0.01) < 1e-9, d.ground_offset)
+check("aan: hand 30 cm onder de drone, doel 30 cm lager", abs(d.ground_offset + 0.30) < 0.02, d.ground_offset)
+d._z_sent = 0.40 + d.ground_offset
+_t.sleep(_dl.HOLD_SETTLE + 0.1)                   # hand ligt stil, schuifmoment voorbij
+d._follow_ground(0.102, 0.10, False)
+check("kleine schommeling telt niet", abs(d.ground_offset + 0.30) < 0.02, d.ground_offset)
+before = d.ground_offset
+_t.sleep(0.05)
+d._follow_ground(0.40, 0.102, False)
+check("hand weg: doel weer terug", abs(d.ground_offset) < 0.02, d.ground_offset)
+d._z_sent = 0.40 + d.ground_offset
+_t.sleep(_dl.HOLD_SETTLE + 0.1)
+before = d.ground_offset
 d._follow_ground(0.10, 0.40, True)
-check("zelf stijgen of dalen telt niet als hand", abs(d.ground_offset + 0.01) < 1e-9, d.ground_offset)
+check("zelf stijgen of dalen telt niet als hand", d.ground_offset == before, d.ground_offset)
+d._follow_ground(0.104, 0.10, False)
+check("vlak na zelf sturen: niets meenemen (drone beweegt nog)", d.ground_offset == before, d.ground_offset)
 d.set_hold_height(False)
 check("uitzetten: weer de ondergrond volgen", d.ground_offset == 0.0)
 
@@ -197,6 +213,90 @@ check("onzin in de indeling wordt weggelaten", clean == {"axes": {"3": {"action"
                                                           "buttons": {"0": "takeoff"}}, clean)
 check("kapotte indeling wordt de standaard", config.clean_controller("x") == config.DEFAULTS["CONTROLLER"])
 config.CONTROLLER = saved
+
+print("Lampjes")
+from gui.drone_link import rainbow_rgb  # noqa: E402
+check("regenboog begint rood en loopt via geel, groen, cyaan, blauw en paars terug naar rood",
+      [rainbow_rgb(i) for i in (0, 6, 12, 18, 24, 30, 36)] ==
+      [(255, 0, 0), (255, 255, 0), (0, 255, 0), (0, 255, 255), (0, 0, 255), (255, 0, 255), (255, 0, 0)])
+logs, sets = [], []
+
+
+class LedHub(FakeHub):
+    def log(self, text, *args, **kw):
+        logs.append(text)
+
+
+led = DroneLink("A", {"uri": "radio://0/80/2M/E7E7E7E701", "height": 0.4, "start": (1.0, 1.0), "start_yaw": 0.0,
+                      "zone": (0.0, 3.5), "priority": 0}, LedHub())
+led.param_set = lambda name, value, quiet=False: sets.append((name, value))
+led.status, led.mode, led.scf = "connected", "idle", object()
+led.params = ["colorLedBot.wrgb8888", "ring.effect"]
+led.decks_present = {"bcColorLedBot"}
+led.led_set("Bot", 255, 128, 0)
+check("kleur van het Color LED deck gaat als één getal (W R G B)", sets == [("colorLedBot.wrgb8888", 0x00FF8000)], sets)
+sets.clear(); logs.clear()
+led.led_set("Top", 1, 2, 3)
+check("bovenste Color LED deck zonder deck: melding en niets geschreven", not sets and any("zit niet" in t for t in logs), logs)
+sets.clear(); logs.clear()
+led.ring_set(7, 1, 2, 3)
+check("LED-ring zonder ring deck: melding en niets geschreven", not sets and any("ring.effect" in t for t in logs), logs)
+sets.clear()
+led.decks_present = {"bcLedRing"}
+led.ring_set(7, 10, 20, 30, head=True)
+check("LED-ring: eerst de kleur, dan het effect, dan de koplampen",
+      [n for n, _ in sets] == ["ring.solidRed", "ring.solidGreen", "ring.solidBlue", "ring.effect", "ring.headlightEnable"], sets)
+led.status, led.mode, led.scf = "flying", "manual", object()
+sets.clear()
+led.ring_set(7, 1, 2, 3)
+check("tijdens het vliegen kunnen de lampjes wel van kleur veranderen",
+      [n for n, _ in sets] == ["ring.solidRed", "ring.solidGreen", "ring.solidBlue", "ring.effect"], sets)
+led.status, led.scf = "offline", None
+sets.clear(); logs.clear()
+led.ring_set(7, 1, 2, 3)
+check("zonder verbinding: melding en niets geschreven", not sets and logs, logs)
+
+import threading as _th, time as _t  # noqa: E402
+led.status, led.mode, led.scf = "connected", "idle", object()
+sets.clear()
+led._rainbow(lambda rgb, ch: [led.param_set(f"c{i}", rgb[i]) for i in ch], lambda: led.param_set("uit", 0), rounds=1)
+check("regenboog schrijft alleen de kanalen die veranderen (minder radioverkeer)",
+      len(sets) < 36 * 3 and sets[-1] == ("uit", 0), len(sets))
+sets.clear(); logs.clear()
+def boem(rgb, ch): raise RuntimeError("radio weg")
+led._rainbow(boem, lambda: None, rounds=1)
+check("regenboog stopt met melding na 5 mislukte stappen", any("lukt niet" in t for t in logs), logs)
+sets.clear()
+t0 = _th.Thread(target=led._rainbow, args=(lambda rgb, ch: led.param_set("regen", 1), lambda: led.param_set("uit", 0), 5))
+t0.start(); _t.sleep(0.5)
+led.ring_set(7, 9, 9, 9)
+t0.join(3)
+check("kleur kiezen tijdens een regenboog: de gekozen kleur blijft staan",
+      [v for n, v in sets if n == "ring.solidBlue"][-1:] == [9] and sets[-1][0] != "regen", sets[-4:])
+
+print("Sensoren calibreren")
+cal_logs = []
+led.hub.log = lambda text, *a, **k: cal_logs.append(text)
+led.status, led.mode, led.scf = "connected", "idle", object()
+led.snapshot = lambda: {"gyro": [0.2, -0.1, 0.1], "acc": [0.0, 0.0, 1.0], "roll": 0.4, "pitch": -0.3}
+resets = []
+led.reset_estimator = lambda quiet=False: resets.append(1)
+check("calibreren: drone in orde", led.calibrate_sensors(0.6) is True and resets and any("in orde" in t for t in cal_logs), cal_logs)
+cal_logs.clear()
+led.snapshot = lambda: {"gyro": [3.0, 0.0, 0.0], "acc": [0.0, 0.0, 1.0], "roll": 0.0, "pitch": 0.0}
+check("calibreren: grote gyro-afwijking geeft het advies om uit en aan te zetten",
+      led.calibrate_sensors(0.6) is False and any("uit" in t and "gyroscoop" in t for t in cal_logs), cal_logs)
+cal_logs.clear()
+led.snapshot = lambda: {"gyro": [0, 0, 0], "acc": [0.0, 0.0, 1.0], "roll": 6.0, "pitch": 0.0}
+check("calibreren: scheef staan wordt gemeld", led.calibrate_sensors(0.6) is False and any("scheef" in t for t in cal_logs), cal_logs)
+cal_logs.clear(); resets.clear()
+import itertools as _it  # noqa: E402
+c = _it.count()
+led.snapshot = lambda: {"gyro": [(next(c) % 2) * 20.0, 0, 0], "acc": [0.0, 0.0, 1.0], "roll": 0.0, "pitch": 0.0}
+check("calibreren: een drone die beweegt wordt geweigerd, positie niet gereset", led.calibrate_sensors(0.6) is None and not resets, cal_logs)
+led.mode = "manual"
+cal_logs.clear()
+check("calibreren in de lucht geweigerd", led.calibrate_sensors(0.6) is None and cal_logs)
 
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"\n{sum(RESULTS)} van {len(RESULTS)} tests gelukt")

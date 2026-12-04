@@ -92,7 +92,7 @@ op GitHub op **privé** als je het bestand toch via git wilt verspreiden, en haa
 
 ### Kennisbank
 
-De map `knowledge/` bevat korte .md-bestanden over de drone en het paneel (per kopje `##`). Het paneel gebruikt ze nu niet zelf; ze zijn bedoeld voor de AI-assistent die later wordt toegevoegd.
+De map `knowledge/` bevat korte .md-bestanden over de drone en het paneel (per kopje `##`). Het paneel gebruikt ze zelf niet. Buzz (de AI-assistent, zie `handleiding/09-buzz.md`) is een los onderdeel in `external/` dat je installeert met `bash tools/buzz_installeren.sh`; het paneel werkt ook zonder hem.
 
 Test of de Crazyradio gezien wordt: `lsusb | grep -i 1915` (moet een regel geven).
 
@@ -110,10 +110,17 @@ Test of de Crazyradio gezien wordt: `lsusb | grep -i 1915` (moet een regel geven
 Kies in de tab **Scripts** een bestand of maak er een met **Nieuw**. `Ctrl+S` slaat op,
 `Ctrl+Enter` voert uit. De uitvoer staat in de console, foutmeldingen in het rood.
 
-- De standaard scripts staan in `standaard_scripts/` (in git, dus op elke laptop). Er staan drie
-  voorbeelden in (accu lezen, 5 seconden hoveren, en een voorbeeld dat ook zonder drone werkt).
-  Een script toevoegen of aanpassen: zet het in die map op `D:\crazyflie_mapping`, push, en draai
-  `./update.sh` op de laptops.
+- De standaard scripts staan in `standaard_scripts/` (in git, dus op elke laptop): 16 scripts van
+  een voorbeeld zonder drone tot een expert-opdracht. Een script toevoegen of aanpassen: zet het in die
+  map, push, en draai `./update.sh` op de laptops. De map wordt bij elke aanvraag gelezen, dus een nieuw
+  script staat meteen in de lijst. Zet bovenin het script in de beschrijving `Niveau: makkelijk.`
+  (of normaal, expert).
+- **Modus voor het coderen:** bij Instellingen > Coderen kiest de student Makkelijk, Normaal of Expert.
+  Makkelijk laat alleen de makkelijke scripts en lessen zien en voegt bouwstenen en uitleg bij fouten toe.
+  Expert laat alles zien, met een commando-overzicht en regel/kolom in de editor.
+- **Lessen** staan los van de code in `lessen/` (een Markdown-bestand per les, met stappen en plaatjes in
+  `lessen/afbeeldingen/`). Rechts in het tabblad Scripts loopt de student er met pijltjes doorheen. Een les
+  toevoegen is een bestand toevoegen: zie `lessen/README.md`.
 - Past een student een standaard script aan, dan wordt dat een eigen kopie in `scripts/`. Met
   Terugzetten komt het standaard script terug. Eigen scripts en kopieën staan in `scripts/`.
 - `import cf_script` geeft de radio-adressen uit de instellingen: `cf_script.uri("A")`.
@@ -286,6 +293,9 @@ crazyflie_mapping/
 ├── admin.json           admin-instellingen en de wachtwoordhash (alleen leesbaar voor jou)
 ├── standaard_scripts/   standaard scripts voor alle laptops (in git)
 ├── scripts/             eigen scripts en aangepaste kopieën (alleen op deze laptop)
+├── lessen/              lesmateriaal: een bestand per les, plaatjes in lessen/afbeeldingen/
+├── handleiding/         handleiding (Markdown), plaatjes in handleiding/afbeeldingen/, hulp.json
+├── tools/maak_handleiding_plaatjes.py   maakt de schermafbeeldingen voor handleiding en lessen opnieuw
 ├── cf_script.py         hulpje voor scripts (radio-adressen uit de instellingen)
 ├── test_panel.py        tests van scripts, admin en paneel
 ├── config.py            standaardwaarden en controle van de instellingen
@@ -336,7 +346,8 @@ decks erop zitten (chips op de dronekaart). Rechts onder **Decks** staat per dec
 | Deck | Test |
 |---|---|
 | Buzzer | speelt een deuntje; ook zelf geluiden kiezen en afspelen |
-| LED-ring | rood, groen, blauw, wit en koplampen; ook zelf effect en kleur kiezen |
+| LED-ring | rood, groen, blauw, wit en koplampen; zelf effect en kleur kiezen, kleurknoppen en een regenboogtest (ook tijdens het vliegen) |
+| Color LED deck | kleur kiezen voor de onder- en bovenkant, kleurknoppen en een regenboogtest |
 | AI-deck | camerabeeld via wifi (zie hieronder) |
 | Micro SD | controleert of de kaart klaar is om te loggen |
 | Flow deck / Z-ranger | drone optillen: de hoogte moet meeveranderen |
@@ -397,11 +408,20 @@ andere snelheid antwoordt, telt maar één keer. Later kan een laptop een vaste 
 
 ## Handleiding
 
-De eigen handleiding voor cursisten staat als Markdown in `handleiding/` (drone, veiligheid, accu en
-lampjes, het paneel, verbinden, vliegen, sensoren, Python-scripts, problemen oplossen en een deel
-voor docenten). De knop **Handleiding** in het paneel toont hem, ook zonder internet (`/handleiding/`).
-Pas een bestand aan, push, en na een update staat de nieuwe tekst op alle laptops. In Admin kun je de
-knop ook naar een webadres laten wijzen.
+De eigen handleiding voor cursisten staat als Markdown in `handleiding/`: een hoofdstuk "Begin hier", dan
+drone, veiligheid, accu en lampjes, het paneel, verbinden, vliegen, sensoren, Python-scripts, problemen
+oplossen, een deel voor docenten en een overzicht van commando's. Alle plaatjes staan in
+`handleiding/afbeeldingen/`. De knop **Handleiding** in het paneel toont hem, ook zonder internet
+(`/handleiding/`).
+
+De handleiding past zich aan op waar de student mee bezig is: de knop opent het hoofdstuk bij het
+huidige onderdeel (verbinden, vliegen, scripts, instellingen, ...), naast veel titels staat een **?** met
+uitleg bij dat onderdeel, en bovenin de handleiding staat "Nu: ..." met een knop naar het bijbehorende
+hoofdstuk. Welk hoofdstuk bij welk onderdeel hoort, staat in `handleiding/hulp.json`.
+
+Pas een bestand aan, push, en na een update staat de nieuwe tekst op alle laptops. De schermafbeeldingen
+maak je opnieuw met `python tools/maak_handleiding_plaatjes.py`. In Admin kun je de knop ook naar een
+webadres laten wijzen.
 
 ## Buzz, de AI-assistent
 

@@ -1,5 +1,5 @@
-"""Verbindt met drone A, leest de accuspanning en de aangesloten decks."""
-import time
+"""Verbindt met drone A, leest de accuspanning en de aangesloten decks.
+Niveau: makkelijk."""
 
 import cflib.crtp
 from cflib.crazyflie import Crazyflie

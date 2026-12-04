@@ -6,6 +6,7 @@ import { LiveMap } from './livemap.js';
 import { Spark, AXIS_COLORS } from './charts.js';
 import { initPanels, startReplay, stopReplay, onGamepad } from './panels.js';
 import { initScripts, onScriptMessage } from './scripts.js';
+import { loadMode } from './mode.js';
 import { initDecks, onConfigDecks, onToc, renderDecks, deckChips } from './decks.js';
 
 const $ = id => document.getElementById(id);
@@ -200,11 +201,17 @@ function select(name) {
 
 // ------------------------------------------------------------ state
 
+let wasFlying = false;
+const wasLive = {};
 function onState(msg) {
   onGamepad(msg.gamepad);
   state = msg;
   if (msg.scan) renderScan(msg.scan);
   const flying = Object.values(msg.drones).some(d => d.mode !== 'idle');
+  if (flying !== wasFlying) {                           // Buzz wordt stil tijdens het vliegen
+    wasFlying = flying;
+    window.dispatchEvent(new CustomEvent('cf-flight', { detail: { flying } }));
+  }
   const anyBusy = msg.check_busy || msg.mission.active || msg.mission.busy || flying;
   $('check-all').disabled = anyBusy;
   $('check-all').textContent = msg.check_busy ? 'Bezig met zoeken en testen…' : 'Zoeken, verbinden en motortest';
@@ -213,6 +220,8 @@ function onState(msg) {
   $('scan-deep').disabled = $('scan').disabled;
   for (const [name, raw] of Object.entries(msg.drones)) {
     const t = msg.drones[name] = restFilter(name, raw);
+    if (t.status === 'connected' && wasLive[name] === false) window.dispatchEvent(new CustomEvent('cf-drone', { detail: { name } }));
+    wasLive[name] = t.status === 'connected' || t.status === 'testing' || t.status === 'flying' || t.status === 'mission';
     if (!replay) map.update(name, t);
     const h = history[name];
     if (h && t.updated && t.updated !== h.updated) {
@@ -341,7 +350,7 @@ function restFilter(name, t) {
 }
 
 const DRONE_BUTTONS = ['btn-check', 'btn-arm', 'btn-disarm', 'btn-takeoff', 'btn-land', 'btn-kill', 'btn-motor',
-  'btn-proptest', 'btn-reset', 'param-get', 'param-set', 'watch-add', 'led-toggle', 'hold-toggle'];
+  'btn-proptest', 'btn-reset', 'btn-calibrate', 'param-get', 'param-set', 'watch-add', 'led-toggle', 'hold-toggle'];
 
 function renderSelected() {
   if (state && !selected) DRONE_BUTTONS.forEach(id => { if ($(id)) $(id).disabled = true; });
@@ -392,6 +401,7 @@ function renderSelected() {
   $('btn-proptest').disabled = !(t.status === 'connected' && t.mode === 'idle');
   $('btn-motor').disabled = !(t.status === 'connected' && t.mode === 'idle');
   $('btn-reset').disabled = !(t.status === 'connected' && t.mode === 'idle');
+  $('btn-calibrate').disabled = !(t.status === 'connected' && t.mode === 'idle');
   $('led-toggle').setAttribute('aria-checked', String(!!t.led));
   $('led-toggle').disabled = !live;
   $('hold-toggle').disabled = !live;
@@ -589,6 +599,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click
   document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('active', x === b));
   document.querySelectorAll('main[id^="view-"]').forEach(m => m.classList.toggle('hidden', m.id !== 'view-' + b.dataset.view));
 }));
+loadMode();
 initScripts({ send });
 // Lukt volledig scherm niet vanzelf, dan gaat het paneel erin bij de eerste klik of toets.
 fetch('/api/public').then(r => r.json()).then(p => {
@@ -626,6 +637,11 @@ window.addEventListener('message', e => {
   if (e.source === $('manual-frame').contentWindow && e.data && typeof e.data.manualPage === 'string'
       && localManual(e.data.manualPage)) {
     manualPage = e.data.manualPage;
+    document.body.dataset.manualPage = manualPage;     // Buzz leest hieruit bij welke les de student is
+    // Staat er een les open, dan weet Buzz bij welk level de student is
+    const m = manualPage.match(/\/2\d-level-(\d)/);
+    if (m) document.body.dataset.level = 'Level ' + m[1];
+    else if (/\/27-final/.test(manualPage)) document.body.dataset.level = 'Final';
   }
 });
 window.addEventListener('themechange', () => {
@@ -639,14 +655,63 @@ function manualSrc(p) {
   return p.manual_proxied ? '/manual-proxy?url=' + encodeURIComponent(p.manual_url) : p.manual_url;
 }
 function closeManual() { $('manual-panel').classList.add('hidden'); }
-$('manual-open').addEventListener('click', async () => {
-  const panel = $('manual-panel');
-  if (!panel.classList.contains('hidden')) return closeManual();
-  panel.classList.remove('hidden');
+
+// ---- hulp bij het onderdeel waar je mee bezig bent (koppeling staat in handleiding/hulp.json)
+let helpMap = {};
+fetch('/api/help-map').then(r => r.json()).then(m => { helpMap = m || {}; updateNow(); }).catch(() => {});
+
+function contextKey() {
+  if (!$('admin-overlay').classList.contains('hidden')) return 'admin';
+  if (!$('settings').classList.contains('hidden')) return 'instellingen';
+  if (!$('buzz-chat').classList.contains('hidden')) return 'buzz';
+  if (!$('view-scripts').classList.contains('hidden')) return 'tab-scripts';
+  const t = state && selected ? state.drones[selected] : null;
+  if (!t || ['offline', 'connecting', 'reconnecting', 'error'].includes(t.status)) return 'geen-drone';
+  if (t.mode === 'mission') return 'missie';
+  if (t.mode === 'manual' || t.status === 'flying') return 'vliegt';
+  return 'verbonden';
+}
+
+function manualPageFor(key) {
+  const item = helpMap[key];
+  return item ? item.page : '';
+}
+
+function updateNow() {
+  const item = helpMap[contextKey()];
+  $('manual-now-text').textContent = item ? 'Nu: ' + item.label : '';
+  $('manual-now-go').classList.toggle('hidden', !item);
+}
+
+// Opent de eigen handleiding op een pagina (met eventueel #anker), of op het begin
+async function openManualAt(page) {
+  $('manual-panel').classList.remove('hidden');
   if (!manualStart) {
     try { manualStart = manualSrc(await (await fetch('/api/public')).json()); } catch (e) { manualStart = ''; }
+  }
+  if (page && localManual(manualStart)) {
+    const [path, hash] = page.split('#');
+    manualPage = '/handleiding/' + path;
+    $('manual-frame').src = manualPage + '?thema=' + manualTheme() + (hash ? '#' + hash : '');
+  } else {
     $('manual-frame').src = manualStart || 'about:blank';
   }
+  updateNow();
+}
+setInterval(() => { if (!$('manual-panel').classList.contains('hidden')) updateNow(); }, 800);
+$('manual-now-go').addEventListener('click', () => openManualAt(manualPageFor(contextKey())));
+
+// Vraagtekenknopje naast elke titel met data-help
+document.querySelectorAll('[data-help]').forEach(el => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'help-i'; b.textContent = '?';
+  b.title = 'Uitleg bij dit onderdeel'; b.setAttribute('aria-label', 'Uitleg bij dit onderdeel');
+  b.addEventListener('click', e => { e.stopPropagation(); openManualAt(manualPageFor(el.dataset.help)); });
+  el.appendChild(b);
+});
+$('manual-open').addEventListener('click', async () => {
+  if (!$('manual-panel').classList.contains('hidden')) return closeManual();
+  await openManualAt(manualPageFor(contextKey()));
 });
 $('manual-home').addEventListener('click', () => { if (manualStart) $('manual-frame').src = manualStart; });
 $('manual-close').addEventListener('click', closeManual);
@@ -682,6 +747,7 @@ document.addEventListener('click', e => {
 $('btn-check').addEventListener('click', () => send({ type: 'preflight', drone: selected }));
 $('btn-proptest').addEventListener('click', () => send({ type: 'prop_test', drone: selected }));
 $('btn-reset').addEventListener('click', () => send({ type: 'reset_estimator', drone: selected }));
+$('btn-calibrate').addEventListener('click', () => send({ type: 'calibrate', drone: selected }));
 $('hold-toggle').addEventListener('click', () =>
   send({ type: 'hold_height', drone: selected, on: !state?.drones[selected]?.hold_height }));
 $('led-toggle').addEventListener('click', () =>

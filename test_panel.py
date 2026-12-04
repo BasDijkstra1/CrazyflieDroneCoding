@@ -15,7 +15,6 @@ import tempfile
 import time
 
 import aiohttp
-from aiohttp import web
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PORT = 8097
@@ -148,11 +147,56 @@ async def main():
                   {"axes": {"0": {"action": "vy", "invert": True}}, "buttons": {"3": "hold"}}, d["settings"]["CONTROLLER"])
             check("acties voor het tabblad Controller", "hold" in d["controller_actions"]["buttons"])
 
-            print("Buzz is weg (komt later terug)")
-            r = await http.get(BASE + "/api/buzz/status")
-            check("geen Buzz meer in het paneel", r.status == 404)
+            print("Buzz (losse component)")
+            s_, d = await j("GET", "/api/buzz/status")
+            if d.get("installed"):
+                check("status met Buzz-installatie: bruikbaar, instellingen aanwezig", s_ == 200 and d["usable"] and "behavior" in d, d)
+                r = await http.get(BASE + "/buzz/buzz.js")
+                check("figuurtje wordt geleverd als Buzz geïnstalleerd is", r.status == 200)
+                s_, d = await j("POST", "/api/buzz/ask", {"message": "hoi"})
+                check("vraag zonder bereikbaar brein: nette melding, geen crash", s_ == 200 and (d.get("ok") or d.get("error")), d)
+            else:
+                check("status zonder Buzz-installatie: netjes, niet geïnstalleerd", s_ == 200 and d["installed"] is False
+                      and d["usable"] is False and "buzz_installeren" in d["error"], d)
+                r = await http.get(BASE + "/buzz/buzz.js")
+                check("geen figuurtje zolang Buzz niet geïnstalleerd is", r.status == 404)
+                s_, d = await j("POST", "/api/buzz/ask", {"message": "hoi"})
+                check("vraag zonder Buzz: nette melding, geen crash", s_ == 200 and not d["ok"] and d["error"], d)
+            s_, d = await j("POST", "/api/admin/settings", {"buzz_port": 80})
+            check("poort van het brein onder 1024 geweigerd", not d["ok"], d)
+            s_, d = await j("POST", "/api/admin/settings", {"buzz_port": 8080})
+            check("poort van het brein gelijk aan die van het paneel geweigerd", not d["ok"], d)
+            s_, d = await j("POST", "/api/admin/settings", {"buzz_hint_level": 9})
+            check("hintniveau boven 5 geweigerd", not d["ok"], d)
+            s_, d = await j("POST", "/api/admin/settings", {"buzz_preset": "streng"})
+            check("onbekend karakter van Buzz geweigerd", not d["ok"], d)
+            for bad, why in (({"buzz_sound_volume": 3}, "volume boven 1"), ({"buzz_scale": 5}, "grootte te groot"),
+                             ({"buzz_scene_min": 50, "buzz_scene_max": 10}, "kortste wachttijd langer dan langste"),
+                             ({"buzz_scene_weights": "dance=abc"}, "onleesbare scenekans"),
+                             ({"buzz_scene_weights": "dance=500"}, "scenekans boven 100"),
+                             ({"buzz_sound_voice": "robot"}, "onbekende stem")):
+                s_, d = await j("POST", "/api/admin/settings", bad)
+                check("Buzz-instelling geweigerd: " + why, not d["ok"], d)
+            s_, d = await j("GET", "/api/buzz/status")
+            check("status geeft alle gedragsinstellingen mee", all(k in d["behavior"] for k in
+                  ("sound", "sound_volume", "hover_speed", "scene_weights", "ev_ok", "welcome", "talk_gap")), d)
+            r = await http.get(BASE + "/web/buzz-audio.js")
+            check("geluidsmodule wordt geserveerd", r.status == 200)
             r = await http.get(BASE + "/")
-            check("geen Buzz in de pagina", "buzz-panel.js" not in (await r.text()))
+            check("pagina laadt Buzz pas via buzz-panel.js", "buzz-panel.js" in (await r.text()))
+            r = await http.get(BASE + "/api/public")
+            check("paneel blijft werken zonder Buzz", r.status == 200)
+
+            for junk in ([], "tekst", {"drones": "A"}, {"drones": [1, 2]}):
+                r = await http.post(BASE + "/api/settings", json=junk)
+                d = await r.json()
+                check(f"onzinnige instellingen {str(junk)[:20]} geven een nette fout", r.status == 200 and d["ok"] is False, (r.status, d))
+
+            for bad_dir in ("/etc", "../buiten", "a b"):
+                s_, d = await j("POST", "/api/admin/settings", {"scripts_dir": bad_dir})
+                check(f"map met scripts {bad_dir!r} geweigerd", not d["ok"], d)
+            s_, d = await j("PUT", "/api/scripts/test.py%0A", {"code": "x"})
+            check("scriptnaam met regeleinde geweigerd", not d.get("ok"), d)
 
             print("Handleiding")
             r = await http.get(BASE + "/handleiding/")
@@ -467,7 +511,85 @@ def clean_start_checks():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def lessons_and_modes_checks():
+    print("Lessen, modi en handleiding (zonder server)")
+    import re
+    import config
+    from gui import lessons, manual, scripts
+    tmp = tempfile.mkdtemp(prefix="cf_lessen_")
+    saved = os.environ.get("CF_LESSONS_DIR")
+    try:
+        os.makedirs(os.path.join(tmp, "afbeeldingen"))
+        open(os.path.join(tmp, "01-proef.md"), "w", encoding="utf-8").write(
+            "---\ntitel: Proef\nniveau: expert\nsamenvatting: Kort.\n---\nIntro\n\n## Een\nTekst ![p](afbeeldingen/p.png)\n@open 00_basis.py\n\n## Twee\nMeer\n")
+        open(os.path.join(tmp, "02-kaal.md"), "w", encoding="utf-8").write("## Alleen een stap\nHallo\n")
+        open(os.path.join(tmp, "leeg.md"), "w").write("x")                   # naam begint niet met een cijfer: wordt overgeslagen
+        open(os.path.join(tmp, "afbeeldingen", "p.png"), "wb").write(b"\x89PNG")
+        os.environ["CF_LESSONS_DIR"] = tmp
+        out = lessons.list_lessons()
+        check("lessen worden uit de map gelezen, op naam gesorteerd, verkeerde namen overgeslagen", [x["id"] for x in out] == ["01-proef", "02-kaal"], out)
+        a, b = out
+        check("titel, niveau en samenvatting komen uit de kop", (a["title"], a["level"], a["summary"]) == ("Proef", "expert", "Kort."))
+        check("tekst voor de eerste kop wordt stap Start, daarna een stap per kop",
+              [s_["title"] for s_ in a["steps"]] == ["Start", "Een", "Twee"], a["steps"])
+        check("@open wordt een knop-script en staat niet in de tekst", a["steps"][1]["scripts"] == ["00_basis.py"] and "@open" not in a["steps"][1]["html"])
+        check("plaatjes in een les wijzen naar /lessen/afbeeldingen/", "/lessen/afbeeldingen/p.png" in a["steps"][1]["html"])
+        check("zonder kop is het niveau normaal en de titel de bestandsnaam", (b["level"], b["title"]) == ("normaal", "02-kaal"))
+        check("plaatje wordt geleverd, onbekend of met pad niet", lessons.image("p.png")[0] == "image/png" and lessons.image("x.png") is None
+              and lessons.image("../config.py") is None)
+        open(os.path.join(tmp, "01-proef.md"), "a", encoding="utf-8").write("\n## Drie\nNieuw\n")
+        check("een aangepast lesbestand is meteen te zien (geen herstart)", len(lessons.list_lessons()[0]["steps"]) == 4)
+    finally:
+        if saved is None:
+            os.environ.pop("CF_LESSONS_DIR", None)
+        else:
+            os.environ["CF_LESSONS_DIR"] = saved
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    # De lessen en handleiding die in de repository staan
+    real = lessons.list_lessons()
+    check("de meegeleverde lessen laden", len(real) >= 6, len(real))
+    std = scripts.standard_dir()
+    missing = [(l["id"], n) for l in real for st in l["steps"] for n in st["scripts"] if not os.path.isfile(os.path.join(std, n))]
+    check("elk script waar een les naar verwijst staat in standaard_scripts/", not missing, missing)
+    check("elke les en elke map-script heeft een geldig niveau", all(l["level"] in ("makkelijk", "normaal", "expert") for l in real))
+    levels = {f: scripts.level_of(os.path.join(std, f)) for f in os.listdir(std) if f.endswith(".py")}
+    check("standaard scripts 00 tot 15 staan allemaal in de map", all(any(f.startswith("%02d_" % i) for f in levels) for i in range(16)), sorted(levels))
+    check("elk standaard script heeft een Niveau-regel", all(re.search(r"niveau:", open(os.path.join(std, f), encoding="utf-8").read(1500), re.I) for f in levels))
+    check("level_of geeft normaal als er geen regel is", scripts.level_of(os.path.join(config.ROOT, "bestaat-niet.py")) == "normaal")
+
+    for folder, ext in ((os.path.join(config.ROOT, "handleiding"), ".md"), (lessons.lessons_dir(), ".md")):
+        bad = []
+        for f in os.listdir(folder):
+            if f.endswith(ext):
+                text = re.sub(r"```.*?```|`[^`\n]*`", "", open(os.path.join(folder, f), encoding="utf-8").read(), flags=re.S)    # voorbeelden in code tellen niet
+                for ref in re.findall(r"!\[[^\]]*\]\(afbeeldingen/([^)\s]+)\)", text):
+                    if not os.path.isfile(os.path.join(folder, "afbeeldingen", ref)):
+                        bad.append((f, ref))
+        check(f"alle plaatjes uit {os.path.basename(folder)}/ bestaan", not bad, bad)
+
+    hm = manual.help_map()
+    html = open(os.path.join(config.ROOT, "web", "index.html"), encoding="utf-8").read()
+    keys = set(re.findall(r'data-help="([\w\-]+)"', html))
+    check("elk ?-knopje in het paneel heeft een regel in hulp.json", keys and keys <= set(hm), sorted(keys - set(hm)))
+    broken = []
+    for k, v in hm.items():
+        page, _, anchor = (v.get("page") or "").partition("#")
+        path = os.path.join(config.ROOT, "handleiding", page)
+        if not os.path.isfile(path):
+            broken.append((k, page))
+        elif anchor and anchor not in [manual._slug(h, set()) for h in re.findall(r"(?m)^#{1,4} +(.+)$", open(path, encoding="utf-8").read())]:
+            broken.append((k, page + "#" + anchor))
+    check("hulp.json verwijst naar bestaande hoofdstukken en koppen", not broken, broken)
+
+    check("modus-instelling: standaard is normaal", config.DEFAULTS["CODE_MODE"] == "normal")
+    check("modus-instelling: onbekende waarde wordt geweigerd", any("CODE_MODE" in e or "modus" in e.lower() for e in config.validate(dict(config.DEFAULTS, CODE_MODE="gevaarlijk"))))
+    check("modus-instelling: makkelijk, normaal en expert zijn goed",
+          all(not [e for e in config.validate(dict(config.DEFAULTS, CODE_MODE=m)) if "CODE_MODE" in e or "modus" in e.lower()] for m in config.CODE_MODES))
+
+
 if __name__ == "__main__":
+    lessons_and_modes_checks()
     default_password_checks()
     clean_start_checks()
     sys.exit(asyncio.run(main()))

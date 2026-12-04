@@ -1,6 +1,7 @@
 """Leest 10 seconden lang de hoogte en de afstanden van de Multi-ranger, zonder te vliegen.
 Gebaseerd op het cflib-voorbeeld basiclog_sync.py van Bitcraze.
-Beweeg je hand rond de drone en kijk hoe de getallen veranderen."""
+Beweeg je hand rond de drone en kijk hoe de getallen veranderen.
+Niveau: normaal."""
 import time
 
 import cflib.crtp

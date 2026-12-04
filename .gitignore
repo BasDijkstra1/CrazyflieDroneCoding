@@ -14,6 +14,10 @@ _to_delete/
 .wipe_on_start
 .cf_test/
 
+# Buzz staat als losse component in external/ (niet in deze repository); alleen de vastgezette versies zijn gedeeld
+external/*
+!external/BUZZ_VERSIES
+
 # Eigen scripts en aangepaste kopieën blijven lokaal; de standaard scripts staan in standaard_scripts/
 scripts/
 

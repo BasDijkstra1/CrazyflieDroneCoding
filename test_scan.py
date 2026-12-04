@@ -14,7 +14,6 @@ if importlib.util.find_spec("cflib") is None:
 from cflib.crtp import radiodriver  # noqa: E402
 from cflib.drivers import crazyradio  # noqa: E402
 
-import config  # noqa: E402
 from drivers import crazyflie as drv  # noqa: E402
 
 RESULTS = []

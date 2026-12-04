@@ -9,6 +9,7 @@ De handleiding werkt zonder internet. Je opent hem in het paneel met de knop **H
 
 | Hoofdstuk | Waar gaat het over | Level |
 | --- | --- | --- |
+| [Begin hier](00-beginnen.md) | Van een dichte doos naar je eerste vlucht en je eerste script, in zeven stappen | 0 |
 | [1. De drone](01-de-drone.md) | Onderdelen, voorkant, motoren, propellers en decks | 0 |
 | [2. Veiligheid](02-veiligheid.md) | Regels voor jou, de drone en de mensen om je heen | 0 |
 | [3. Accu, aanzetten en lampjes](03-accu-en-lampjes.md) | Accu, laden, opstarten en wat de LED's betekenen | 0 |
@@ -17,8 +18,10 @@ De handleiding werkt zonder internet. Je opent hem in het paneel met de knop **H
 | [6. Vliegen](06-vliegen.md) | Controle, armen, opstijgen, besturen, landen en de noodstop | 1 |
 | [7. Sensoren](07-sensoren.md) | Gyroscoop, Flow deck en Multi-ranger: wat zie je op het scherm | 1 en 3 |
 | [8. Python-scripts](08-scripts.md) | Je eerste script in het tabblad Scripts | 2 |
+| [Buzz (optioneel)](09-buzz.md) | De leerassistent die met je meedenkt, als je docent hem heeft geïnstalleerd | alle |
 | [9. Problemen oplossen](10-problemen.md) | Wat te doen als iets niet werkt | alle |
 | [10. Voor docenten](11-docenten.md) | Admin, grenzen, updates en meerdere drones | |
+| [Commando's voor scripts](12-commandos.md) | Naslag: de commando's die je in een script kunt gebruiken | 2 en hoger |
 
 ## Lessen
 

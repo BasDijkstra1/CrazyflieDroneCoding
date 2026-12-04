@@ -19,8 +19,7 @@ import aiohttp
 from aiohttp import web
 
 import config
-from core.errors import explain
-from gui import admin, cleanstart, manual
+from gui import admin, buzz, cleanstart, lessons, manual
 from gui import scripts as scripts_mod
 
 COOKIE = "cf_admin"
@@ -79,6 +78,34 @@ def require_admin(request):
 
 # ------------------------------------------------------------ openbaar
 
+# ------------------------------------------------------------ Buzz (AI-assistent)
+
+async def buzz_status(request):
+    loop = asyncio.get_running_loop()
+    return web.json_response(await loop.run_in_executor(None, buzz.status))
+
+
+async def buzz_ask(request):
+    data = await body(request)
+    loop = asyncio.get_running_loop()
+    result = await loop.run_in_executor(None, buzz.ask, data.get("message"), data.get("context"), data.get("mode"),
+                                        data.get("share_code") is True)
+    return web.json_response(result)
+
+
+async def buzz_file(request):
+    """Het figuurtje van Buzz (src/ van dcc-buzz), alleen als het op deze laptop staat en aan is."""
+    path = buzz.character_file(request.match_info["name"]) if buzz.usable() else None
+    if path is None:
+        raise web.HTTPNotFound()
+    return web.FileResponse(path, headers={"Cache-Control": "no-cache"})
+
+
+async def buzz_reset(request):
+    buzz.reset()
+    return web.json_response({"ok": True})
+
+
 async def version_info(request):
     import version
     return web.json_response(version.info())
@@ -117,6 +144,26 @@ async def handleiding(request):
         body = body.encode("utf-8")
     return web.Response(status=status, body=body, content_type=ctype, charset="utf-8" if ctype.startswith("text") else None,
                         headers={"Cache-Control": "no-cache"})
+
+
+async def handleiding_image(request):
+    status, ctype, body = manual.page("afbeeldingen/" + request.match_info["name"])
+    return web.Response(status=status, body=body, content_type=ctype, headers={"Cache-Control": "no-cache"})
+
+
+async def help_map(request):
+    return web.json_response(manual.help_map(), headers={"Cache-Control": "no-cache"})
+
+
+async def lessons_list(request):
+    return web.json_response({"lessons": lessons.list_lessons()}, headers={"Cache-Control": "no-cache"})
+
+
+async def lessons_image(request):
+    found = lessons.image(request.match_info["name"])
+    if found is None:
+        return web.Response(status=404, text="geen plaatje")
+    return web.Response(body=found[1], content_type=found[0], headers={"Cache-Control": "no-cache"})
 
 
 async def manual_proxy(request):
@@ -414,10 +461,18 @@ def setup_routes(app):
     r = app.router
     r.add_get("/api/public", public)
     r.add_get("/api/version", version_info)
+    r.add_get("/api/buzz/status", buzz_status)
+    r.add_post("/api/buzz/ask", buzz_ask)
+    r.add_post("/api/buzz/reset", buzz_reset)
+    r.add_get("/buzz/{name:.+}", buzz_file)
     r.add_get("/manual-proxy", manual_proxy)
     r.add_get("/handleiding", lambda request: web.HTTPFound("/handleiding/"))
     r.add_get("/handleiding/", handleiding)
+    r.add_get("/handleiding/afbeeldingen/{name}", handleiding_image)
     r.add_get("/handleiding/{name}", handleiding)
+    r.add_get("/api/help-map", help_map)
+    r.add_get("/api/lessons", lessons_list)
+    r.add_get("/lessen/afbeeldingen/{name}", lessons_image)
     r.add_get("/api/scripts", scripts_list)
     r.add_get("/api/scripts/{name}", script_get)
     r.add_put("/api/scripts/{name}", script_put)

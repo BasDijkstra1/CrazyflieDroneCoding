@@ -1,6 +1,7 @@
 """Drone A blijft hangen en schuift weg van alles wat te dichtbij komt, zoals je hand.
 Houd je hand boven de drone om hem te laten landen.
-Gebaseerd op het cflib-voorbeeld multiranger_push.py van Bitcraze. Multi-ranger deck nodig."""
+Gebaseerd op het cflib-voorbeeld multiranger_push.py van Bitcraze. Multi-ranger deck nodig.
+Niveau: normaal."""
 import time
 
 import cflib.crtp

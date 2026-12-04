@@ -19,6 +19,24 @@ Pas je een standaard script aan en sla je het op, dan wordt het jouw eigen kopie
 Een script heeft de radio nodig. Is je drone in het paneel verbonden, dan vraagt het paneel of het
 die verbinding mag verbreken. Na het script verbind je weer in het tabblad Panel.
 
+## Lessen en modus
+
+**Rechts** in het tabblad staan de lessen. Klik op een les om te beginnen. Je loopt met **Verder** en
+**Terug** onderaan door de stappen, of klikt op een stipje om naar een stap te springen. Het paneel onthoudt
+waar je was. Staat er bij een stap een knop als **Open 02_hover_5_seconden.py**, dan opent die het script
+in de editor. Met de knop **⇥** maak je het lessenpaneel smal.
+
+Welke scripts en lessen je ziet en wat de editor kan, hangt af van de **modus**. Je kiest die bij
+Instellingen, onder **Coderen**.
+
+| Modus | Wat je ziet |
+| --- | --- |
+| Makkelijk | Alleen makkelijke scripts en lessen. Boven de editor staan bouwstenen (Vooruit, Draai links, Wacht 1 s, ...) die een regel code op je cursor zetten. Een nieuw script begint al als vluchtje. Bij een foutmelding staat er een tip met uitleg. Vóór een echte vlucht vraagt het paneel of de drone vrij staat |
+| Normaal | Makkelijke en normale scripts en lessen. De editor zonder extra's |
+| Expert | Alles. Naast de lessen staat een tabblad **Commando's** met het naslagwerk, en de editor toont regel en kolom van je cursor |
+
+Scripts van jezelf en scripts die je hebt aangepast zie je in elke modus.
+
 ## Paneel en scripts: het verschil
 
 Het tabblad Panel is om snel en veilig met de hand te vliegen. Daar houdt het paneel de drone weg van
@@ -42,18 +60,24 @@ keuze naast de knop kies je een **lege kamer** of een **kamer met doos** (een do
 
 ## De voorbeelden
 
-| Script | Wat het doet |
-| --- | --- |
-| 00_voorbeeld_zonder_drone.py | Werkt zonder drone; laat zien hoe uitvoer en een foutmelding eruitzien |
-| 01_batterij_lezen.py | Verbindt met drone A en leest vijf keer de accuspanning |
-| 02_hover_5_seconden.py | Drone A stijgt op naar 0,4 m, hangt 5 seconden en landt |
-| 03_vierkant_vliegen.py | Vliegt een vierkant en landt weer op de startplek |
-| 04_rondje_vliegen.py | Vliegt een cirkel en draait daarna op de plek |
-| 05_sensoren_lezen.py | Toont 10 seconden de afstanden rondom en de hoogte, zonder te vliegen |
-| 06_duwen_met_je_hand.py | Schuift weg van je hand; hand boven de drone is landen |
-| 07_vooruit_tot_de_muur.py | Vliegt rechtdoor tot een muur, draait om en vliegt terug |
-| 08_van_a_naar_b.py | Level 5: jij schrijft hoe de drone om een obstakel heen gaat |
-| 09_rondkijken_radar.py | Level 6: draait een rondje en slaat de afstanden op in een CSV-bestand |
+| Script | Wat het doet | Niveau |
+| --- | --- | --- |
+| 00_voorbeeld_zonder_drone.py | Werkt zonder drone; laat zien hoe uitvoer en een foutmelding eruitzien | makkelijk |
+| 01_batterij_lezen.py | Verbindt met drone A en leest vijf keer de accuspanning | makkelijk |
+| 02_hover_5_seconden.py | Drone A stijgt op naar 0,4 m, hangt 5 seconden en landt | makkelijk |
+| 03_vierkant_vliegen.py | Vliegt een vierkant en landt weer op de startplek | normaal |
+| 04_rondje_vliegen.py | Vliegt een cirkel en draait daarna op de plek | normaal |
+| 05_sensoren_lezen.py | Toont 10 seconden de afstanden rondom en de hoogte, zonder te vliegen | normaal |
+| 06_duwen_met_je_hand.py | Schuift weg van je hand; hand boven de drone is landen | normaal |
+| 07_vooruit_tot_de_muur.py | Vliegt rechtdoor tot een muur, draait om en vliegt terug | normaal |
+| 08_van_a_naar_b.py | Level 5: jij schrijft hoe de drone om een obstakel heen gaat | expert |
+| 09_rondkijken_radar.py | Level 6: draait een rondje en slaat de afstanden op in een CSV-bestand | expert |
+| 10_op_en_neer.py | Stijgt en zakt een paar keer, zoals een lift | makkelijk |
+| 11_heen_en_terug.py | Vliegt vooruit en weer terug naar de startplek | makkelijk |
+| 12_draaien.py | Draait op de plek naar links en naar rechts | makkelijk |
+| 13_zigzag.py | Vliegt in een zigzag vooruit | normaal |
+| 14_trap_omhoog.py | Klimt in stapjes omhoog en wacht na elke trede | normaal |
+| 15_python_oefenen.py | Python oefenen zonder drone: lijst, lus en functie (werkt ook in simulatie) | makkelijk |
 
 Begin met 00, dan 01, dan 02. Bovenin elk vliegscript staat een blok "Pas dit aan" met de getallen
 die je het eerst wilt veranderen, zoals hoogte en snelheid.

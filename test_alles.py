@@ -362,7 +362,6 @@ def opstijgen_op_imu_flow_deck_komt_erbij():
 
 @test
 def xbox_controller_via_usb_bestuurt_de_drone():
-    import struct
     from gui.hub import Hub
     from gui.gamepad import Gamepad, EVENT, JS_AXIS, JS_BUTTON, JS_INIT
     hub = Hub(sim=True, echo=False)
@@ -471,6 +470,51 @@ def na_het_landen_gaan_de_motoren_snel_uit():
         time.sleep(0.1)
     assert a.mode == "idle"
     a.disconnect()
+
+
+def _hand_onder_de_drone(hold):
+    """Hand in 0,6 s onder de drone (0,4 m/s), 5 s houden en weer weg. Geeft (hoogste, laagste, eind) echte hoogte."""
+    from gui.hub import Hub
+    from drivers import sim as sim_driver
+    hub = Hub(sim=True, echo=False)
+    a = hub.drones["A"]
+    assert a.connect()
+    time.sleep(1.0)
+    threading.Thread(target=a.takeoff, daemon=True).start()
+    end = time.time() + 15
+    while a.mode != "manual" and time.time() < end:
+        time.sleep(0.2)
+    assert a.mode == "manual", a.mode
+    a.target_z = 0.5                                 # hoger hangen: dan past er een hand van 25 cm onder
+    time.sleep(4.0)
+    a.set_hold_height(hold)
+    time.sleep(1.5)
+    body = a.scf.body
+    z0 = body.z
+    sim_driver.apply_fault(body, "under")
+    zs = []
+    end = time.time() + sim_driver.FAULT_TIME + 2.0
+    while time.time() < end:
+        zs.append(body.z)
+        time.sleep(0.05)
+    a.land()
+    end = time.time() + 8
+    while a.mode != "idle" and time.time() < end:
+        time.sleep(0.2)
+    a.disconnect()
+    return max(zs) - z0, min(zs) - z0, zs[-1] - z0
+
+
+@test
+def hoogte_vasthouden_negeert_een_hand_eronder():
+    up, down, last = _hand_onder_de_drone(hold=True)
+    assert up < 0.08 and down > -0.08 and abs(last) < 0.05, (up, down, last)   # zonder vasthouden: 0,25 m
+
+
+@test
+def zonder_hoogte_vasthouden_stijgt_hij_mee_met_de_hand():
+    up, down, last = _hand_onder_de_drone(hold=False)
+    assert up > 0.18 and abs(last) < 0.05, (up, down, last)
 
 
 @test
@@ -714,6 +758,124 @@ def andere_drone_zonder_flow_deck_verbinden_en_testen():
             os.remove(config.SETTINGS_FILE)
         reseed()
 
+
+
+@test
+def buzz_herkent_het_geinstalleerde_model():
+    from gui import buzz
+
+    assert buzz.has_model("qwen3.5:2b", ["qwen3.5:2b"]) and buzz.has_model("llama3.2", ["llama3.2:latest"])
+    assert not buzz.has_model("qwen3.5:2b", ["qwen3:4b"])
+    assert buzz._model_names([{"name": "qwen3.5:2b", "size": 1}, "llama3.2:latest"]) == ["qwen3.5:2b", "llama3.2:latest"]
+
+
+@test
+def buzz_krijgt_het_script_alleen_met_toestemming():
+    from gui import buzz
+
+    raw = {"code": "print(x)", "console": "a" * 5000, "diagnostics": "NameError", "drone_status": "ok",
+           "geheim": "wachtwoord", "level": "Level 2"}
+    zonder = buzz.clean_context(raw)
+    assert "code" not in zonder and "geheim" not in zonder, zonder
+    assert zonder["diagnostics"] == "NameError" and len(zonder["console"]) == buzz.LIMITS["console"]
+    met = buzz.clean_context(raw, share_code=True)
+    assert met["code"] == "print(x)" and "geheim" not in met, met
+    assert buzz.clean_context("onzin") == {"course": "Drone Coding Challenge", "allowed_hint_level": 1}
+    # Geselecteerde regels en cursorregel horen bij het script: ook alleen met toestemming
+    raw2 = {"selected_code": "x = 1", "cursor_line": 4, "lesson": "Scripts", "section": "Scripts", "challenge": "Script: a.py",
+            "previous_hints": ["Kijk naar de console.", "", 5, "x" * 400], "objectives": "geen lijst"}
+    zonder = buzz.clean_context(raw2)
+    assert "selected_code" not in zonder and "cursor_line" not in zonder, zonder
+    assert zonder["lesson"] == "Scripts" and zonder["challenge"] == "Script: a.py" and "objectives" not in zonder, zonder
+    assert zonder["previous_hints"] == ["Kijk naar de console.", "x" * 220], zonder
+    met = buzz.clean_context(raw2, share_code=True)
+    assert met["selected_code"] == "x = 1" and met["cursor_line"] == 4, met
+    assert buzz.clean_context({"cursor_line": True}, share_code=True).get("cursor_line") is None
+
+
+@test
+def buzz_serveert_alleen_bestanden_uit_src():
+    import tempfile
+    from gui import buzz
+
+    old = buzz.CHARACTER_DIR
+    with tempfile.TemporaryDirectory() as d:
+        os.makedirs(os.path.join(d, "src"))
+        open(os.path.join(d, "src", "buzz.js"), "w").write("//")
+        open(os.path.join(d, "geheim.txt"), "w").write("x")
+        buzz.CHARACTER_DIR = d
+        try:
+            assert buzz.character_file("buzz.js")
+            assert buzz.character_file("../geheim.txt") is None
+            assert buzz.character_file("/etc/passwd") is None
+            assert buzz.character_file("bestaat_niet.js") is None
+        finally:
+            buzz.CHARACTER_DIR = old
+
+
+@test
+def buzz_praat_met_het_brein_en_valt_netjes_terug():
+    """Met een nep-brein op een eigen poort: antwoord, verlopen sessie, en een brein dat er niet is."""
+    import http.server
+    import json as _json
+    import threading
+    from gui import admin, buzz
+
+    seen = {"sessions": 0, "bodies": []}
+
+    class Fake(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _send(self, code, data):
+            raw = _json.dumps(data).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def do_POST(self):
+            body = _json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))) or b"{}")
+            if self.path == "/api/sessions":
+                seen["sessions"] += 1
+                return self._send(201, {"session_id": "s%d" % seen["sessions"]})
+            if self.path.endswith("/messages"):
+                seen["bodies"].append(body)
+                if self.path == "/api/sessions/s1/messages":
+                    return self._send(404, {"error": "Sessie verlopen."})
+                return self._send(200, {"reply": {"message": "Hoi", "emotion": "friendly", "intensity": 0.5,
+                                                  "gesture": "nod", "attention": "none"}, "coaching": None, "fallback": None})
+            self._send(200, {"cleared": True})
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fake)
+    port = server.server_address[1]
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    if not admin._data:
+        admin.load()
+    keys = ("buzz_enabled", "buzz_port", "buzz_provider")
+    saved = {k: admin._data.get(k) for k in keys}          # alleen in het geheugen, er wordt niets opgeslagen
+    old_installed = buzz.installed
+    try:
+        admin._data.update({"buzz_enabled": True, "buzz_port": port, "buzz_provider": "mock"})
+        buzz.installed = lambda: True
+        buzz._session = None
+        r = buzz.ask("Wat is NameError?", {"code": "print(x)", "diagnostics": "NameError"})
+        assert r["ok"] and r["reply"]["message"] == "Hoi", r          # de verlopen sessie s1 is vervangen door s2
+        assert seen["sessions"] == 2, seen
+        sent = seen["bodies"][-1]
+        assert len(sent["id"]) == 32 and sent["request"]["mode"] == "debugging", sent
+        assert "code" not in sent["request"]["context"], sent           # niet aangevinkt: geen script mee
+        r = buzz.ask("  ")
+        assert not r["ok"]
+        server.shutdown()
+        server.server_close()
+        r = buzz.ask("hoi")
+        assert not r["ok"] and "rest van het paneel werkt" in r["error"], r   # brein weg: nette melding
+    finally:
+        buzz.installed = old_installed
+        buzz._session = None
+        admin._data.update(saved)
 
 
 def main():

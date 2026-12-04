@@ -3,6 +3,7 @@
 #
 #   ./install_ubuntu.sh              pakketten, Python-omgeving en udev-regels (voor de Crazyradio)
 #   ./install_ubuntu.sh --service    daarnaast een systemd-service die het panel bij het opstarten start
+#   --buzz                           daarnaast Buzz (leerassistent) ophalen in external/ (tools/buzz_installeren.sh)
 #   --branch dev                     het update-icoon haalt deze branch op (standaard main)
 #
 # Het script gebruikt sudo alleen voor apt, de udev-regels en de service.
@@ -11,12 +12,14 @@ set -euo pipefail
 APP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SERVICE=0
 BRANCH=main
+BUZZ=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --service) SERVICE=1 ;;
+        --buzz) BUZZ=1 ;;
         --no-ollama) ;;   # oude optie: Buzz en Ollama zitten er nu niet in
         --branch) BRANCH="${2:?--branch heeft een naam nodig, bijvoorbeeld --branch dev}"; shift ;;
-        *) echo "Onbekende optie: $1 (kan: --service, --branch NAAM)" >&2; exit 1 ;;
+        *) echo "Onbekende optie: $1 (kan: --service, --buzz, --branch NAAM)" >&2; exit 1 ;;
     esac
     shift
 done
@@ -66,6 +69,11 @@ gtk-update-icon-cache -q "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
 
 echo "==> 6/6 Update-icoon op het bureaublad"
 bash "$APP/maak_update_icoon.sh" "$BRANCH" || echo "Update-icoon maken mislukt; later: bash maak_update_icoon.sh $BRANCH"
+
+if [ "$BUZZ" -eq 1 ]; then
+    echo "==> Buzz ophalen (optioneel, los van het paneel)"
+    bash "$APP/tools/buzz_installeren.sh" || echo "Buzz ophalen mislukt; het paneel werkt zonder. Later: bash tools/buzz_installeren.sh"
+fi
 
 if [ "$SERVICE" -eq 1 ]; then
     echo "==> Service installeren (crazyflie-panel): start bij het opstarten van de laptop"

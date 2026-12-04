@@ -1,4 +1,5 @@
-"""Werkt ook zonder drone: laat zien dat de console output en fouten toont."""
+"""Werkt ook zonder drone: laat zien dat de console output en fouten toont.
+Niveau: makkelijk."""
 import time
 
 import cf_script

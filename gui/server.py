@@ -20,7 +20,7 @@ from aiohttp import WSMsgType, web
 
 import config
 from core.errors import explain
-from gui import admin, api
+from gui import admin, api, buzz
 from gui import scripts as scripts_mod
 from gui.hub import Hub
 
@@ -28,10 +28,19 @@ WEB_DIR = os.path.join(config.ROOT, "web")
 UPDATE_HZ = 15
 
 
+# Commando's die een drone nodig hebben. Zonder (bestaande) drone krijg je een duidelijke melding.
+NEEDS_DRONE = {"connect", "disconnect", "preflight", "takeoff", "land", "arm", "disarm", "kill", "sim_fail", "sim_fault",
+               "led", "motor_test", "deck_test", "ring_set", "ring_rainbow", "led_set", "led_rainbow", "ring_stop",
+               "watch", "camera_start", "camera_stop", "toc", "prop_test", "reset_estimator", "calibrate", "param_set", "param_get"}
+
+
 async def handle_command(hub, ws, msg):
     kind = msg.get("type")
     drone = hub.drones.get(msg.get("drone"))
     loop = asyncio.get_running_loop()
+    if kind in NEEDS_DRONE and drone is None:
+        hub.log("Kies eerst een drone.", "warn")
+        return
 
     def background(func, *args):
         """
@@ -111,6 +120,17 @@ async def handle_command(hub, ws, msg):
         background(drone.motor_test)
     elif kind == "deck_test":
         background(drone.deck_test, msg["deck"])
+    elif kind == "ring_set":
+        background(drone.ring_set, msg.get("effect", 7), msg.get("r", 0), msg.get("g", 0), msg.get("b", 0), msg.get("head"))
+    elif kind == "ring_rainbow":
+        background(drone.ring_rainbow)
+    elif kind == "led_set":
+        which = "Top" if msg.get("which") == "Top" else "Bot"
+        background(drone.led_set, which, msg.get("r", 0), msg.get("g", 0), msg.get("b", 0))
+    elif kind == "led_rainbow":
+        background(drone.led_rainbow, "Top" if msg.get("which") == "Top" else "Bot")
+    elif kind == "ring_stop":
+        drone.ring_stop()
     elif kind == "watch":
         background(drone.watch, list(msg.get("names", [])))
     elif kind == "camera_start":
@@ -122,6 +142,8 @@ async def handle_command(hub, ws, msg):
                                       "params": drone.params, "logs": drone.logs}))
     elif kind == "prop_test":
         background(drone.prop_test)
+    elif kind == "calibrate":
+        background(drone.calibrate_sensors)
     elif kind == "reset_estimator":
         background(drone.reset_estimator)
     elif kind == "param_set":
@@ -198,6 +220,7 @@ async def get_settings(request):
         "settings": config.current_settings(),
         "schema": config.SCHEMA,
         "patterns": config.PATTERNS,
+        "code_modes": {k: {"label": v, "info": config.CODE_MODE_INFO[k]} for k, v in config.CODE_MODES.items()},
         "defaults": config.DEFAULTS,
         "limits": config.limits_info(),
         "mapping": bool(admin.get("mapping_enabled")),
@@ -211,6 +234,9 @@ async def post_settings(request):
     try:
         new = await request.json()
     except ValueError:
+        return web.json_response({"ok": False, "errors": ["Ongeldige gegevens"]})
+    if not isinstance(new, dict) or not isinstance(new.get("drones", []), list) \
+            or not all(isinstance(d, dict) for d in new.get("drones", [])):
         return web.json_response({"ok": False, "errors": ["Ongeldige gegevens"]})
     errors = hub.save_settings(new)
     if not errors:
@@ -265,10 +291,13 @@ async def on_startup(app):
     # Nieuwe instellingen (bijv. een drone die vanzelf is toegevoegd) meteen naar alle browsers
     hub.on_config = lambda: asyncio.run_coroutine_threadsafe(broadcast(app, json.dumps(hub.config_message())), loop)
     app["hub"].gamepad.start()
+    # Het brein van Buzz is een aparte lokale service; mislukt starten, dan werkt de rest gewoon
+    loop.run_in_executor(None, buzz.start)
 
 
 async def on_shutdown(app):
     hub = app["hub"]
+    buzz.stop()
     hub.mission.stop()
     await app["scripts"].stop()
     hub.land_all()

@@ -1,0 +1,21 @@
+{
+  "tab-panel":   {"label": "Het tabblad Panel",            "page": "04-het-paneel.md#tabblad-panel"},
+  "tab-scripts": {"label": "Python-scripts en lessen",      "page": "08-scripts.md#het-tabblad"},
+  "geen-drone":  {"label": "Een drone zoeken en verbinden", "page": "05-verbinden.md#stappen"},
+  "verbonden":   {"label": "Controle voor de start en opstijgen", "page": "06-vliegen.md#voor-de-start"},
+  "vliegt":      {"label": "Besturen en landen",            "page": "06-vliegen.md#besturen"},
+  "missie":      {"label": "Een kamer in kaart brengen",    "page": "11-docenten.md#mapping-met-twee-drones"},
+  "instellingen": {"label": "Instellingen",                 "page": "04-het-paneel.md#instellingen"},
+  "admin":       {"label": "Admin voor docenten",           "page": "11-docenten.md#admin"},
+  "buzz":        {"label": "Buzz, de leerassistent",        "page": "09-buzz.md"},
+
+  "verbinden":   {"label": "Verbinden",                     "page": "05-verbinden.md#stappen"},
+  "vliegen":     {"label": "Vliegen",                       "page": "06-vliegen.md#voor-de-start"},
+  "sensoren":    {"label": "Sensoren",                      "page": "07-sensoren.md"},
+  "onderdelen":  {"label": "Motortest, reset en calibreren", "page": "04-het-paneel.md#onderdelen"},
+  "decks":       {"label": "Decks en lampjes",              "page": "04-het-paneel.md#decks-en-lampjes"},
+  "logboek":     {"label": "Het logboek",                   "page": "04-het-paneel.md#tabblad-panel"},
+  "scripts":     {"label": "Scripts",                       "page": "08-scripts.md#het-tabblad"},
+  "fouten":      {"label": "Foutmeldingen lezen",           "page": "08-scripts.md#fouten-lezen"},
+  "lessen":      {"label": "Lessen",                        "page": "08-scripts.md#lessen-en-modus"}
+}
